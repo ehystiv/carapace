@@ -34,7 +34,7 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 #hud { position: absolute; inset: 0 0 auto; padding: 18px 22px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
 #hud > * { pointer-events: auto; }
 #purse { pointer-events: none; text-shadow: 0 1px 12px rgb(16 12 24 / .75), 0 0 3px rgb(16 12 24 / .7); }
-#hud::before { content: ''; position: absolute; left: 0; top: 0; width: 420px; max-width: 80%; height: 190px; background: radial-gradient(farthest-side at 0 0, rgb(16 12 24 / .62), transparent); pointer-events: none; }
+#hud::before { content: ''; position: absolute; left: 0; top: 0; width: 520px; max-width: 100%; height: 260px; background: radial-gradient(farthest-side at 0 0, rgb(16 12 24 / .5), rgb(16 12 24 / .2) 50%, transparent); pointer-events: none; }
 #purse { position: relative; }
 .dew b { font: 700 46px/1 Alegreya, serif; display: block; }
 .dew span, .coin { font-size: 17px; }
