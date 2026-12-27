@@ -94,11 +94,13 @@ const tree = once('tree', () => {
 const bell = once('bell', () => {
   const a = [part(cyl(.62, .72, .18, 6), STONE, { p: [0, .09, 0] })];
   for (let i = 0; i < 4; i++) { const t = i * Math.PI / 2 + Math.PI / 4; a.push(part(cyl(.055, .075, 1.7, 5), '#8d4f42', { p: [Math.cos(t) * .5, 1, Math.sin(t) * .5] })); }
-  a.push(part(box(.98, .08, .98), W2, { p: [0, 1.8, 0] }), part(cone(1.02, .36, 4), '#3f6b73', { p: [0, 2.02, 0], r: [0, Math.PI / 4, 0] }), part(cone(.6, .4, 4), '#4d7f86', { p: [0, 2.3, 0], r: [0, Math.PI / 4, 0] }), part(ico(.09), '#9ff3ff', { p: [0, 2.58, 0], glow: 1.4 }),
-    part(cyl(.2, .4, .5, 9), '#cf9440', { p: [0, 1.3, 0] }), part(dome(.2, 9, 3), '#cf9440', { p: [0, 1.55, 0] }), part(torus(.4, .04, 5, 10), '#eec069', { p: [0, 1.06, 0], r: [Math.PI / 2, 0, 0], glow: .2 }), part(ico(.09), '#9ff3ff', { p: [0, .98, 0], glow: .9 }));
+  a.push(part(box(.98, .08, .98), W2, { p: [0, 1.8, 0] }), part(cone(1.02, .36, 4), '#3f6b73', { p: [0, 2.02, 0], r: [0, Math.PI / 4, 0] }), part(cone(.6, .4, 4), '#4d7f86', { p: [0, 2.3, 0], r: [0, Math.PI / 4, 0] }), part(ico(.09), '#9ff3ff', { p: [0, 2.58, 0], glow: 1.4 }));
   for (let i = 0; i < 4; i++) { const t = i * Math.PI / 2 + Math.PI / 4; a.push(part(ico(.06), WARM, { p: [Math.cos(t) * .72, 1.72, Math.sin(t) * .72], glow: 1.3 })); }
   return merge(a);
 });
+
+/** Swinging part of the rain bell, pivot at (0, 1.76, 0). */
+export const bellBody = once('clapper', () => merge([part(cyl(.2, .4, .5, 9), '#cf9440', { p: [0, -.46, 0] }), part(dome(.2, 9, 3), '#cf9440', { p: [0, -.21, 0] }), part(torus(.4, .04, 5, 10), '#eec069', { p: [0, -.7, 0], r: [Math.PI / 2, 0, 0], glow: .2 }), part(ico(.09), '#9ff3ff', { p: [0, -.78, 0], glow: .9 })]));
 
 const moon = once('moon', () => {
   const a = [part(ico(.5, 2), '#ffdf9c', { p: [0, 3.5, 0], glow: .6, jit: .012, shade: .06 })], R = rng(12);

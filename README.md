@@ -40,6 +40,8 @@ La partita continua anche a gioco chiuso, per 10 ore (26 con tutti i livelli di 
 
 Tutti i numeri stanno in `js/data.js`. `npm test` controlla regole, salvataggi e ritmo.
 
+> **Attenzione:** `js/deep.js` e `tests/deep.test.mjs` rovinano una sorpresa. Gioca prima di leggerli.
+
 ## Struttura
 
 | File | Contenuto |
@@ -50,7 +52,8 @@ Tutti i numeri stanno in `js/data.js`. `npm test` controlla regole, salvataggi e
 | `js/ui.js`, `css/style.css` | Interfaccia |
 | `js/audio.js` | Musica e suoni sintetizzati |
 | `js/store.js` | Salvataggi in localStorage |
-| `js/scene/` | Modelli 3D, mondo, tartaruga, camera |
+| `js/scene/` | Modelli 3D, mondo, tartaruga, animazioni, camera |
+| `js/deep*.js` | Sorprese: gioca prima di leggere |
 | `tools/`, `tests/` | Server locale, simulatore, test |
 
 Unica libreria: three.js r188 (MIT), inclusa in `vendor/`. Caratteri: Alegreya e Alegreya Sans (OFL). Tutti i modelli 3D sono generati dal codice.

@@ -1,9 +1,10 @@
 // Puts everything on stage: tortoise, garden, keepers, spirit, camera and effects.
 import * as T from '../../vendor/three.min.js';
-import { MAT, glowUniform, part, merge, ico, cone, ball, oct, cyl, dome, toon, hash } from './kit.js';
-import { GARDEN, millBlades, keeper } from './models.js';
+import { MAT, glowUniform, windUniform, part, merge, ico, cone, ball, oct, cyl, dome, toon, hash } from './kit.js';
+import { GARDEN, millBlades, bellBody, keeper } from './models.js';
 import { Tortoise, shellPoint, shellHeight } from './tortoise.js';
 import { World } from './world.js';
+import { Motes, Birds, Prints, Egg } from './life.js';
 
 const COUNTS = [1, 10, 30, 75, 150]; // units owned at which another copy appears on the shell
 const D = Math.PI / 180, rim = j => [.79, 90 + j * 16.36], mid = j => [.49, 105 + j * 30];
@@ -35,23 +36,24 @@ export class Stage {
     this.world = new World(this.scene, 2048);
     this.pet = new Tortoise(); this.scene.add(this.pet.root); this.pet.onStep = (x, z) => { this.puff(x, z); this.onStep?.(); };
     this.garden = new T.Group(); this.pet.body.add(this.garden); this.items = GARDEN.map(() => []); this.blades = []; this.pops = [];
-    this.keepers = []; this.stride = .3; this.t = 0; this.size = 1;
+    this.keepers = []; this.stride = .3; this.t = 0; this.size = 1; this.dir = 1; this.swim = false; this.dip = 0;
     this.orbit = { a: .35, h: .17, d: 29, ta: .35, th: .17, td: 29, idle: 0 };
-    this.fx = []; this.makeFx(); this.makeSpirit(); this.controls(); this.shift = { x: 0, y: 0 }; this.resize();
+    this.fx = []; this.motes = new Motes(this.scene, low ? 180 : 460); this.birds = new Birds(this.scene); this.prints = new Prints(this.scene); this.egg = new Egg(this.scene); this.bells = []; this.flying = []; this.pods = []; this.lifeT = 0; this.shotK = 6; this.makeFx(); this.makeSpirit(); this.controls(); this.shift = { x: 0, y: 0 }; this.resize();
     this.warm = new T.PointLight('#ffb765', 60, 16, 1.8); this.pet.lantern.add(this.warm); this.warm.position.y = -.7;
   }
   // ---- content ----
   setGarden(own, animate = true) {
     own.forEach((n, i) => {
       const want = copiesFor(i, n), list = this.items[i];
-      while (list.length > want) { const m = list.pop(); this.garden.remove(m); this.blades = this.blades.filter(b => b.parent !== m); }
+      while (list.length > want) { const m = list.pop(); this.garden.remove(m); this.blades = this.blades.filter(b => b.parent !== m); this.bells = this.bells.filter(b => b.parent !== m); }
       while (list.length < want) {
         const [r, deg] = SLOTS[i][list.length], a = deg * D, m = new T.Mesh(GARDEN[i](), MAT), k = SCALE[i] * (i < 2 ? .85 + hash(list.length, i) * .35 : 1) * (i === 7 && r === 0 ? 1.25 : 1);
         m.position.copy(shellPoint(r, a)); m.position.y -= .06; m.rotation.y = r === 0 ? .4 : Math.atan2(Math.cos(a) / 6.6, Math.sin(a) / 5.2) + (i < 2 ? list.length * 1.3 : 0);
         m.castShadow = true; m.receiveShadow = true; m.userData = { kind: i, k };
         if (i === 5) { const b = new T.Mesh(millBlades(), MAT); b.position.set(0, 1.42, .68); b.castShadow = true; m.add(b); this.blades.push(b); }
-        this.garden.add(m); list.push(m);
-        if (animate) { m.scale.setScalar(.01); this.pops.push({ m, t: 0, k }); } else m.scale.setScalar(k);
+        if (i === 8) { const b = new T.Mesh(bellBody(), MAT); b.position.set(0, 1.76, 0); b.castShadow = true; m.add(b); this.bells.push(b); }
+        m.userData.y = m.position.y; this.garden.add(m); list.push(m);
+        if (animate) { m.scale.setScalar(.01); this.pops.push({ m, t: -list.length * .02, k, fall: 5 }); } else m.scale.setScalar(k);
       }
     });
   }
@@ -68,9 +70,54 @@ export class Stage {
     this.puffMat = new T.MeshStandardMaterial({ color: '#ccc', transparent: true, opacity: .5, flatShading: true, depthWrite: false });
   }
   emit(geo, mat, pos, vel, life, { g = -9, grow = 0 } = {}) { if (this.fx.length > 90) return; const m = new T.Mesh(geo, mat); m.position.copy(pos); this.scene.add(m); this.fx.push({ m, v: vel, life, t: 0, g, grow }); }
-  puff(x, z) { this.puffMat.color.copy(this.world.pal.g1).lerp(World.white, .3); if (this.low) return; for (let i = 0; i < 4; i++) this.emit(this.puffGeo, this.puffMat, new T.Vector3(x + (Math.random() - .5) * 1.6, .25, z + (Math.random() - .5) * 1.6), new T.Vector3((Math.random() - .5) * 1.4 - this.speed * .4, .6 + Math.random() * .5, (Math.random() - .5) * 1.4), 1, { g: -.6, grow: 1 }); }
-  splash(p, n = 6, gold = false) { for (let i = 0; i < n; i++) this.emit(gold ? this.starGeo : this.dropGeo, MAT, p, new T.Vector3((Math.random() - .5) * 5, 3.5 + Math.random() * 3.5, (Math.random() - .5) * 5), .9); }
-  celebrate() { this.pet.happy = 2; for (let i = 0; i < 26; i++) this.splash(shellPoint(.2 + Math.random() * .7, Math.random() * 6.28).add(new T.Vector3(0, .5, 0)), 1, true); }
+  puff(x, z) { const wx = (x + .1) * this.dir * this.size, wz = z * this.dir * this.size, dustC = '#' + this.world.pal.g1.clone().lerp(World.white, .35).getHexString(); if (!this.swim) { this.prints.add(wx, wz, this.dir, this.size); this.motes.ring(wx, .25, wz, this.low ? 5 : 11, { speed: 2.4 * this.size, up: 1, life: 1.3, size: .9 * this.size, grow: 1.6, color: dustC, alpha: .4, drag: 1 }); }
+    this.puffMat.color.copy(this.world.pal.g1).lerp(World.white, .3); if (this.low || this.swim) return; for (let i = 0; i < 2; i++) this.emit(this.puffGeo, this.puffMat, new T.Vector3(x * this.dir + (Math.random() - .5) * 1.6, .25, z * this.dir + (Math.random() - .5) * 1.6), new T.Vector3((Math.random() - .5) * 1.4 - this.speed * this.dir * .4, .6 + Math.random() * .5, (Math.random() - .5) * 1.4), 1, { g: -.6, grow: 1 }); }
+  face(dir, now) { this.dir = dir; if (now) this.pet.root.rotation.y = dir > 0 ? 0 : Math.PI; }
+  splash(p, n = 6, gold = false) {
+    for (let i = 0; i < Math.min(8, n * 1.5); i++) this.motes.add(p.x, p.y, p.z, { v: [(Math.random() - .5) * 3, 1 + Math.random() * 2.5, (Math.random() - .5) * 3], g: gold ? -1 : -4, life: .7 + Math.random() * .7, size: .16 + Math.random() * .2, color: gold ? '#ffe2a0' : '#b9f6ff', sway: 1 });
+    for (let i = 0; i < n; i++) this.emit(gold ? this.starGeo : this.dropGeo, MAT, p, new T.Vector3((Math.random() - .5) * 5, 3.5 + Math.random() * 3.5, (Math.random() - .5) * 5), .9); }
+  celebrate() { this.pet.happy = 2; for (let i = 0; i < 26; i++) this.splash(this.pet.root.localToWorld(shellPoint(.2 + Math.random() * .7, Math.random() * 6.28).add(new T.Vector3(0, .5, 0))), 1, true); }
+  /** Fodder: a bundle of leaves flies to her mouth, and she chews. */
+  feed() {
+    if (this.meal) return; this.leafGeo ??= merge(Array.from({ length: 9 }, (_, i) => part(cone(.16, .9, 4), i % 2 ? '#8fb562' : '#b9d070', { p: [Math.cos(i * .7) * .16, 0, Math.sin(i * .7) * .16], r: [Math.sin(i * .7) * .5, 0, -Math.cos(i * .7) * .5] })).concat(part(cyl(.2, .2, .14, 7), '#c99a62')));
+    const m = new T.Mesh(this.leafGeo, MAT); m.castShadow = true; this.scene.add(m); this.meal = { m, t: 0 };
+  }
+  /** Something leaves the shell for good: it arcs to the ground and stays there. */
+  drop(kind, who = null) {
+    const list = this.items[kind] ?? [], from = who ? shellPoint(.88, Math.PI / 2) : (list[list.length - 1]?.position.clone() ?? shellPoint(.5, 1.5)); this.pet.root.localToWorld(from); const back = Math.random() < .55;
+    const m = new T.Mesh(who ? keeper(ROLE_COL[who - 1], who - 1) : GARDEN[kind](), MAT); if (kind === 5 && !who) { const b = new T.Mesh(millBlades(), MAT); b.position.set(0, 1.42, .68); m.add(b); } if (kind === 8 && !who) { const b = new T.Mesh(bellBody(), MAT); b.position.set(0, 1.76, 0); m.add(b); }
+    m.castShadow = true; m.scale.setScalar(who ? 1.4 : 1.15); m.rotation.y = Math.random() * .8 - .4; this.scene.add(m); const x = (Math.random() * 13 - 4) * this.dir, z = who || !back ? 7.6 + Math.random() * 2.4 : -(9 + Math.random() * 4); this.flying.push({ m, from, x, z, t: 0, who });
+  }
+  /** Drops thrown wide, that wet the ground. */
+  rain(n = 10) { for (let i = 0; i < n; i++) { const p = shellPoint(.9, Math.random() * 6.28), a = Math.atan2(p.z, p.x); this.pet.root.localToWorld(p); const d = this.dir; this.motes.add(p.x, p.y, p.z, { v: [Math.cos(a) * 5 * d, 3 + Math.random() * 2, Math.sin(a) * 5 * d], g: -9, life: 1.5, size: .26, color: '#8fe9ff', drag: .4 }); } }
+  hatchEgg() { this.pet.root.visible = false; this.size = .16; this.egg.start(); this.prints.list = []; this.orbit.a = this.orbit.ta = .15; return new Promise(r => { this.onHatched = r; }); }
+  /** Move the camera slowly to a view; call without arguments to give it back. */
+  shot(a, h, d, k = 1.1) { const o = this.orbit; if (a == null) { this.shotK = 6; Object.assign(o, { ta: .35, th: .17, td: 29 }); this.shotK = 1.4; setTimeout(() => { this.shotK = 6; }, 4000); return; } this.shotK = k; Object.assign(o, { ta: a, th: h, td: d, idle: 0 }); }
+  /** Whales far out at sea. */
+  pod(on) { if (on && !this.pods.length) for (let i = 0; i < 3; i++) { const g = this.spirit.clone(true); g.traverse(o => { if (o.isPointLight) o.intensity = 0; }); g.visible = true; g.scale.setScalar(2.2 - i * .3); this.scene.add(g); this.pods.push({ g, o: i * 1.9, x: [-30, 13, -9][i], z: -36 - i * 7 }); } if (!on) { this.pods.forEach(p => this.scene.remove(p.g)); this.pods = []; } }
+  small(dt, t, move) { // the busy little life on the shell and around it
+    const M = this.motes, P = (m, y) => { const v = new T.Vector3(0, y, 0); m.localToWorld(v); return v; }, any = a => a[Math.floor(Math.random() * a.length)]; windUniform.value = t;
+    this.lifeT -= dt; if (this.lifeT < 0) { this.lifeT = this.low ? .3 : .11; const [moss, mush, nets, , hives, , glass, trees, bells, moons] = this.items; let v;
+      if (glass.length && Math.random() < .45) { v = P(any(glass), 1.5); M.add(v.x, v.y, v.z, { v: [-.5 * this.dir, .9, 0], life: 2.6, size: .28, grow: 2.6, color: '#f3ece6', alpha: .32, sway: .4 }); }
+      if (trees.length && Math.random() < .3) { v = P(any(trees), 2.4); M.add(v.x + Math.random() * 1.6 - .8, v.y, v.z + Math.random() * 1.6 - .8, { v: [-.7 * this.dir, -.5, 0], g: -.15, life: 3.4, size: .13, color: Math.random() < .5 ? '#c6dc7c' : '#f2b872', sway: 1.4, drag: .4 }); }
+      if (hives.length) { v = P(any(hives), .8); const a = Math.random() * 6.28; M.add(v.x + Math.cos(a) * .6, v.y + Math.random() * .5, v.z + Math.sin(a) * .6, { v: [-Math.sin(a) * 1.3, .2, Math.cos(a) * 1.3], life: 1.4, size: .11, color: '#ffd23f', sway: 2.4 }); }
+      if (mush.length && Math.random() < .5) { v = P(any(mush), .8); M.add(v.x, v.y, v.z, { v: [0, .5, 0], life: 2, size: .1, color: '#ffc58a', sway: .7 }); }
+      if (nets.length && Math.random() < .6) { v = P(any(nets), .5 + Math.random() * .8); M.add(v.x + Math.random() * .8 - .4, v.y, v.z, { g: -2.2, life: .8, size: .1, color: '#a9f4ff' }); }
+      if (bells.length && Math.random() < .35) { v = P(any(bells), 2.1); M.add(v.x + Math.random() * 1.4 - .7, v.y, v.z + Math.random() * 1.4 - .7, { g: -5, life: .7, size: .09, color: '#9fe6ff' }); }
+      if (moons.length && Math.random() < .6) { v = P(any(moons), 3.5); const a = Math.random() * 6.28; M.add(v.x + Math.cos(a) * .8, v.y + Math.sin(a) * .8, v.z, { v: [0, .1, 0], life: 1.5, size: .13, color: '#fff0bd', sway: .4 }); }
+      if (moss.length && Math.random() < .3) { v = P(any(moss), .5); M.add(v.x, v.y, v.z, { v: [0, .35, 0], life: 1.8, size: .08, color: '#c9ffe9', sway: .5 }); }
+      if (this.spirit.visible) { const s = this.spirit.position; M.add(s.x + Math.random() - .5, s.y + Math.random() - .5, s.z, { v: [0, -.3, 0], life: 2.2, size: .24, color: '#a9f1ff', sway: .5 }); }
+      if (this.dip > .2) for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28; M.add(Math.cos(a) * 6.8, .1, -17 * this.dip + Math.sin(a) * 5.4, { v: [Math.cos(a), .15, Math.sin(a)], life: 1.8, size: .5, grow: 1.6, color: '#ffffff', alpha: .5 }); } }
+    this.bells.forEach((b, i) => { b.rotation.z = Math.sin(t * 2.1 + i) * (.1 + .12 * Math.max(0, Math.sin(t * .4 + i * 2))); });
+    this.items[1].forEach((m, i) => { m.scale.y = m.scale.x * (1 + Math.sin(t * 1.6 + i * 1.3) * .035); }); this.items[7].forEach((m, i) => { m.rotation.z = Math.sin(t * .8 + i) * .012; }); this.items[4].forEach((m, i) => { m.rotation.z = Math.sin(t * 13 + i) * .012; });
+    const sp = this.spirit; this.pet.gaze = sp.visible ? { y: Math.atan2(-sp.position.z * this.dir, Math.max(4, sp.position.x * this.dir - 6)) * .8, z: .4 } : null;
+    if (this.meal) { const e = this.meal; e.t += dt / 1.05; const mouth = new T.Vector3(2.2, -.35, 0); this.pet.head.localToWorld(mouth); const k = Math.min(1, e.t), s = new T.Vector3(17 * this.dir, .5, 7); e.m.position.lerpVectors(s, mouth, k); e.m.position.y += Math.sin(k * Math.PI) * 4.5; e.m.rotation.z += dt * 7; e.m.scale.setScalar(1.2 - k * .45); if (k > .55) this.pet.chew = Math.max(this.pet.chew, .12); if (k >= 1) { this.scene.remove(e.m); this.meal = null; this.pet.chew = 2; for (let i = 0; i < 12; i++) M.add(mouth.x, mouth.y, mouth.z, { v: [Math.random() * 2 - 1, Math.random() * 2, Math.random() * 2 - 1], g: -5, life: 1, size: .14, color: '#b9d070' }); } }
+    this.flying = this.flying.filter(f => { f.t += dt / 1.25; const k = Math.min(1, f.t), y = this.world.heightAt(f.x, f.z), e = k * k * (3 - 2 * k); f.x -= move; f.m.position.set(f.from.x + (f.x - f.from.x) * e, f.from.y + (y - f.from.y) * k * k + Math.sin(k * Math.PI) * 3.4, f.from.z + (f.z - f.from.z) * e); f.m.rotation.y += dt * (1 - k) * 5; if (k < 1) return true; M.ring(f.x, y + .2, f.z, 16, { speed: 2.6, up: 2.4, life: 1.3, size: .24, color: '#bfe07a', g: -2, drag: 1 }); M.ring(f.x, y + .2, f.z, 10, { speed: 1.4, up: 3, life: 1.6, size: .18, color: '#9ff3ff', g: -1.5, drag: 1 }); this.world.leave(f.m); return false; });
+    this.pods.forEach(p => { const k = (t * .13 + p.o) % 1.9; p.g.visible = k < 1; const j = Math.sin(k * Math.PI); p.g.position.set(p.x + k * 11, -2.6 + j * 7.5, p.z); p.g.rotation.set(0, Math.PI * 0, (0.5 - k) * 1.9); if ((k < .12 || (k > .82 && k < 1)) && Math.random() < .5) M.ring(p.x + k * 11, 0, p.z, 3, { speed: 2, up: 5, life: 1.2, size: .8, g: -6, color: '#ffffff', alpha: .7 }); });
+    if (this.egg.update(dt)) { this.pet.root.visible = true; M.ring(0, 1.3, 0, 40, { speed: 4, up: 5, life: 1.7, size: .3, g: -4, color: '#ffe2a0' }); this.pet.happy = 2.5; setTimeout(() => this.onHatched?.(), 1500); }
+    if (this.egg.root.visible && this.egg.open) { this.egg.root.position.x -= move; if (this.egg.root.position.x < -30) this.egg.root.visible = false; } else this.egg.root.position.set(0, 0, 0);
+    this.birds.mat.opacity = .75; this.birds.update(dt, t, this.dir); this.prints.update(dt, move); M.points.material.uniforms.px.value = this.h * this.ratio / (2 * Math.tan(this.camera.fov * Math.PI / 360)); M.update(dt, move);
+  }
   makeSpirit() { // a small sky-whale made of light
     const c = '#8fe9ff', a = [part(ico(.8, 2), c, { s: [1.7, .82, .95], glow: .75, shade: .05 }), part(ico(.7, 1), '#e4fdff', { p: [.15, -.2, 0], s: [1.6, .62, .85], glow: .8, shade: .05 }), part(cone(.42, 1.5, 7), c, { p: [-1.65, .08, 0], r: [0, 0, Math.PI / 2 - .12], s: [1, 1, .8], glow: .75 })];
     for (const z of [-1, 1]) a.push(part(cone(.26, .95, 4), c, { p: [-2.45, .2, z * .38], r: [z * 1.15, 0, .9], s: [1, 1, .3], glow: .9 }), part(ball(.08, 6, 5), '#17304a', { p: [.95, .08, z * .56] }), part(ico(.05), '#fff3c4', { p: [.3, .52, z * .3], glow: 2 }), part(ico(.04), '#fff3c4', { p: [-.2, .55, z * .22], glow: 2 }), part(ico(.04), '#fff3c4', { p: [-.7, .5, z * .12], glow: 2 }));
@@ -95,25 +142,28 @@ export class Stage {
     const r = this.canvas.getBoundingClientRect(), v = new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), ray = new T.Raycaster(); ray.setFromCamera(v, this.camera);
     if (this.spirit.visible) { const s = this.project(this.spirit.position); if (Math.hypot(s.x - e.clientX, s.y - e.clientY) < Math.max(56, r.height * .09)) return this.onSpirit?.(e.clientX, e.clientY); }
     const hit = ray.intersectObjects([this.pet.root], true)[0];
-    if (hit) { this.splash(hit.point); let o = hit.object; if (this.pet.head === o.parent) this.pet.happy = 1.2; while (o && o.userData.kind == null) o = o.parent; if (o) { this.pops = this.pops.filter(p => p.m !== o); this.pops.push({ m: o, t: .55, k: o.userData.k }); } this.onTap?.(e.clientX, e.clientY); }
+    if (hit) { this.splash(hit.point); let o = hit.object; if (this.pet.head === o.parent) this.pet.happy = 1.2; while (o && o.userData.kind == null) o = o.parent; if (o) { this.pops = this.pops.filter(p => p.m !== o); o.position.y = o.userData.y; this.pops.push({ m: o, t: .55, k: o.userData.k }); } this.onTap?.(e.clientX, e.clientY); }
   }
   project(p) { const v = p.clone().project(this.camera), r = this.canvas.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, front: v.z < 1 }; }
   /** Splash from the button: somewhere on the garden. */
-  tapAnywhere() { const p = shellPoint(.3 + Math.random() * .5, (40 + Math.random() * 100) * D).add(new T.Vector3(0, .5 + this.pet.body.position.y, 0)); this.splash(p); return this.project(p); }
+  tapAnywhere() { const p = shellPoint(.3 + Math.random() * .5, (40 + Math.random() * 100) * D).add(new T.Vector3(0, .5 + this.pet.body.position.y, 0)); this.pet.root.localToWorld(p); this.splash(p); return this.project(p); }
   // ---- frame ----
   resize() { const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w / h < 1 ? 50 : 38; this.w = w; this.h = h; this.camera.updateProjectionMatrix(); }
   grow() { this.size = .28; }
   frame(dt, { pace = 1, resting = false } = {}) {
     if (this.canvas.clientWidth !== this.w || this.canvas.clientHeight !== this.h) this.resize();
     this.t += dt; const t = this.t;
-    const rest = resting && this.world.under() === this.world.target;
+    const rest = resting && !this.swim && this.world.under() === this.world.target;
     this.stride += ((rest ? 0 : .2 + .42 * pace) - this.stride) * Math.min(1, dt * 1.2); if (rest && this.stride < .01) this.stride = 0;
-    this.speed = this.stride * 7.2 * this.size; this.size += (1 - this.size) * (1 - Math.exp(-dt * .3));
-    this.pet.root.scale.setScalar(this.size); this.pet.update(dt, t, this.stride); this.world.update(dt, this.speed * dt);
+    this.speed = this.stride * 7.2 * this.size; this.size += (1 - this.size) * (1 - Math.exp(-dt * .16));
+    this.pet.root.scale.setScalar(this.size); this.pet.update(dt, t, this.stride); 
+    const R = this.pet.root, want = this.dir > 0 ? 0 : Math.PI, turnBy = want - R.rotation.y; R.rotation.y += Math.sign(turnBy) * Math.min(Math.abs(turnBy), dt * .55);
+    this.dip += ((this.swim ? 1 : 0) - this.dip) * (1 - Math.exp(-dt * .35)); R.position.set(0, -2.9 * this.dip + Math.sin(t * .9) * .18 * this.dip, -17 * this.dip);
+    const held = this.egg.root.visible && !this.egg.open, move = held || Math.abs(turnBy) > .05 ? 0 : this.speed * dt * this.dir * (1 - this.dip); if (held) this.size = .16; this.world.update(dt, move); this.small(dt, t, move);
     glowUniform.value = .8 + this.world.pal.stars * .55 + Math.sin(t * 1.7) * .05;
     this.blades.forEach((b, i) => { b.rotation.z -= dt * (.8 + this.stride * 2.4 + i * .1); });
     this.items[9].forEach((m, i) => { m.rotation.z = Math.sin(t * .6 + i * 2) * .09; m.rotation.x = Math.cos(t * .5 + i) * .05; });
-    this.pops = this.pops.filter(p => { p.t += dt * 1.6; const x = Math.min(1, p.t), e = 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2); p.m.scale.set(p.k * (2 - e) * Math.min(1, x * 3), p.k * e, p.k * (2 - e) * Math.min(1, x * 3)); if (x >= 1) p.m.scale.setScalar(p.k); return x < 1; });
+    this.pops = this.pops.filter(p => { p.t += dt * 1.6; const x = Math.min(1, Math.max(.001, p.t)), e = 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2); p.m.scale.set(p.k * (2 - e) * Math.min(1, x * 3), p.k * e, p.k * (2 - e) * Math.min(1, x * 3)); if (p.fall) { const f = Math.max(0, 1 - Math.max(0, p.t) * 1.7); p.m.position.y = p.m.userData.y + f * f * p.fall; if (f === 0 && !p.hit) { p.hit = true; const v = new T.Vector3(0, .1, 0); p.m.localToWorld(v); this.motes.ring(v.x, v.y, v.z, 12, { speed: 1.8, up: 1.6, life: .9, size: .2, g: -2, color: '#c6e58a' }); } } if (x >= 1) { p.m.scale.setScalar(p.k); p.m.position.y = p.m.userData.y; } return x < 1; });
     for (const k of this.keepers) { const act = Math.sin(t * .35 + k.w) > -.1 && k.r !== 2; if (act) k.a += dt * .07 * k.dir; const p = shellPoint(k.ring, k.a); k.m.position.copy(p); k.m.position.y += (act ? Math.abs(Math.sin(t * 5 + k.w)) * .1 : Math.sin(t * 2 + k.w) * .015); const tan = Math.atan2(-Math.sin(k.a) * k.dir * 6.6, Math.cos(k.a) * k.dir * 5.2); k.m.rotation.y = act ? tan : Math.atan2(Math.cos(k.a), Math.sin(k.a)); k.m.rotation.z = act ? Math.sin(t * 5 + k.w) * .06 : 0; }
     this.fx = this.fx.filter(f => { f.t += dt; f.v.y += f.g * dt; f.m.position.addScaledVector(f.v, dt); f.m.rotation.y += dt * 4; const l = f.t / f.life; f.m.scale.setScalar(f.grow ? (.5 + l * 1.3) * (1 - l * l) + .001 : 1 - l * l + .001); if (l >= 1) { this.scene.remove(f.m); return false; } return true; });
     if (this.spirit.visible) { this.spiritT += dt; const p = this.spiritT / this.spiritLife, x = (p - .5) * 2, e = Math.sign(x) * Math.pow(Math.abs(x), 1.6), s = this.spiritSide, o = this.orbit.a;
@@ -122,9 +172,9 @@ export class Stage {
     this.aim(dt); this.renderer.render(this.scene, this.camera);
   }
   aim(dt) {
-    const o = this.orbit; o.idle += dt; if (o.idle > 25) o.ta += dt * .012 * Math.sin(this.t * .05); const k = 1 - Math.exp(-dt * 6); o.a += (o.ta - o.a) * k; o.h += (o.th - o.h) * k; o.d += (o.td - o.d) * k;
-    const narrow = this.w / this.h < 1 ? 1.12 : 1, d = o.d * narrow * (.45 + .55 * this.size), y = 6 * this.size, c = this.camera;
-    c.position.set(1 + Math.sin(o.a) * Math.cos(o.h) * d, Math.max(1.4, y + Math.sin(o.h) * d), Math.cos(o.a) * Math.cos(o.h) * d); c.lookAt(1, y, 0);
+    const o = this.orbit; o.idle += dt; if (o.idle > 25) o.ta += dt * .012 * Math.sin(this.t * .05); const k = 1 - Math.exp(-dt * this.shotK); o.a += (o.ta - o.a) * k; o.h += (o.th - o.h) * k; o.d += (o.td - o.d) * k;
+    const narrow = this.w / this.h < 1 ? 1.12 : 1, d = o.d * narrow * (.22 + .78 * this.size), y = 6 * this.size + (this.egg.root.visible && !this.egg.open ? .6 : 0), c = this.camera;
+    c.position.set(1 + Math.sin(o.a) * Math.cos(o.h) * d, Math.max(1.4, y + Math.sin(o.h) * d), Math.cos(o.a) * Math.cos(o.h) * d); c.position.x += this.dir < 0 ? -2 : 0; c.lookAt(this.dir < 0 ? -1 : 1, y, -5 * this.dip);
     // keep the tortoise centred in the part of the canvas the panel does not cover
     const { x, y: sy } = this.shift; if (x || sy) c.setViewOffset(this.w, this.h, x / 2, sy / 2, this.w, this.h); else if (c.view) c.clearViewOffset();
   }
@@ -141,7 +191,7 @@ export class Stage {
       const im = g.createImageData(size * 2, size * 2), row = size * 8; for (let y = 0; y < size * 2; y++) im.data.set(buf.subarray((size * 2 - 1 - y) * row, (size * 2 - y) * row), y * row);
       for (let i = 0; i < im.data.length; i += 4) { const al = im.data[i + 3] / 255; if (al > 0 && al < 1) for (let k = 0; k < 3; k++) im.data[i + k] = Math.min(255, im.data[i + k] / al); }
       g.putImageData(im, 0, 0); out.push(cv.toDataURL('image/png')); s.remove(m); };
-    GARDEN.forEach((f, i) => { let e = null; if (i === 5) { e = new T.Mesh(millBlades(), MAT); e.position.set(0, 1.42, .68); } shot(f(), e); });
+    GARDEN.forEach((f, i) => { let e = null; if (i === 5) { e = new T.Mesh(millBlades(), MAT); e.position.set(0, 1.42, .68); } if (i === 8) { e = new T.Mesh(bellBody(), MAT); e.position.set(0, 1.76, 0); } shot(f(), e); });
     ROLE_COL.forEach((c, i) => shot(keeper(c, i)));
     r.setRenderTarget(null); r.setClearAlpha(alpha); r.toneMapping = tone; glowUniform.value = glow; rt.dispose(); return out;
   }

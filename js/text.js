@@ -18,6 +18,7 @@ export const TEXT = {
   maxed: ['Completo', 'Complete'], needs: ['Serve {0}, livello {1}', 'Needs {0}, level {1}'],
   auto: ['Automatismi', 'Automation'], autoGarden: ['Compra il giardino', 'Buy garden'], autoUpgrades: ['Compra le migliorie', 'Buy improvements'], autoFeed: ['Compra il foraggio', 'Buy fodder'],
   relics: ['Reperti', 'Relics'], places: ['Luoghi', 'Places'], feats: ['Imprese', 'Feats'], ancestors: ['Antenate', 'Ancestors'], unknown: ['Non ancora trovato', 'Not found yet'], unseen: ['Non ancora vista', 'Not seen yet'], featsD: ['Ogni impresa dà +2% di rugiada.', 'Each feat gives +2% dew.'], ancRow: ['{0} leghe, {1}, {2} ricordi', '{0} leagues, {1}, {2} memories'], ancNone: ['È la prima.', 'She is the first.'], sawSea: ['Ha visto il mare', 'She saw the sea'],
+  allDew: ['Rugiada raccolta in tutte le vite: {0}', 'Dew gathered over all lives: {0}'],
   gen: ['{0}, generazione {1}', '{0}, generation {1}'], toNext: ['{0} tra {1}', '{0} in {1}'], arrived: ['Il cammino è finito. Può riposare.', 'The walk is over. She can rest.'],
   spirit: ['Uno spirito passa. Toccalo!', 'A spirit drifts by. Tap it!'], gDew: ['Lo spirito lascia {0} di rugiada', 'The spirit leaves {0} dew'], gRain: ['Pioggia! Rugiada ×3 per {0}', 'Rain! Dew ×3 for {0}'], gWind: ['Vento a favore! Passo ×3 per {0}', 'Tailwind! Pace ×3 for {0}'], gStory: ['Lo spirito racconta: {0} storie', 'The spirit tells {0} stories'], bDew: ['Pioggia ×3', 'Rain ×3'], bSpeed: ['Vento ×3', 'Wind ×3'],
   foundRelic: ['Reperto trovato', 'Relic found'], feat: ['Impresa', 'Feat'], newKeeper: ['Un custode si unisce al viaggio.', 'A keeper joins the journey.'],
@@ -37,6 +38,7 @@ export const TEXT = {
   feats_t: { tap: ['Raccogli {0} volte', 'Gather {0} times'], own: ['{1}: {0}', '{1}: {0}'], total: ['{0} cose sul guscio', '{0} things on the shell'], vigour: ['Vigore {0}', 'Vigour {0}'], spirit: ['Incontra {0} spiriti', 'Meet {0} spirits'], song: ['{0} livelli di canti in una vita', '{0} song levels in one life'], region: ['Raggiungi: {1}', 'Reach: {1}'], gen: ['Generazione {0}', 'Generation {0}'], relic: ['Trova {0} reperti', 'Find {0} relics'], pearl: ['Lascia {0} perle', 'Leave {0} pearls'] },
 };
 
+import { DEEP } from './deep-text.js';
 let lang = 0;
 export const setLang = l => { lang = l; document.documentElement.lang = l ? 'en' : 'it'; };
 export const getLang = () => lang;
@@ -44,6 +46,10 @@ export const pick = pair => pair[lang];
 const fill = (s, a) => s.replace(/\{(\d)\}/g, (_, i) => a[i]);
 export const t = (key, ...a) => { const v = TEXT[key][lang]; return Array.isArray(v) ? v.map(x => fill(x, a)) : fill(v, a); };
 export const sub = (group, key, ...a) => fill(TEXT[group][key][lang], a);
+
+/** Texts of the hidden part: a path such as ['scene', 0]. */
+export const deep = (path, ...a) => { const v = path.reduce((o, k) => o[k], DEEP)[lang]; return Array.isArray(v) ? v : fill(v, a); };
+export { DEEP };
 
 const UNITS = ['', ' K', ' M', ' B', ' T', ' Qa', ' Qi', ' Sx', ' Sp', ' Oc', ' No', ' Dc'];
 const sep = s => (lang === 0 ? s.replace('.', ',') : s);

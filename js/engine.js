@@ -1,5 +1,6 @@
 // Pure game rules: no DOM, no 3D. Used by the browser, the tests and the simulator.
 import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, ACHIEVEMENTS } from './data.js';
+import { turning, turnTick, readTurn, DEEP_BALANCE } from './deep.js';
 
 export const SAVE_VERSION = 1;
 const SONG = Object.fromEntries(SONGS.map(s => [s.id, s]));
@@ -19,7 +20,7 @@ export function newGame(now = Date.now()) {
     relics: [], ach: [], record: 0, pearls: 0, ended: false, ancestors: [],
     stats: { taps: 0, spirits: 0, dew: 0, time: 0 },
     auto: { garden: true, upgrades: true, feed: true }, spiritIn: 60, autoT: 0,
-    seen: {},
+    seen: {}, turn: null, shore: 0,
   };
 }
 
@@ -72,7 +73,7 @@ export function derive(s) {
     gift: (1 + 0.2 * handLvl) * m.spirit,
     costMult: Math.pow(SONG.build.step, s.songs.build) * Math.pow(0.8, L.prune),
     keepers: 1 + region + L.fire,
-    offlineCap: (B.offlineHours + 4 * L.sleep) * 3600,
+    offlineCap: (turning(s) ? DEEP_BALANCE.awayHours : B.offlineHours + 4 * L.sleep) * 3600,
   };
 }
 
@@ -102,7 +103,7 @@ export const producerUnlocked = (s, i, region = regionAt(s.dist)) => region >= P
 export const upgradeVisible = (s, u) => !s.upg[u.id] && s.own[u.p] >= u.owned;
 export const legacyOpen = (s, id) => { const r = NODE[id].req; return !r || s.legacy[r[0]] >= r[1]; };
 export const freeKeepers = (s, d = derive(s)) => d.keepers - s.roles.gardener - s.roles.guide - s.roles.teller;
-export const canHatch = s => s.dist >= B.hatchDistance;
+export const canHatch = s => s.dist >= B.hatchDistance && !turning(s);
 export function memoriesFor(s, dist = s.dist, d = derive(s)) {
   if (dist < B.hatchDistance) return 0;
   return Math.floor(Math.pow(dist / B.memoryDiv, B.memoryPow) * d.mult.memory + 1e-9);
@@ -192,6 +193,7 @@ export function hatch(s) {
   s.ancestors.push({ gen: s.gen, dist: s.dist, time: s.time, mem: m, sea: s.sea });
   if (s.ancestors.length > 60) s.ancestors.shift();
   if (s.sea) s.pearls++;
+  s.shore = 0;
   s.memories += m; s.memTotal += m; s.gen++;
   Object.assign(s, freshLife());
   for (let i = 0; i < s.legacy.seeds; i++) s.own[i] = 10;
@@ -236,6 +238,8 @@ function automate(s) {
  * Region borders, relics, buffs ending and the sea are hit exactly by cutting the step.
  */
 export function tick(s, dt, on = () => {}) {
+  if (turning(s)) return turnTick(s, dt, on);
+  if (s.sea) s.shore += dt;
   let guard = 0;
   while (dt > 1e-9 && guard++ < 1000) {
     const d = derive(s);
@@ -275,7 +279,7 @@ export function advance(s, dt, on, slice = 1) {
     const step = Math.min(dt, slice);
     tick(s, step, on);
     s.autoT += step;
-    if (s.autoT >= 1) { s.autoT = 0; automate(s); }
+    if (s.autoT >= 1) { s.autoT = 0; if (!turning(s)) automate(s); }
     dt -= step;
   }
 }
@@ -301,7 +305,7 @@ export function deserialize(text, now = Date.now()) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.own) || typeof raw.v !== 'number') throw new Error('not a save');
   if (raw.v > SAVE_VERSION) throw new Error('newer save');
   const s = newGame(now);
-  for (const k of ['created', 'last', 'dew', 'lifeDew', 'dist', 'time', 'stories', 'vigour', 'gen', 'memories', 'memTotal', 'record', 'pearls', 'spiritIn'])
+  for (const k of ['created', 'last', 'dew', 'lifeDew', 'dist', 'time', 'stories', 'vigour', 'gen', 'memories', 'memTotal', 'record', 'pearls', 'spiritIn', 'shore'])
     s[k] = num(raw[k], s[k]);
   s.last = Math.min(s.last, now);
   s.gen = Math.max(1, Math.floor(s.gen));
@@ -321,6 +325,7 @@ export function deserialize(text, now = Date.now()) {
   for (const k in s.auto) if (typeof raw.auto?.[k] === 'boolean') s.auto[k] = raw.auto[k];
   if (raw.seen && typeof raw.seen === 'object') for (const k in raw.seen) s.seen[k] = 1;
   s.sea = s.dist >= B.seaDistance; s.ended = !!raw.ended || s.sea;
-  if (freeKeepers(s) < 0) s.roles = { gardener: 0, guide: 0, teller: 0 };
+  readTurn(raw.turn, s);
+  if (!turning(s) && freeKeepers(s) < 0) s.roles = { gardener: 0, guide: 0, teller: 0 };
   return s;
 }

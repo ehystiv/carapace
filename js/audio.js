@@ -19,11 +19,11 @@ export class Audio {
     const w = c.createBufferSource(); w.buffer = nb; w.loop = true; w.loopEnd = (d.length - 4000) / c.sampleRate; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = .6; const g = c.createGain(); g.gain.value = .05; const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = .07; lg.gain.value = .03; lfo.connect(lg); lg.connect(g.gain); lfo.start(); w.connect(f); f.connect(g); g.connect(this.music); w.start();
     this.next = c.currentTime + .3; this.timer = setInterval(() => this.schedule(), 400);
   }
-  levels() { if (!this.ctx) return; this.music.gain.setTargetAtTime(this.p.music * .9, this.ctx.currentTime, .1); this.sfx.gain.setTargetAtTime(this.p.sfx * .8, this.ctx.currentTime, .1); }
+  levels() { if (!this.ctx) return; this.music.gain.setTargetAtTime(this.hushed ? 0 : this.p.music * .9, this.ctx.currentTime, this.hushed ? .8 : .1); this.sfx.gain.setTargetAtTime(this.p.sfx * .8, this.ctx.currentTime, .1); }
   sleep(hidden) { if (!this.ctx) return; hidden ? this.ctx.suspend() : (this.next = this.ctx.currentTime + .5, this.ctx.resume()); }
   schedule() {
     const c = this.ctx; if (c.state !== 'running') return; if (this.next < c.currentTime) this.next = c.currentTime + .1;
-    while (this.next < c.currentTime + 1.2) { const [root, scale, chords] = MOOD[this.region], n = d => root + scale[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5), t = this.next, len = 7.2, deg = chords[Math.floor(this.bar / 1) % chords.length];
+    while (this.next < c.currentTime + 1.2) { const [root, scale, chords] = MOOD[this.region], n = d => root + scale[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5), t = this.next, len = 7.2, deg = chords[this.back ? 3 - this.bar % 4 : this.bar % 4];
       for (const [k, v] of [[0, .05], [2, .035], [4, .03], [7, .018]]) this.pad(hz(n(deg + k)), t, len, v); this.pad(hz(n(deg) - 12), t, len, .06);
       let last = deg + 7; for (let i = 0; i < 8; i++) if (Math.random() < (this.bar % 4 === 3 ? .28 : .5)) { last += Math.floor(Math.random() * 5) - 2; last = Math.min(15, Math.max(5, last)); this.pluck(hz(n(last) + 12), t + i * .9 + Math.random() * .04, .05 + Math.random() * .03, this.music); }
       this.next += len; this.bar++; }

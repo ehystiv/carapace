@@ -69,13 +69,14 @@ export class Tortoise {
       m.castShadow = true; g.add(m); this.neck.push(g); at = g; pos = [1.15, 0, 0]; }
     const H = '#98967a', head = [
       part(ico(1, 2), H, { p: [.75, .12, 0], s: [1.35, .98, 1.02], jit: .02 }), part(ico(.8, 1), '#a3a184', { p: [1.65, -.12, 0], s: [1, .72, .86] }), part(box(1.35, .06, 1.12), '#55533f', { p: [1.62, -.3, 0] }),
-      part(ico(.75, 1), '#c2b78e', { p: [1.45, -.5, 0], s: [1.15, .42, .82] }), part(ico(.55), '#77755b', { p: [.6, .95, 0], s: [1.6, .45, 1.2] })];
+      part(ico(.55), '#77755b', { p: [.6, .95, 0], s: [1.6, .45, 1.2] })];
     for (const z of [-1, 1]) head.push(part(ball(.3, 9, 7), '#e9dfc4', { p: [1.12, .38, z * .8] }), part(ball(.21, 9, 7), '#1d1a1c', { p: [1.21, .38, z * .94] }), part(ico(.06), '#ffffff', { p: [1.3, .5, z * 1.1], glow: 1 }),
       part(ball(.07, 5, 4), '#4b4937', { p: [2.32, .08, z * .22] }));
     // moss on the brow, like eyebrows
     for (const z of [-1, 1]) for (let k = 0; k < 4; k++) head.push(part(ico(.19), k % 2 ? '#7ba65c' : '#98bb68', { p: [.8 + k * .19, .86 - k * .04, z * (.72 + k * .04)], jit: .03, seed: k }));
     this.head = new T.Group(); this.head.position.set(1.2, .1, 0); at.add(this.head);
     const hm = new T.Mesh(merge(head), MAT); hm.castShadow = true; this.head.add(hm);
+    this.jaw = new T.Mesh(merge([part(ico(.75, 1), '#c2b78e', { p: [.85, -.12, 0], s: [1.15, .42, .82] }), part(box(.9, .05, .7), '#a8505a', { p: [.8, .1, 0] })]), MAT); this.jaw.position.set(.6, -.38, 0); this.head.add(this.jaw); this.chew = 0; this.look = 0; this.lookY = 0; this.gaze = null;
     this.lids = [-1, 1].map(z => { const m = new T.Mesh(part(ball(.34, 9, 6), '#87856a', { p: [0, 0, 0] }), MAT); m.position.set(1.12, .4, z * .82); m.scale.set(1, .01, 1); this.head.add(m); return m; });
     this.lantern = new T.Group(); // hangs from the chin on a strap
     this.lantern.add(new T.Mesh(merge([part(cyl(.015, .015, .5, 4), '#5d3f2c', { p: [0, -.25, 0] }), part(cyl(.22, .26, .09, 6), '#5d3f2c', { p: [0, -.5, 0] }), part(cyl(.18, .18, .38, 6), '#ff9d3c', { p: [0, -.72, 0], glow: 1.1 }), part(cyl(.25, .2, .08, 6), '#5d3f2c', { p: [0, -.94, 0] })]), MAT));
@@ -102,8 +103,13 @@ export class Tortoise {
     const sway = Math.sin(w) * .07 * amp, h = this.happy * .22;
     this.neck.forEach((g, i) => { g.rotation.z = [.42, .1, -.12][i] + Math.sin(w * 2 - i * .6) * .03 * amp + Math.sin(t * .5 + i) * .02 + h * .5; g.rotation.y = sway + Math.sin(t * .23 + i * .4) * .07; });
     this.head.rotation.z = -.28 + Math.sin(w * 2 - 2) * .04 * amp + h * .4; this.head.rotation.y = Math.sin(t * .31) * .1;
+    // chewing, breathing, following something with her eyes
+    this.chew = Math.max(0, this.chew - dt); this.jaw.rotation.z = -(this.chew > 0 ? .1 + Math.abs(Math.sin(this.chew * 7)) * .3 : .02 + Math.max(0, Math.sin(t * .9)) * .03 + (this.happy > .3 ? .16 : 0));
+    const br = 1 + Math.sin(t * .9) * .008; this.shell.scale.set(1, br, 1);
+    const gx = this.gaze ? Math.max(-.85, Math.min(.85, this.gaze.y)) : 0, gy = this.gaze ? Math.max(-.2, Math.min(.5, this.gaze.z)) : 0; this.look += (gx - this.look) * Math.min(1, dt * 1.6); this.lookY += (gy - this.lookY) * Math.min(1, dt * 1.6);
+    this.neck.forEach(g => { g.rotation.y += this.look * .3; g.rotation.z += this.lookY * .25; }); this.head.rotation.y += this.look * .3; this.head.rotation.z += this.lookY * .3;
     this.lantern.rotation.z = -.12 + Math.sin(w * 2 - 2.6) * .14 * amp; this.lantern.rotation.x = Math.sin(t * 1.3) * .08;
-    this.tail.rotation.y = Math.sin(w * 1.5 + t) * .2;
+    this.tail.rotation.y = Math.sin(w * 1.5 + t) * .2 + Math.sin(t * 9) * .35 * Math.min(1, this.happy);
     this.nextBlink -= dt; const b = this.nextBlink < .3 ? Math.sin(Math.max(0, this.nextBlink) / .3 * Math.PI) : 0; if (this.nextBlink <= 0) this.nextBlink = 2.5 + hash(t) * 5;
     const close = Math.max(b, this.happy > .3 ? .85 : 0);
     this.lids.forEach(l => l.scale.set(1, .02 + close, 1));

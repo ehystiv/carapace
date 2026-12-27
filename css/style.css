@@ -82,6 +82,9 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 .road u:last-of-type { width: 15px; height: 15px; top: 4px; margin-left: -8px; }
 .road svg { position: absolute; top: -5px; width: 34px; height: 24px; margin-left: -20px; filter: drop-shadow(0 1px 3px #0008); }
 
+.road.back svg { transform: scaleX(-1); margin-left: -14px; }
+.road.back i { right: 0; width: auto !important; }
+
 /* ---- panel ---- */
 #panel { background: var(--bg); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 #hint { padding: 16px 20px 6px; font: italic 400 18px/1.3 Alegreya, serif; min-height: 70px; display: flex; align-items: center; }
@@ -139,6 +142,25 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 .item p { font: italic 400 17px/1.3 Alegreya, serif; color: var(--soft); }
 .item.off b, .item.off p { opacity: .65; }
 
+/* ---- movement ---- */
+.page.enter > * { animation: enter .42s cubic-bezier(.2, .8, .3, 1) both; }
+.page.enter > :nth-child(2) { animation-delay: .04s; } .page.enter > :nth-child(3) { animation-delay: .08s; } .page.enter > :nth-child(4) { animation-delay: .12s; } .page.enter > :nth-child(n+5) { animation-delay: .16s; }
+@keyframes enter { from { opacity: 0; transform: translateY(14px); } }
+.row, .card { position: relative; }
+.flash::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(100deg, transparent 20%, color-mix(in oklab, var(--accent) 55%, transparent) 50%, transparent 80%) 0 0 / 250% 100% no-repeat; animation: shine .6s ease-out both; }
+@keyframes shine { from { background-position: 160% 0; } to { background-position: -90% 0; opacity: 0; } }
+.flash img { animation: hop .45s ease-out; } .flash em { display: inline-block; animation: hop .45s ease-out; }
+@keyframes hop { 35% { transform: translateY(-7px) scale(1.12); } 70% { transform: translateY(1px) scale(.97); } }
+.meter i { transition: width .35s ease-out; } .road i { transition: width .4s linear; } .road svg { transition: left .4s linear; animation: walk 1.6s ease-in-out infinite; }
+@keyframes walk { 50% { margin-top: -2px; } }
+.road u.on { box-shadow: 0 0 8px var(--accent); }
+.buy, .round, .seg button, .stepper button { transition: transform .12s, background-color .25s, filter .15s; }
+.stepper button:not(:disabled):active, .round:active { transform: scale(.9); }
+#hint { transition: opacity .3s; }
+dialog[open]:not(.scene) { animation: open .3s cubic-bezier(.2, .9, .3, 1.15); }
+@keyframes open { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+#banner h2 { animation: spread 2.4s cubic-bezier(.2, .8, .2, 1) both; } @keyframes spread { from { letter-spacing: .16em; } }
+
 /* ---- dialogs and effects ---- */
 dialog { border: 0; padding: 26px 28px; border-radius: 20px; width: min(500px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); overflow-y: auto; background: var(--bg); color: var(--ink); box-shadow: 0 20px 70px #000a; }
 dialog::backdrop { background: rgb(12 9 20 / .6); }
@@ -167,6 +189,12 @@ textarea { width: 100%; height: 76px; background: #0004; border: 1px solid var(-
 #veil { position: fixed; inset: 0; background: #14111f; opacity: 0; pointer-events: none; transition: opacity 1.4s; display: grid; place-items: center; text-align: center; padding: 24px; }
 #veil.on { opacity: 1; pointer-events: auto; }
 #veil h2 { font-size: 46px; } #veil p { font: italic 400 23px/1.4 Alegreya, serif; margin-top: 10px; }
+
+#caption { position: fixed; inset: auto 0 0; padding: 60px 24px calc(48px + env(safe-area-inset-bottom)); text-align: center; background: linear-gradient(transparent, rgb(16 12 24 / .72) 75%); display: grid; gap: 20px; justify-items: center; z-index: 5; }
+#caption p { font: italic 400 clamp(23px, 3vw, 32px)/1.35 Alegreya, serif; max-width: 26em; text-wrap: balance; animation: rise 1.2s both; }
+#caption b { display: block; font: 700 clamp(54px, 9vw, 92px)/1.1 Alegreya, serif; }
+#caption .buy { min-height: 50px; padding: 8px 26px; animation: rise 1s .9s both; }
+.card .tale { font: italic 400 18px/1.35 Alegreya, serif; margin-bottom: 10px; }
 
 /* title screen: only the scene and the words */
 .intro #hud, .intro #toasts, .intro #banner, .intro #deck, .intro #panel { visibility: hidden; }

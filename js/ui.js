@@ -1,7 +1,8 @@
 // The interface. Pages are built once, then `refresh` only touches what changed.
 import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, BRANCHES, ROLES, ACHIEVEMENTS, TORTOISES } from './data.js';
 import * as E from './engine.js';
-import { t, sub, pick, fmt, dur, mult } from './text.js';
+import { t, sub, pick, fmt, dur, mult, deep, DEEP } from './text.js';
+import { turning, turned, owed, owedRate, flow, plant, settle, LOVES, DEEP_BALANCE } from './deep.js';
 
 export const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -20,15 +21,16 @@ const ICON = {
 export class UI {
   constructor(game) { this.g = game; this.tab = 'garden'; this.pages = {}; this.build(); }
   get s() { return this.g.state; }
+  place(i) { return turned(this.s) && DEEP.places[i] ? deep(['places', i, 'n']) : pick(REGIONS[i].n); }
 
   build() {
-    const g = this.g;
-    $('#purse').innerHTML = `<div class="dew"><b></b><span></span></div><div class="coins"><div class="coin st" hidden><b></b> <span></span></div><div class="coin me" hidden><b></b> <span></span></div></div>`;
+    const g = this.g; this.wasBack = undefined;
+    this.big = null; $('#purse').innerHTML = `<div class="dew"><b></b><span></span></div><div class="coins"><div class="coin st" hidden><b></b> <span></span></div><div class="coin me" hidden><b></b> <span></span></div></div>`;
     $('#tools').innerHTML = `<button class="round mute"></button><button class="round set" aria-label="${t('settings')}">${ICON.gear}</button>`;
     $('.set').onclick = () => g.settings(); $('.mute').onclick = () => { g.toggleMute(); this.mute(); }; this.mute();
     $('#tapzone').innerHTML = `<button class="gather">${t('collect')}<span></span></button><button class="spirit" hidden>${t('spirit')}</button>`;
     $('.gather').onclick = e => g.tap(null, null, e); $('.spirit').onclick = () => g.catchSpirit();
-    $('#route').innerHTML = `<div class="where"><b></b><span></span></div><div class="road"><i></i>${REGIONS.map((r, i) => `<u style="left:${i / E.LAST_REGION * 100}%" title="${esc(pick(r.n))}"></u>`).join('')}<em>${ICON.pet}</em></div>`;
+    $('#route').innerHTML = `<div class="where"><b></b><span></span></div><div class="road"><i></i>${REGIONS.map((r, i) => `<u style="left:${i / E.LAST_REGION * 100}%" title="${esc(this.place(i))}"></u>`).join('')}<em>${ICON.pet}</em></div>`;
     this.dots = [...document.querySelectorAll('.road u')]; this.fillBar = $('.road i'); this.pet = $('.road svg');
     $('#tabs').innerHTML = ['garden', 'path', 'songs', 'legacy', 'diary'].map(k => `<button role="tab" id="tab-${k}" data-k="${k}">${t(k)}</button>`).join('');
     $('#tabs').onclick = e => { const k = e.target.dataset.k; if (k) this.show(k); };
@@ -38,25 +40,32 @@ export class UI {
     this.show(this.tab); this.refresh(true);
   }
   mute() { const m = this.g.muted(), b = $('.mute'); b.innerHTML = m ? ICON.off : ICON.on; b.setAttribute('aria-label', `${t('music')}, ${t('sfx')}`); b.setAttribute('aria-pressed', !m); }
-  show(k) { this.tab = k; for (const b of $('#tabs').children) { const on = b.dataset.k === k; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; } for (const n in this.pages) this.pages[n].root.hidden = n !== k; if (this.dots) this.refresh(); }
+  show(k) { this.tab = k; for (const b of $('#tabs').children) { const on = b.dataset.k === k; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; } for (const n in this.pages) { const p = this.pages[n].root, hide = n !== k; if (p.hidden && !hide) { p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter'); } p.hidden = hide; } if (this.dots) this.refresh(); }
 
-  tabsOpen(d) { const s = this.s, again = s.gen > 1; return { garden: true, path: again || s.own[0] >= 5 || s.vigour > 0, songs: again || d.region >= 1, legacy: again || s.record >= REGIONS[2].at * .5, diary: again || s.relics.length > 0 }; }
+  tabsOpen(d) { const s = this.s, again = s.gen > 1; if (turning(s)) return { garden: true, diary: true }; return { garden: true, path: again || s.own[0] >= 5 || s.vigour > 0, songs: again || d.region >= 1, legacy: again || s.record >= REGIONS[2].at * .5, diary: again || s.relics.length > 0 }; }
 
   refresh(force) {
-    const s = this.s, d = E.derive(s);
+    const s = this.s, d = E.derive(s), back = turning(s);
     put($('.dew b'), fmt(s.dew, s.dew >= 100)); put($('.dew span'), `${t('dew')}, ${fmt(d.dps)}${t('perSec')}`);
     const st = $('.st'), me = $('.me'); st.hidden = !(s.stories > 0 || d.storyRate > 0); put(st.children[0], fmt(s.stories)); put(st.children[1], t('stories')); me.hidden = !s.memTotal; put(me.children[0], fmt(s.memories, true)); put(me.children[1], t('memories'));
     put($('.gather span'), `+${fmt(d.tap)}`);
+    if (this.wasBack !== back) { this.wasBack = back; $('.gather').firstChild.textContent = back ? deep(['pour']) : t('collect'); $('#tab-garden').textContent = back ? deep(['tab']) : t('garden'); $('.road').classList.toggle('back', back); force = true; }
     // road: equal steps between regions, because distances grow quickly
     const r = d.region, last = E.LAST_REGION, a = REGIONS[r].at, b = REGIONS[r + 1]?.at, p = (r + (b ? (s.dist - a) / (b - a) : 0)) / last * 100;
     this.dots.forEach((u, i) => u.classList.toggle('on', i <= r)); wide(this.fillBar, p); const px = p.toFixed(1) + '%'; if (this.pet._l !== px) this.pet.style.left = this.pet._l = px;
-    put($('.where b'), pick(REGIONS[r].n)); put($('.where span'), s.sea ? t('arrived') : t('toNext', pick(REGIONS[r + 1].n), dur((b - s.dist) / d.speed)));
+    put($('.where b'), this.place(r)); put($('.where span'), s.sea ? t('arrived') : t('toNext', this.place(r + 1), dur((b - s.dist) / d.speed)));
+    if (back) {
+      put($('.dew b'), fmt(owed(s))); put($('.dew span'), `${deep(['owed'])}, −${fmt(owedRate(s))}${t('perSec')}`); put($('.gather span'), `−${fmt(owedRate(s) * DEEP_BALANCE.tapSeconds)}`); st.hidden = me.hidden = true;
+      const T = s.turn, q = ((T.r + 1 - T.p) / last * 100).toFixed(1) + '%'; if (this.pet._l !== q) { this.pet.style.left = this.pet._l = q; this.fillBar.style.left = q; } this.dots.forEach((u, i) => u.classList.toggle('on', i > T.r));
+      put($('.where span'), deep(['until'], dur((1 - T.p) / flow(s))));
+    } else if (this.fillBar.style.left) { this.fillBar.style.left = ''; this.fillBar._w = null; }
     const bf = s.buffs.map(x => `${t(x.k === 'dew' ? 'bDew' : 'bSpeed')}  ${Math.ceil(x.t)} s`).join('|'); if (this.bf !== bf) { this.bf = bf; $('#buffs').innerHTML = bf ? bf.split('|').map(x => `<span class="buff">${x}</span>`).join('') : ''; }
     $('.spirit').hidden = !this.g.spiritHere;
 
     const open = this.tabsOpen(d), free = E.freeKeepers(s, d), routes = REGIONS[r].routes;
     const dot = { path: open.path && (free > 0 || (routes && s.routes[r] == null && !s.legacy.fork)), songs: SONGS.some(x => E.songCost(s, x.id) <= s.stories), legacy: LEGACY.some(l => E.legacyOpen(s, l.id) && s.legacy[l.id] < l.max && E.legacyCost(s, l.id) <= s.memories),
-      garden: UPGRADES.some(u => E.upgradeVisible(s, u) && E.upgradeCost(s, u, d) <= s.dew), diary: s.relics.some(i => !s.seen['r' + i]) };
+      garden: UPGRADES.some(u => E.upgradeVisible(s, u) && E.upgradeCost(s, u, d) <= s.dew), diary: s.relics.some(i => !s.seen[(s.turn ? 'q' : 'r') + i]) };
+    if (back) dot.garden = !s.turn.here.some(Boolean);
     for (const x of $('#tabs').children) { x.hidden = !open[x.dataset.k]; x.classList.toggle('dot', !!dot[x.dataset.k] && x.dataset.k !== this.tab); }
     if (!open[this.tab]) return this.show('garden');
     put($('#hint'), this.hint(d, dot, free, open));
@@ -68,7 +77,9 @@ export class UI {
 
   hint(d, dot, free, open) {
     const s = this.s;
-    if (s.sea) return t('arrived');
+    if (turning(s)) { const T = s.turn; return deep(['hints', !T.here.some(Boolean) ? (T.r === 7 ? 0 : 2) : T.crew && T.stay < DEEP_BALANCE.perRegion ? 3 : 1]); }
+    if (s.sea) return turned(s) && !s.own[0] ? deep(['after']) : t('arrived');
+    if (!s.turn && s.gen > 3 && d.region >= 3 && s.stats.time % 700 < 14) return deep(['whispers', Math.floor(s.stats.time / 700) % 5]);
     if (s.gen === 1 && !s.own[0]) return s.dew < 10 ? t('h0') : t('h1');
     if (s.gen === 1 && s.own[0] < 5) return t('h2');
     if (s.gen === 1 && !s.vigour) return t('h3');
@@ -78,7 +89,7 @@ export class UI {
     if (dot.garden) return t('h11');
     if (E.canHatch(s) && E.memoriesFor(s, s.dist, d) >= Math.max(8, s.memTotal * .6)) return t('h8');
     if (s.gen === 1 && d.region === 0) return t('h4');
-    return t('h10', pick(REGIONS[d.region + 1].n), fmt(REGIONS[d.region + 1].at - s.dist));
+    return t('h10', this.place(d.region + 1), fmt(REGIONS[d.region + 1].at - s.dist));
   }
 
   // helper: a purchase button that never moves and says why it waits
@@ -86,16 +97,17 @@ export class UI {
   setBtn(b, main, small, ok) { put(b.children[0], main); put(b.children[1], small); if (b._ok !== ok) { b._ok = ok; b.classList.toggle('wait', !ok); b.setAttribute('aria-disabled', !ok); } }
 
   // ---- garden ----
-  sig_garden(d) { const s = this.s; return [s.gen, d.region, PRODUCERS.map((_, i) => +this.visible(i)), UPGRADES.filter(u => E.upgradeVisible(s, u)).map(u => u.id), this.g.prefs.buy, s.legacy.hands, s.own[0] >= 10].join(); }
+  sig_garden(d) { const s = this.s; if (turning(s)) return 'back' + s.turn.r; return [s.gen, d.region, PRODUCERS.map((_, i) => +this.visible(i)), UPGRADES.filter(u => E.upgradeVisible(s, u)).map(u => u.id), this.g.prefs.buy, s.legacy.hands, s.own[0] >= 10].join(); }
   visible(i) { const s = this.s; return i === 0 || s.own[i] > 0 || s.own[i - 1] > 0 || s.record >= REGIONS[PRODUCERS[i].region].at && s.gen > 1 && E.producerUnlocked(s, i); }
   page_garden(pg, d) {
     const s = this.s, root = pg.root;
+    if (turning(s)) return this.page_land(pg);
     const ups = UPGRADES.filter(u => E.upgradeVisible(s, u)).sort((a, b) => a.cost - b.cost);
     const seg = el(`<div class="head"><h3>${t('garden')}</h3><div class="seg" role="group" aria-label="${t('buyAmount')}">${[['1', '×1'], ['10', '×10'], ['next', t('next')], ['max', t('max')]].map(([k, n]) => `<button data-b="${k}" data-f="amt${k}" aria-pressed="${this.g.prefs.buy === k}">${n}</button>`).join('')}</div></div>`);
     seg.onclick = e => { const k = e.target.dataset.b; if (k) { this.g.setPref('buy', k); this.refresh(true); } }; root.append(seg);
     PRODUCERS.forEach((p, i) => {
       if (!this.visible(i)) return;
-      if (!E.producerUnlocked(s, i)) { if (i && !E.producerUnlocked(s, i - 1)) return; root.append(el(`<div class="row locked"><img alt="" src="${this.g.icons[i] ?? ''}"><div><h4>${esc(pick(p.n))}</h4><p>${t('unlockAt', pick(REGIONS[p.region].n))}</p></div></div>`)); return; }
+      if (!E.producerUnlocked(s, i)) { if (i && !E.producerUnlocked(s, i - 1)) return; root.append(el(`<div class="row locked"><img alt="" src="${this.g.icons[i] ?? ''}"><div><h4>${esc(pick(p.n))}</h4><p>${t('unlockAt', this.place(p.region))}</p></div></div>`)); return; }
       const row = el(`<div class="row"><img alt="" src="${this.g.icons[i] ?? ''}"><div><h4>${esc(pick(p.n))}<em></em></h4><p></p><div class="meter"><i></i></div></div></div>`);
       const b = this.btn('', 'p' + i, () => { const n = this.amount(i); return n > 0 && E.buyProducer(this.s, i, n) && 'buy'; }); row.append(b); root.append(row);
       if (!this.g.icons[i]) row.querySelector('img').style.visibility = 'hidden';
@@ -113,6 +125,16 @@ export class UI {
     for (const u of ups) { const row = el(`<div class="row"><img alt="" src="${this.g.icons[u.p] ?? ''}"><div><h4>${esc(pick(u.n))}</h4><p>${esc(t('improvesBy', pick(PRODUCERS[u.p].n), u.mult))}</p></div></div>`), b = this.btn('', 'u' + u.id, () => E.buyUpgrade(this.s, u.id) && 'buy'); row.append(b); root.append(row);
       pg.live.push((s, d) => { const c = E.upgradeCost(s, u, d); this.setBtn(b, fmt(c, true), t('dew'), c <= s.dew); }); }
     if (s.legacy.hands) this.autoBox(root, ['garden', 'autoGarden'], ['upgrades', 'autoUpgrades']);
+  }
+  page_land(pg) {
+    const root = pg.root, r = this.s.turn.r, top = el(`<div class="card"><h4>${deep(['was'])}</h4><p class="tale">${esc(deep(['places', r, 'w']))}</p><div class="meter"><i></i></div></div>`); root.append(el(`<h3>${esc(this.place(r))}</h3>`), top); pg.live.push(s => wide(top.querySelector('i'), s.turn.p * 100));
+    root.append(el(`<p class="note">${deep(['note'])}</p>`));
+    for (const i of PRODUCERS.map((_, k) => k).sort((a, b) => LOVES[r].includes(b) - LOVES[r].includes(a) || a - b)) {
+      const row = el(`<div class="row"><img alt="" src="${this.g.icons[i] ?? ''}"><div><h4>${esc(pick(PRODUCERS[i].n))}</h4><p class="effect">${LOVES[r].includes(i) ? deep(['loves']) : ''}</p><p></p></div></div>`), b = this.btn('', 'g' + i, () => plant(this.s, i) && (this.g.drop(i), 'song')); row.append(b); root.append(row);
+      pg.live.push(s => { const T = s.turn, n = T.lots[i]; put(row.querySelector('p:last-child'), (n ? deep(['left'], n) : deep(['none'])) + (T.here[i] ? `. ${deep(['here'], T.here[i])}` : '')); this.setBtn(b, deep(['plant']), deep(['one']), n > 0); });
+    }
+    const k = el(`<div class="row text"><div><h4>${deep(['settle'])}</h4><p></p></div></div>`), b = this.btn('story', 'settle', () => settle(this.s) && (this.g.drop(0, 1 + this.s.turn.crew % 3), 'find')); k.append(b); root.append(k);
+    pg.live.push(s => { put(k.querySelector('p'), deep(['settleD'], s.turn.crew)); this.setBtn(b, deep(['stay']), `${s.turn.stay}/${DEEP_BALANCE.perRegion}`, s.turn.crew > 0 && s.turn.stay < DEEP_BALANCE.perRegion); });
   }
   amount(i, d = E.derive(this.s)) { const s = this.s, b = this.g.prefs.buy; return b === 'max' ? E.maxAffordable(s, i, d) : b === 'next' ? E.toNextMilestone(s, i) : +b; }
   autoBox(root, ...rows) { const c = el(`<div class="card"><h4>${t('auto')}</h4></div>`); for (const [k, n] of rows) { const l = el(`<label class="check"><input type="checkbox" data-f="auto${k}" ${this.s.auto[k] ? 'checked' : ''}> ${t(n)}</label>`); l.firstChild.onchange = e => { this.s.auto[k] = e.target.checked; }; c.append(l); } root.append(c); }
@@ -159,17 +181,21 @@ export class UI {
       const b = this.btn('memory', 'l' + l.id, () => E.buyLegacy(this.s, l.id) && 'find'); row.append(b); pg.live.push(s => { const c = E.legacyCost(s, l.id); this.setBtn(b, fmt(c, true), t('memories'), c <= s.memories); }); } });
   }
   // ---- diary ----
-  sig_diary() { const s = this.s; return [s.gen, s.relics.length, s.ach.length, E.regionAt(s.record)].join(); }
+  sig_diary() { const s = this.s; return [s.gen, s.relics.length, s.ach.length, E.regionAt(s.record), !!s.turn, turned(s)].join(); }
   page_diary(pg) {
-    const s = this.s, root = pg.root, seen = E.regionAt(s.record); s.relics.forEach(i => { s.seen['r' + i] = 1; });
+    const s = this.s, root = pg.root, seen = E.regionAt(s.record); s.relics.forEach(i => { s.seen[(s.turn ? 'q' : 'r') + i] = 1; });
     const list = (title, n, note, items) => { root.append(el(`<div class="head"><h3>${title}</h3><b>${n}</b></div>`)); if (note) root.append(el(`<p class="note">${note}</p>`)); root.append(el(`<div class="card list">${items.join('')}</div>`)); };
     const item = (on, n, d, x = '') => `<div class="item ${on ? '' : 'off'}">${x ? `<span>${x}</span>` : ''}<b>${esc(n)}</b><p>${esc(d)}</p></div>`;
-    list(t('relics'), `${s.relics.length}/${RELICS.length}`, '', RELICS.map((r, i) => s.relics.includes(i) ? item(1, pick(r.n), pick(r.d), fxText(r.fx)) : '').filter(Boolean).concat(s.relics.length < RELICS.length ? [item(0, '…', t('unknown'))] : []));
-    list(t('places'), `${seen + 1}/${REGIONS.length}`, '', REGIONS.map((r, i) => i <= seen ? item(1, pick(r.n), pick(r.d)) : '').filter(Boolean));
+    list(t('relics'), `${s.relics.length}/${RELICS.length}`, '', RELICS.map((r, i) => s.relics.includes(i) ? item(1, pick(r.n), s.turn ? deep(['relics', i]) : pick(r.d), fxText(r.fx)) : '').filter(Boolean).concat(s.relics.length < RELICS.length ? [item(0, '…', t('unknown'))] : []));
+    list(t('places'), `${seen + 1}/${REGIONS.length}`, '', REGIONS.map((r, i) => i <= seen ? item(1, this.place(i), !s.turn || i === 8 ? pick(r.d) : deep(['places', i, turned(s) || i > s.turn.r ? 'd' : 'w'])) : '').filter(Boolean));
     list(t('feats'), `${s.ach.length}/${ACHIEVEMENTS.length}`, t('featsD'), ACHIEVEMENTS.map((a, i) => item(s.ach.includes(i), pick(a.n), this.featText(a))));
-    list(t('ancestors'), s.gen - 1, '', s.ancestors.length ? [...s.ancestors].reverse().map(a => item(1, petName(a.gen), t('ancRow', fmt(a.dist, true), dur(a.time), fmt(a.mem, true)) + (a.sea ? `. ${t('sawSea')}` : ''))) : [item(1, petName(1), t('ancNone'))]);
+    list(t('ancestors'), s.gen - 1, t('allDew', fmt(s.stats.dew)), s.ancestors.length ? [...s.ancestors].reverse().map(a => item(1, petName(a.gen), t('ancRow', fmt(a.dist, true), dur(a.time), fmt(a.mem, true)) + (a.sea ? `. ${t('sawSea')}` : ''))) : [item(1, petName(1), t('ancNone'))]);
   }
-  featText(a) { const x = a.t === 'own' ? pick(PRODUCERS[a.p].n) : a.t === 'region' ? pick(REGIONS[a.v].n) : ''; return sub('feats_t', a.t, a.v, x); }
+  featText(a) { const x = a.t === 'own' ? pick(PRODUCERS[a.p].n) : a.t === 'region' ? this.place(a.v) : ''; return sub('feats_t', a.t, a.v, x); }
+
+  /** Every frame: the main counter runs smoothly between refreshes. */
+  count() { const s = this.s, back = turning(s); put(this.big ??= $('.dew b'), back ? fmt(owed(s)) : fmt(s.dew, s.dew >= 100)); }
+  flash(b) { const r = b.closest('.row, .card') ?? b; r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); }
 
   // ---- messages ----
   banner(h, p) { $('#banner').replaceChildren(el(`<div><h2>${esc(h)}</h2><p>${esc(p)}</p></div>`)); clearTimeout(this.bt); this.bt = setTimeout(() => $('#banner').replaceChildren(), 9000); }
