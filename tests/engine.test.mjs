@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../js/engine.js';
+import { BALANCE as B, REGIONS, RELICS, PRODUCERS, UPGRADES, LEGACY, SONGS, ACHIEVEMENTS } from '../js/data.js';
+import { TEXT } from '../js/text.js';
+import { play } from '../tools/sim.mjs';
+
+const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} ≉ ${b}`);
+
+test('content is consistent and bilingual', () => {
+  const both = v => assert.ok(Array.isArray(v) && v.length === 2 && v.every(x => x && x.length), JSON.stringify(v));
+  for (const x of [...PRODUCERS, ...UPGRADES, ...REGIONS, ...RELICS, ...SONGS, ...LEGACY, ...ACHIEVEMENTS]) both(x.n);
+  for (const r of REGIONS) { both(r.d); r.routes?.forEach(q => { both(q.n); both(q.d); }); }
+  for (const k in TEXT) if (Array.isArray(TEXT[k])) both(TEXT[k]); else Object.values(TEXT[k]).forEach(both);
+  assert.equal(REGIONS.at(-1).at, B.seaDistance);
+  assert.equal(REGIONS[2].at, B.hatchDistance);
+  for (const l of LEGACY) if (l.req) assert.ok(LEGACY.some(x => x.id === l.req[0] && x.max >= l.req[1]));
+  for (let i = 1; i < RELICS.length; i++) assert.ok(RELICS[i].at > RELICS[i - 1].at);
+});
+
+test('texts quote the real numbers', () => {
+  assert.match(TEXT.eggPassive[0], new RegExp(`\\+${B.memoryPassive * 100}%`));
+  assert.match(TEXT.featsD[0], new RegExp(`\\+${B.achievementDew * 100}%`));
+  assert.match(TEXT.eggPearl[1], new RegExp(`×${B.pearlDew} .*×${B.pearlSpeed}`));
+});
+
+test('buying: cost, limits, max', () => {
+  const s = E.newGame(0); assert.equal(E.buyProducer(s, 0), false);
+  s.dew = 1000; const n = E.maxAffordable(s, 0); assert.ok(E.producerCost(s, 0, n) <= 1000 && E.producerCost(s, 0, n + 1) > 1000);
+  assert.ok(E.buyProducer(s, 0, n)); assert.equal(s.own[0], n); assert.ok(s.dew >= 0);
+  s.dew = 1e30; assert.equal(E.buyProducer(s, 5), false, 'locked by region'); assert.equal(E.buyProducer(s, 0, 0), false); assert.equal(E.buyProducer(s, 0, -3), false);
+});
+
+test('one long tick equals many short ones, across borders and buffs', () => {
+  const mk = () => { const s = E.newGame(0); s.own[0] = 30; s.own[2] = 12; s.dist = 9.9; s.roles.teller = 1; s.buffs = [{ k: 'dew', m: 3, t: 40 }, { k: 'speed', m: 3, t: 25 }]; return s; };
+  const a = mk(), b = mk(); a.ach = b.ach = Array.from(ACHIEVEMENTS.keys()); // feats are only checked between ticks
+  E.tick(a, 600); for (let i = 0; i < 6000; i++) E.tick(b, .1);
+  near(a.dist, b.dist, 1e-3); near(a.stories, b.stories, 1e-3); near(a.dew, b.dew, 1e-2); assert.equal(a.buffs.length, 0);
+});
+
+test('regions and relics are reported once, the sea stops her', () => {
+  const s = E.newGame(0), log = []; s.dist = 9.99; s.vigour = 1e6; E.tick(s, 1e5, (k, v) => log.push(k + v));
+  assert.equal(s.dist, B.seaDistance); assert.ok(s.sea);
+  for (let r = 1; r <= E.LAST_REGION; r++) assert.equal(log.filter(x => x === 'region' + r).length, 1);
+  assert.equal(log.filter(x => x.startsWith('relic')).length, RELICS.length); assert.ok(log.includes('seatrue'));
+  E.tick(s, 1e4, k => assert.ok(k === 'ach')); assert.equal(E.derive(s).speed, 0); assert.equal(E.feed(s), false);
+});
+
+test('laying an egg keeps what it promises', () => {
+  const s = E.newGame(0); assert.equal(E.hatch(s), false);
+  E.tick(s, 1); s.dist = 1300; E.tick(s, 1); s.dew = 1e9; s.own[0] = 50; s.legacy.seeds = 2; s.songs.rain = 3; s.roles.guide = 1; s.routes[1] = 0;
+  const relics = s.relics.length, m = E.memoriesFor(s); assert.ok(m > 0);
+  assert.equal(E.hatch(s), m); assert.equal(s.memories, m); assert.equal(s.gen, 2); assert.equal(s.dist, 0); assert.equal(s.dew, 0); assert.equal(s.songs.rain, 0);
+  assert.deepEqual(s.own.slice(0, 3), [10, 10, 0]); assert.equal(s.relics.length, relics); assert.equal(E.freeKeepers(s), 1); assert.equal(s.pearls, 0);
+  s.dist = B.seaDistance; E.tick(s, 1); E.hatch(s); assert.equal(s.pearls, 1);
+});
+
+test('next memory estimate matches the real gain', () => {
+  const s = E.newGame(0); for (const d of [80, 333, 5000, 60000]) { s.dist = d; const at = E.nextMemoryAt(s); assert.equal(E.memoriesFor(s, at + 1e-6 * at), E.memoriesFor(s) + 1); }
+});
+
+test('keepers and forks', () => {
+  const s = E.newGame(0); assert.ok(E.assign(s, 'guide', 1)); assert.equal(E.assign(s, 'teller', 1), false); assert.equal(E.assign(s, 'teller', -1), false);
+  assert.equal(E.chooseRoute(s, 0), false); s.dist = 12; const v = E.derive(s).speed; assert.ok(E.chooseRoute(s, 0)); near(E.derive(s).speed, v * 1.35); assert.equal(E.chooseRoute(s, 1), false);
+});
+
+test('time away: capped, and safe when the clock goes back', () => {
+  const s = E.newGame(0); s.own[0] = 10; const r = E.offline(s, 48 * 3600e3); assert.equal(r.used, B.offlineHours * 3600); near(s.time, r.used); assert.equal(s.last, 48 * 3600e3);
+  const dew = s.dew; assert.equal(E.offline(s, 1000), null); assert.equal(s.dew, dew);
+});
+
+test('saves: round trip, damage, future versions', () => {
+  const s = E.newGame(0); s.own[3] = 7; s.dist = 90; s.dew = 1e25; s.legacy.fire = 2; s.routes[2] = 1; E.tick(s, 5);
+  const c = E.deserialize(E.serialize(s), 1e6); assert.deepEqual(c, s);
+  const bad = JSON.parse(E.serialize(s)); Object.assign(bad, { dew: null, own: ['x', -4, 3], legacy: { fire: 999 }, relics: [1, 1, 'a', 99], buffs: [{ k: 'dew', m: 1e9, t: 5 }, null], roles: { guide: 500 }, dist: 1e99 });
+  const f = E.deserialize(JSON.stringify(bad), 1e6); assert.equal(f.dew, 0); assert.deepEqual(f.own.slice(0, 3), [0, 0, 3]); assert.equal(f.legacy.fire, 5); assert.deepEqual(f.relics, [1]); assert.equal(f.buffs[0].m, 3); assert.equal(f.roles.guide, 0); assert.equal(f.dist, B.seaDistance);
+  for (const x of ['', '{}', '[]', 'null', '{"v":99,"own":[]}']) assert.throws(() => E.deserialize(x));
+});
+
+test('automation buys only once it is learned', () => {
+  const s = E.newGame(0); s.dew = 1e4; E.advance(s, 3); assert.equal(s.own[0], 0); s.legacy.hands = 1; E.advance(s, 3); assert.ok(s.own[0] > 0); assert.ok(s.dew >= 0);
+});
+
+for (const [name, lo, hi] of [['regular', 5.5, 9], ['casual', 6, 12], ['keen', 4.5, 8]]) test(`pacing: ${name} player reaches the sea in ${lo} to ${hi} days`, () => {
+  const o = play(name); assert.ok(o.end, 'never arrived'); const d = o.end / 24; assert.ok(d >= lo && d <= hi, `${d.toFixed(1)} days`); assert.ok(o.hatches[0].t <= 24, 'first egg within a day'); assert.ok(o.regions[1] < .5, 'first region within half an hour');
+});

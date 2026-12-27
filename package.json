@@ -1,0 +1,12 @@
+{
+  "name": "carapace",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Carapace, a slow idle game about a giant tortoise walking to the sea",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "sim": "node tools/sim.mjs"
+  }
+}

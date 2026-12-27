@@ -1,0 +1,326 @@
+// Pure game rules: no DOM, no 3D. Used by the browser, the tests and the simulator.
+import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, ACHIEVEMENTS } from './data.js';
+
+export const SAVE_VERSION = 1;
+const SONG = Object.fromEntries(SONGS.map(s => [s.id, s]));
+const NODE = Object.fromEntries(LEGACY.map(s => [s.id, s]));
+export const LAST_REGION = REGIONS.length - 1;
+
+const freshLife = () => ({
+  dew: 0, lifeDew: 0, dist: 0, time: 0, stories: 0, vigour: 0,
+  own: PRODUCERS.map(() => 0), upg: {}, songs: Object.fromEntries(SONGS.map(s => [s.id, 0])),
+  roles: { gardener: 0, guide: 0, teller: 0 }, routes: {}, buffs: [], sea: false,
+});
+
+export function newGame(now = Date.now()) {
+  return {
+    v: SAVE_VERSION, created: now, last: now, ...freshLife(),
+    gen: 1, memories: 0, memTotal: 0, legacy: Object.fromEntries(LEGACY.map(l => [l.id, 0])),
+    relics: [], ach: [], record: 0, pearls: 0, ended: false, ancestors: [],
+    stats: { taps: 0, spirits: 0, dew: 0, time: 0 },
+    auto: { garden: true, upgrades: true, feed: true }, spiritIn: 60, autoT: 0,
+    seen: {},
+  };
+}
+
+export const regionAt = dist => {
+  let r = 0;
+  while (r < LAST_REGION && dist >= REGIONS[r + 1].at) r++;
+  return r;
+};
+
+/** All multipliers that follow from the current state. */
+export function derive(s) {
+  const L = s.legacy, region = regionAt(s.dist);
+  const m = { dew: 1, speed: 1, story: 1, spirit: 1, memory: 1, tap: 1 };
+  const apply = fx => { for (const k in fx) m[k] *= fx[k]; };
+  for (const i of s.relics) apply(RELICS[i].fx);
+  const routes = REGIONS[region].routes;
+  if (routes) {
+    if (L.fork) routes.forEach(r => apply(r.fx));
+    else if (s.routes[region] != null) apply(routes[s.routes[region]].fx);
+  }
+  const work = 1 + SONG.work.step * s.songs.work;
+  const gardeners = 1 + B.gardener * s.roles.gardener * work;
+  const guides = 1 + B.guide * s.roles.guide * work;
+
+  m.dew *= Math.pow(SONG.rain.step, s.songs.rain) * Math.pow(1.6, L.roots) * gardeners
+    * (1 + B.memoryPassive * s.memTotal) * (1 + B.achievementDew * s.ach.length) * Math.pow(B.pearlDew, s.pearls);
+  m.speed *= (1 + SONG.pace.step * s.songs.pace) * (1 + 0.14 * L.legs) * guides * Math.pow(B.pearlSpeed, s.pearls);
+  if (L.trail && s.dist < s.record / 2) m.speed *= 1 + 0.75 * L.trail;
+  m.story *= Math.pow(1.5, L.voice);
+  m.memory *= 1 + 0.1 * L.recall;
+  m.spirit *= 1 + 0.25 * L.kin;
+  let buffDew = 1, buffSpeed = 1;
+  for (const b of s.buffs) { if (b.k === 'dew') buffDew *= b.m; else buffSpeed *= b.m; }
+
+  const mile = B.milestoneMult + 0.1 * L.graft;
+  const rates = PRODUCERS.map((p, i) => {
+    let r = p.rate * s.own[i] * m.dew;
+    for (const at of B.milestones) { if (s.own[i] >= at) r *= mile; else break; }
+    for (let k = i * 3; k < i * 3 + 3; k++) if (s.upg[UPGRADES[k].id]) r *= UPGRADES[k].mult;
+    return r;
+  });
+  const base = rates.reduce((a, b) => a + b, 0);
+  const dps = base * buffDew;
+  const handLvl = s.songs.hands;
+  return {
+    region, mult: m, rates, dps, baseDps: base, buffDew, buffSpeed,
+    speed: s.sea ? 0 : B.speedBase * (1 + B.vigourStep * s.vigour) * m.speed * buffSpeed,
+    storyRate: s.roles.teller * B.storyRate * m.story * work,
+    tap: (B.tapBase + dps * (B.tapShare + 0.01 * handLvl)) * m.tap,
+    gift: (1 + 0.2 * handLvl) * m.spirit,
+    costMult: Math.pow(SONG.build.step, s.songs.build) * Math.pow(0.8, L.prune),
+    keepers: 1 + region + L.fire,
+    offlineCap: (B.offlineHours + 4 * L.sleep) * 3600,
+  };
+}
+
+// ---- costs -------------------------------------------------------------
+export function producerCost(s, i, n = 1, d = derive(s)) {
+  const g = B.growth;
+  return PRODUCERS[i].cost * d.costMult * Math.pow(g, s.own[i]) * (Math.pow(g, n) - 1) / (g - 1);
+}
+export function maxAffordable(s, i, d = derive(s), budget = s.dew) {
+  const g = B.growth, first = PRODUCERS[i].cost * d.costMult * Math.pow(g, s.own[i]);
+  let n = Math.max(0, Math.floor(Math.log(budget * (g - 1) / first + 1) / Math.log(g)));
+  while (n > 0 && producerCost(s, i, n, d) > budget) n--; // guard against rounding
+  return n;
+}
+/** Units missing to the next milestone or improvement. */
+export function toNextMilestone(s, i) {
+  const next = B.milestones.find(m => m > s.own[i]);
+  return next ? next - s.own[i] : 1;
+}
+export const upgradeCost = (s, u, d = derive(s)) => u.cost * d.costMult;
+export const feedCost = s => B.feedBase * Math.pow(B.feedGrowth, s.vigour) * Math.pow(0.4, s.legacy.fodder);
+export const songCost = (s, id) => SONG[id].cost * Math.pow(SONG[id].growth, s.songs[id]);
+export const legacyCost = (s, id) => Math.ceil(NODE[id].cost * Math.pow(NODE[id].growth, s.legacy[id]));
+
+// ---- availability ------------------------------------------------------
+export const producerUnlocked = (s, i, region = regionAt(s.dist)) => region >= PRODUCERS[i].region;
+export const upgradeVisible = (s, u) => !s.upg[u.id] && s.own[u.p] >= u.owned;
+export const legacyOpen = (s, id) => { const r = NODE[id].req; return !r || s.legacy[r[0]] >= r[1]; };
+export const freeKeepers = (s, d = derive(s)) => d.keepers - s.roles.gardener - s.roles.guide - s.roles.teller;
+export const canHatch = s => s.dist >= B.hatchDistance;
+export function memoriesFor(s, dist = s.dist, d = derive(s)) {
+  if (dist < B.hatchDistance) return 0;
+  return Math.floor(Math.pow(dist / B.memoryDiv, B.memoryPow) * d.mult.memory + 1e-9);
+}
+/** Distance at which the next memory is earned. */
+export function nextMemoryAt(s, d = derive(s)) {
+  return Math.pow((memoriesFor(s, s.dist, d) + 1) / d.mult.memory, 1 / B.memoryPow) * B.memoryDiv;
+}
+
+// ---- actions: each returns false when not allowed ----------------------
+export function buyProducer(s, i, n = 1) {
+  if (!(n >= 1) || !producerUnlocked(s, i)) return false;
+  const c = producerCost(s, i, n);
+  if (c > s.dew) return false;
+  s.dew -= c; s.own[i] += n;
+  return true;
+}
+export function buyUpgrade(s, id) {
+  const u = UPGRADES.find(x => x.id === id);
+  if (!u || !upgradeVisible(s, u)) return false;
+  const c = upgradeCost(s, u);
+  if (c > s.dew) return false;
+  s.dew -= c; s.upg[id] = 1;
+  return true;
+}
+export function feed(s) {
+  const c = feedCost(s);
+  if (s.sea || c > s.dew) return false;
+  s.dew -= c; s.vigour++;
+  return true;
+}
+export function buySong(s, id) {
+  const c = songCost(s, id);
+  if (c > s.stories) return false;
+  s.stories -= c; s.songs[id]++;
+  return true;
+}
+export function assign(s, role, delta) {
+  if (delta > 0 ? freeKeepers(s) < delta : s.roles[role] + delta < 0) return false;
+  s.roles[role] += delta;
+  return true;
+}
+export function chooseRoute(s, r) {
+  const region = regionAt(s.dist);
+  if (!REGIONS[region].routes?.[r] || s.routes[region] != null || s.legacy.fork) return false;
+  s.routes[region] = r;
+  return true;
+}
+export function buyLegacy(s, id) {
+  const node = NODE[id], c = legacyCost(s, id);
+  if (!legacyOpen(s, id) || s.legacy[id] >= node.max || c > s.memories) return false;
+  s.memories -= c; s.legacy[id]++;
+  return true;
+}
+const gain = (s, dew) => { s.dew += dew; s.lifeDew += dew; s.stats.dew += dew; };
+export function tap(s) {
+  const v = derive(s).tap;
+  gain(s, v); s.stats.taps++;
+  return v;
+}
+
+/** A spirit was caught. `roll` in [0,1) picks the gift. */
+export function catchSpirit(s, roll) {
+  const d = derive(s);
+  s.stats.spirits++;
+  const tellers = d.storyRate > 0;
+  if (roll < 0.4) {
+    const v = Math.max(20, d.baseDps * 480 * d.gift);
+    gain(s, v); return { k: 'dew', v };
+  }
+  if (roll < 0.65 || (roll >= 0.82 && !tellers)) {
+    addBuff(s, 'dew', 3, 60 * d.gift); return { k: 'rain', v: 60 * d.gift };
+  }
+  if (roll < 0.82) { addBuff(s, 'speed', 3, 90 * d.gift); return { k: 'wind', v: 90 * d.gift }; }
+  const v = d.storyRate * 420 * d.gift;
+  s.stories += v; return { k: 'story', v };
+}
+function addBuff(s, k, m, t) {
+  const b = s.buffs.find(x => x.k === k);
+  if (b) b.t = Math.max(b.t, t); else s.buffs.push({ k, m, t });
+}
+
+/** Lay the egg: the life resets, memories and legacy stay. */
+export function hatch(s) {
+  if (!canHatch(s)) return false;
+  const m = memoriesFor(s);
+  s.ancestors.push({ gen: s.gen, dist: s.dist, time: s.time, mem: m, sea: s.sea });
+  if (s.ancestors.length > 60) s.ancestors.shift();
+  if (s.sea) s.pearls++;
+  s.memories += m; s.memTotal += m; s.gen++;
+  Object.assign(s, freshLife());
+  for (let i = 0; i < s.legacy.seeds; i++) s.own[i] = 10;
+  s.roles.gardener = 0;
+  return m;
+}
+
+function achieved(s, a, d) {
+  switch (a.t) {
+    case 'tap': return s.stats.taps >= a.v;
+    case 'own': return s.own[a.p] >= a.v;
+    case 'total': return s.own.reduce((x, y) => x + y, 0) >= a.v;
+    case 'vigour': return s.vigour >= a.v;
+    case 'spirit': return s.stats.spirits >= a.v;
+    case 'song': return Object.values(s.songs).reduce((x, y) => x + y, 0) >= a.v;
+    case 'region': return d.region >= a.v;
+    case 'gen': return s.gen >= a.v;
+    case 'relic': return s.relics.length >= a.v;
+    case 'pearl': return s.pearls >= a.v;
+  }
+}
+
+function automate(s) {
+  if (s.legacy.hands) {
+    if (s.auto.upgrades) for (const u of UPGRADES)
+      if (upgradeVisible(s, u) && upgradeCost(s, u) <= s.dew * B.autoShare) buyUpgrade(s, u.id);
+    if (s.auto.garden) {
+      const region = regionAt(s.dist), cm = derive(s).costMult;
+      for (let i = PRODUCERS.length - 1; i >= 0; i--) {
+        if (region < PRODUCERS[i].region) continue;
+        // geometric series: how many fit in a share of the dew we hold
+        const g = B.growth, first = PRODUCERS[i].cost * cm * Math.pow(g, s.own[i]), budget = s.dew * B.autoShare;
+        if (first <= budget) buyProducer(s, i, Math.max(1, Math.floor(Math.log(budget * (g - 1) / first + 1) / Math.log(g))));
+      }
+    }
+  }
+  if (s.legacy.feeder && s.auto.feed) while (!s.sea && feedCost(s) <= s.dew * B.autoFeedShare) feed(s);
+}
+
+/**
+ * Advance time by dt seconds. Reports what happened through `on(type, value)`.
+ * Region borders, relics, buffs ending and the sea are hit exactly by cutting the step.
+ */
+export function tick(s, dt, on = () => {}) {
+  let guard = 0;
+  while (dt > 1e-9 && guard++ < 1000) {
+    const d = derive(s);
+    let step = dt;
+    for (const b of s.buffs) step = Math.min(step, b.t);
+    if (d.speed > 0) {
+      const border = d.region < LAST_REGION ? REGIONS[d.region + 1].at : Infinity;
+      step = Math.min(step, (border - s.dist) / d.speed);
+      const find = RELICS.findIndex((x, i) => x.at > s.dist && !s.relics.includes(i));
+      if (find >= 0) step = Math.min(step, (RELICS[find].at - s.dist) / d.speed);
+      if (s.legacy.trail && s.dist < s.record / 2) step = Math.min(step, (s.record / 2 - s.dist) / d.speed);
+    }
+    step = Math.max(step, 1e-6);
+    gain(s, d.dps * step);
+    s.stories += d.storyRate * step;
+    s.dist += d.speed * step;
+    s.time += step; s.stats.time += step;
+    for (const b of s.buffs) b.t -= step;
+    s.buffs = s.buffs.filter(b => b.t > 1e-6);
+    dt -= step;
+
+    // floating point can leave us a hair before a border
+    if (d.region < LAST_REGION && REGIONS[d.region + 1].at - s.dist < 1e-6) s.dist = Math.max(s.dist, REGIONS[d.region + 1].at);
+    const r = regionAt(s.dist);
+    if (r > d.region) on('region', r);
+    if (r === LAST_REGION && !s.sea) { s.sea = true; s.dist = B.seaDistance; on('sea', !s.ended); s.ended = true; }
+    s.record = Math.max(s.record, s.dist);
+    RELICS.forEach((x, i) => { if (s.dist >= x.at && !s.relics.includes(i)) { s.relics.push(i); on('relic', i); } });
+  }
+  const d = derive(s);
+  ACHIEVEMENTS.forEach((a, i) => { if (!s.ach.includes(i) && achieved(s, a, d)) { s.ach.push(i); on('ach', i); } });
+}
+
+/** One play step with automation, in slices of at most one second. */
+export function advance(s, dt, on, slice = 1) {
+  while (dt > 1e-9) {
+    const step = Math.min(dt, slice);
+    tick(s, step, on);
+    s.autoT += step;
+    if (s.autoT >= 1) { s.autoT = 0; automate(s); }
+    dt -= step;
+  }
+}
+
+/** Time away. Returns a summary, or null when it was too short to matter. */
+export function offline(s, now) {
+  const away = Math.max(0, (now - s.last) / 1000);
+  s.last = now;
+  if (away < 1) return null;
+  const used = Math.min(away, derive(s).offlineCap);
+  const before = { dew: s.lifeDew, stories: s.stories, dist: s.dist }, events = [];
+  advance(s, used, (k, v) => events.push([k, v]), Math.max(1, used / 6000));
+  if (away < 60) return events.length ? { away, used, dew: 0, small: true, events } : null;
+  return { away, used, dew: s.lifeDew - before.dew, stories: s.stories - before.stories, dist: s.dist - before.dist, events };
+}
+
+// ---- saves -------------------------------------------------------------
+export const serialize = s => JSON.stringify(s);
+const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : d);
+/** Parse a save. Unknown or broken fields fall back to defaults; throws if it is not a save. */
+export function deserialize(text, now = Date.now()) {
+  const raw = JSON.parse(text);
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.own) || typeof raw.v !== 'number') throw new Error('not a save');
+  if (raw.v > SAVE_VERSION) throw new Error('newer save');
+  const s = newGame(now);
+  for (const k of ['created', 'last', 'dew', 'lifeDew', 'dist', 'time', 'stories', 'vigour', 'gen', 'memories', 'memTotal', 'record', 'pearls', 'spiritIn'])
+    s[k] = num(raw[k], s[k]);
+  s.last = Math.min(s.last, now);
+  s.gen = Math.max(1, Math.floor(s.gen));
+  s.dist = Math.min(s.dist, B.seaDistance);
+  s.own = s.own.map((_, i) => Math.floor(num(raw.own[i], 0)));
+  const maps = { songs: 1e4, roles: 1e4, legacy: 0, stats: Infinity };
+  for (const m in maps) for (const k in s[m]) s[m][k] = num(raw[m]?.[k], 0);
+  for (const n of LEGACY) s.legacy[n.id] = Math.min(n.max, Math.floor(s.legacy[n.id]));
+  for (const u of UPGRADES) if (raw.upg?.[u.id]) s.upg[u.id] = 1;
+  REGIONS.forEach((r, i) => { const c = raw.routes?.[i]; if (r.routes && (c === 0 || c === 1)) s.routes[i] = c; });
+  const idx = (a, n) => Array.isArray(a) ? [...new Set(a)].filter(i => Number.isInteger(i) && i >= 0 && i < n) : [];
+  s.relics = idx(raw.relics, RELICS.length);
+  s.ach = idx(raw.ach, ACHIEVEMENTS.length);
+  s.buffs = Array.isArray(raw.buffs) ? raw.buffs.filter(b => b && (b.k === 'dew' || b.k === 'speed') && num(b.t, 0) > 0).map(b => ({ k: b.k, m: 3, t: b.t })) : [];
+  s.ancestors = Array.isArray(raw.ancestors) ? raw.ancestors.filter(a => a && typeof a === 'object').slice(-60)
+    .map(a => ({ gen: num(a.gen, 1), dist: num(a.dist, 0), time: num(a.time, 0), mem: num(a.mem, 0), sea: !!a.sea })) : [];
+  for (const k in s.auto) if (typeof raw.auto?.[k] === 'boolean') s.auto[k] = raw.auto[k];
+  if (raw.seen && typeof raw.seen === 'object') for (const k in raw.seen) s.seen[k] = 1;
+  s.sea = s.dist >= B.seaDistance; s.ended = !!raw.ended || s.sea;
+  if (freeKeepers(s) < 0) s.roles = { gardener: 0, guide: 0, teller: 0 };
+  return s;
+}

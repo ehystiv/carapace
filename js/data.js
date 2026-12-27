@@ -1,0 +1,201 @@
+// Game content and every balance number. Texts are [italian, english].
+// Tune numbers here, then run `npm run sim` to check the pacing.
+
+export const BALANCE = {
+  tapBase: 1,            // dew per tap
+  tapShare: 0.02,        // plus this share of one second of production
+  milestones: [25, 50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 800, 900, 1000],
+  milestoneMult: 2,
+  growth: 1.15,          // garden cost growth per unit
+  speedBase: 0.0075,      // leagues per second at vigour 0
+  vigourStep: 0.09,      // additive speed per vigour level
+  feedBase: 60,
+  feedGrowth: 2.6,
+  gardener: 0.3,         // dew bonus per gardener
+  guide: 0.1,            // speed bonus per guide
+  storyRate: 0.03,       // stories per second per storyteller
+  memoryPassive: 0.03,   // dew bonus per memory ever earned
+  achievementDew: 0.02,
+  hatchDistance: 80,     // leagues before an egg can be laid
+  memoryDiv: 8,
+  memoryPow: 0.7,
+  seaDistance: 80000,
+  pearlDew: 3,
+  pearlSpeed: 1.15,
+  offlineHours: 10,
+  spiritMin: 100, spiritMax: 220, spiritLife: 22,
+  autoShare: 0.25, autoFeedShare: 0.12,
+};
+
+// Garden: ten things that grow on the shell. `region` gates the blueprint.
+export const PRODUCERS = [
+  { id: 'moss',     cost: 10,     rate: 0.25,   region: 0, n: ['Muschio', 'Moss'], d: ['Beve la nebbia del mattino.', 'It drinks the morning fog.'] },
+  { id: 'mushroom', cost: 130,    rate: 1.6,    region: 0, n: ['Funghi lanterna', 'Lantern mushrooms'], d: ['Si accendono quando passa qualcuno.', 'They light up when someone walks by.'] },
+  { id: 'net',      cost: 1700,   rate: 11,     region: 0, n: ['Reti da nebbia', 'Fog nets'], d: ['Tessute con seta di ragno e pazienza.', 'Woven from spider silk and patience.'] },
+  { id: 'plot',     cost: 2.4e4,  rate: 75,     region: 1, n: ['Orti', 'Vegetable plots'], d: ['Zucche, fave e un cavolo molto orgoglioso.', 'Pumpkins, beans and one very proud cabbage.'] },
+  { id: 'hive',     cost: 3.8e5,  rate: 520,    region: 1, n: ['Alveari', 'Beehives'], d: ['Le api sanno sempre dov\'è il mare.', 'Bees always know where the sea is.'] },
+  { id: 'mill',     cost: 6.5e6,  rate: 3900,   region: 2, n: ['Mulini a vento', 'Windmills'], d: ['Il vento viene dal passo lento di lei.', 'The wind comes from her slow stride.'] },
+  { id: 'glass',    cost: 1.3e8,  rate: 3.1e4,  region: 3, n: ['Serre', 'Glasshouses'], d: ['Dentro è ancora primavera.', 'It is still spring in there.'] },
+  { id: 'tree',     cost: 3e9,    rate: 2.7e5,  region: 4, n: ['Case sull\'albero', 'Treehouses'], d: ['Qualcuno torna sempre a dormire qui.', 'Someone always comes back here to sleep.'] },
+  { id: 'bell',     cost: 8e10,   rate: 2.5e6,  region: 5, n: ['Campane della pioggia', 'Rain bells'], d: ['Suonano, e il cielo si ricorda.', 'They ring, and the sky remembers.'] },
+  { id: 'moon',     cost: 2.6e12, rate: 2.6e7,  region: 6, n: ['Piccole lune', 'Little moons'], d: ['Legate con uno spago. Non si sa mai.', 'Tied on with string. You never know.'] },
+];
+
+// Three one-time improvements per producer.
+export const UPGRADE_STEPS = [
+  { owned: 10, costMult: 12, mult: 2 },
+  { owned: 40, costMult: 12, mult: 2 },
+  { owned: 90, costMult: 15, mult: 3 },
+];
+const UPGRADE_NAMES = [
+  [['Muschio stellato', 'Star moss'], ['Tappeto profondo', 'Deep carpet'], ['Muschio che canta', 'Singing moss']],
+  [['Spore gentili', 'Gentle spores'], ['Cerchi delle fate', 'Fairy rings'], ['Luce senza ombra', 'Shadowless light']],
+  [['Nodi doppi', 'Double knots'], ['Trama d\'argento', 'Silver weave'], ['Reti per nuvole', 'Cloud nets']],
+  [['Terra nera', 'Black soil'], ['Spaventapasseri educato', 'Polite scarecrow'], ['Semi di prima', 'Seeds from before']],
+  [['Regina paziente', 'Patient queen'], ['Miele di mezzanotte', 'Midnight honey'], ['Danza delle api', 'Bee dance']],
+  [['Pale di lino', 'Linen sails'], ['Ingranaggi d\'osso', 'Bone gears'], ['Vento addomesticato', 'Tame wind']],
+  [['Vetro soffiato', 'Blown glass'], ['Stufa di ghisa', 'Cast-iron stove'], ['Estate in vaso', 'Potted summer']],
+  [['Scale di corda', 'Rope ladders'], ['Finestre accese', 'Lit windows'], ['Radici nel guscio', 'Roots in the shell']],
+  [['Bronzo antico', 'Old bronze'], ['Rintocco lungo', 'Long toll'], ['Temporale mansueto', 'Tame thunder']],
+  [['Spago più forte', 'Stronger string'], ['Maree minuscole', 'Tiny tides'], ['Lato nascosto', 'Hidden side']],
+];
+export const UPGRADES = PRODUCERS.flatMap((p, i) => UPGRADE_STEPS.map((s, k) => ({
+  id: `${p.id}${k}`, p: i, owned: s.owned, mult: s.mult,
+  cost: p.cost * Math.pow(BALANCE.growth, s.owned) * s.costMult, n: UPGRADE_NAMES[i][k],
+})));
+
+// Regions, in leagues from the start. Each one (except the first and the sea) opens with a fork.
+export const REGIONS = [
+  { id: 'ash', at: 0, n: ['Piana di Cenere', 'The Ash Plain'],
+    d: ['Qui un tempo c\'era un lago. Lei lo ricorda, e gira intorno all\'acqua che non c\'è.', 'There was a lake here once. She remembers it, and walks around water that is gone.'] },
+  { id: 'copper', at: 10, n: ['Dune di Rame', 'The Copper Dunes'],
+    d: ['La sabbia suona sotto le zampe. Una nota bassa, sempre la stessa.', 'The sand hums under her feet. One low note, always the same.'],
+    routes: [
+      { n: ['La cresta', 'The crest'], d: ['Vento forte, sabbia dura.', 'Strong wind, hard sand.'], fx: { speed: 1.35 } },
+      { n: ['La valle in ombra', 'The shaded valley'], d: ['L\'umidità resta fino a mezzogiorno.', 'The damp lingers until noon.'], fx: { dew: 2 } } ] },
+  { id: 'petrified', at: 80, n: ['Bosco Pietrificato', 'The Petrified Wood'],
+    d: ['Gli alberi sono diventati pietra mentre aspettavano la pioggia.', 'The trees turned to stone while they waited for rain.'],
+    routes: [
+      { n: ['Sotto i rami', 'Under the branches'], d: ['Gli spiriti dormono tra le pietre.', 'Spirits sleep among the stones.'], fx: { spirit: 2, story: 1.5 } },
+      { n: ['La vecchia strada', 'The old road'], d: ['Lastricata da qualcuno che aveva fretta.', 'Paved by someone in a hurry.'], fx: { speed: 1.35 } } ] },
+  { id: 'marsh', at: 320, n: ['Palude degli Specchi', 'The Mirror Marsh'],
+    d: ['L\'acqua è ferma da così tanto che riflette ancora il cielo di allora.', 'The water has been still so long it reflects the sky of years ago.'],
+    routes: [
+      { n: ['Tra le canne', 'Through the reeds'], d: ['Lento, ma tutto beve.', 'Slow, but everything drinks.'], fx: { dew: 3, speed: 0.9 } },
+      { n: ['Le pietre asciutte', 'The dry stones'], d: ['Un sentiero che qualcuno ha contato.', 'A path someone has counted.'], fx: { speed: 1.4 } } ] },
+  { id: 'city', at: 1200, n: ['Città Sepolta', 'The Buried City'],
+    d: ['Solo le torri escono dalla sabbia. Alcune finestre sono ancora accese.', 'Only the towers rise from the sand. Some windows are still lit.'],
+    routes: [
+      { n: ['La piazza', 'The square'], d: ['Chi abita qui ha molto da raccontare.', 'Those who live here have much to tell.'], fx: { story: 2.5 } },
+      { n: ['I tetti', 'The rooftops'], d: ['Cisterne piene, dimenticate.', 'Full cisterns, forgotten.'], fx: { dew: 3 } } ] },
+  { id: 'snow', at: 4200, n: ['Passo delle Nevi', 'The Snow Pass'],
+    d: ['Fa freddo. Tutti sul guscio dormono vicini, e lei cammina più piano per non svegliarli.', 'It is cold. Everyone on the shell sleeps close, and she treads softly not to wake them.'],
+    routes: [
+      { n: ['Il ghiacciaio', 'The glacier'], d: ['Scivola, e per una volta le piace.', 'She slides, and for once enjoys it.'], fx: { speed: 1.45 } },
+      { n: ['Le sorgenti calde', 'The hot springs'], d: ['Il vapore entra in ogni foglia.', 'Steam gets into every leaf.'], fx: { dew: 4 } } ] },
+  { id: 'crystal', at: 13000, n: ['Campi di Vetro', 'The Glass Fields'],
+    d: ['Un fulmine cadde qui per cent\'anni. Ora la notte ha un pavimento.', 'Lightning struck here for a hundred years. Now the night has a floor.'],
+    routes: [
+      { n: ['Sotto l\'aurora', 'Under the aurora'], d: ['Il cielo scende a guardare.', 'The sky comes down to look.'], fx: { spirit: 2, dew: 3 } },
+      { n: ['Il solco del fulmine', 'The lightning furrow'], d: ['Dritto, come le cose senza dubbi.', 'Straight, like things without doubts.'], fx: { speed: 1.45 } } ] },
+  { id: 'salt', at: 36000, n: ['Le Saline', 'The Salt Flats'],
+    d: ['L\'aria sa di sale. Lei allunga il collo. Non lo faceva da anni.', 'The air tastes of salt. She stretches her neck. She has not done that in years.'],
+    routes: [
+      { n: ['La linea bianca', 'The white line'], d: ['Nessuna ombra, nessuna curva.', 'No shadows, no bends.'], fx: { speed: 1.5 } },
+      { n: ['Le pozze rosa', 'The pink pools'], d: ['Piccoli mari di prova.', 'Little practice seas.'], fx: { dew: 5 } } ] },
+  { id: 'sea', at: 80000, n: ['Il Mare', 'The Sea'],
+    d: ['Eccolo.', 'There it is.'] },
+];
+
+// Permanent finds. First discovery keeps the bonus for every generation.
+export const RELICS = [
+  { at: 4,    fx: { dew: 1.15 },   n: ['Secchio senza fondo', 'Bottomless bucket'], d: ['Chi l\'ha perso cercava ancora il lago.', 'Whoever lost it was still looking for the lake.'] },
+  { at: 8,    fx: { speed: 1.04 }, n: ['Orma antica', 'Ancient footprint'], d: ['È grande quanto la sua. Va nella stessa direzione.', 'It is as big as hers. It points the same way.'] },
+  { at: 24,   fx: { dew: 1.2 },    n: ['Campanella di rame', 'Copper handbell'], d: ['Suona solo se nessuno la guarda.', 'It only rings when nobody is watching.'] },
+  { at: 55,   fx: { tap: 2 },      n: ['Guanto da giardiniere', 'Gardener\'s glove'], d: ['Solo il sinistro. Va bene lo stesso.', 'Only the left one. It will do.'] },
+  { at: 130,   fx: { story: 1.25 }, n: ['Foglia di pietra', 'Stone leaf'], d: ['Pesa come una promessa.', 'It weighs as much as a promise.'] },
+  { at: 230,   fx: { speed: 1.05 }, n: ['Cartello stradale', 'Road sign'], d: ['Dice: MARE. Qualcuno ha cancellato la distanza.', 'It says: SEA. Someone scratched out the distance.'] },
+  { at: 500,  fx: { dew: 1.3 },    n: ['Specchio di palude', 'Marsh mirror'], d: ['Ti mostra com\'eri ieri. Eri stanco anche ieri.', 'It shows you as you were yesterday. You were tired then too.'] },
+  { at: 850,  fx: { spirit: 1.2 }, n: ['Lanterna di canne', 'Reed lantern'], d: ['Gli spiriti la trovano familiare.', 'Spirits find it familiar.'] },
+  { at: 1900,  fx: { story: 1.3 },  n: ['Chiave del teatro', 'Theatre key'], d: ['Lo spettacolo è stato solo rimandato.', 'The show was only postponed.'] },
+  { at: 3000,  fx: { speed: 1.06 }, n: ['Orologio fermo', 'Stopped clock'], d: ['Segna l\'ora giusta, per una tartaruga.', 'It tells the right time, for a tortoise.'] },
+  { at: 6500, fx: { dew: 1.5 },    n: ['Coperta rammendata', 'Mended blanket'], d: ['Ventidue toppe. Ventidue inverni.', 'Twenty-two patches. Twenty-two winters.'] },
+  { at: 10000, fx: { memory: 1.1 }, n: ['Uovo di neve', 'Snow egg'], d: ['Non si schiude. Non si scioglie.', 'It will not hatch. It will not melt.'] },
+  { at: 19000, fx: { dew: 1.6 },    n: ['Goccia di vetro', 'Glass drop'], d: ['Pioggia che non ha finito di cadere.', 'Rain that never finished falling.'] },
+  { at: 27000, fx: { speed: 1.08 }, n: ['Ago di bussola', 'Compass needle'], d: ['Indica lei, non il nord.', 'It points at her, not north.'] },
+  { at: 48000, fx: { dew: 2 },      n: ['Conchiglia', 'Seashell'], d: ['Se ascolti bene, senti i suoi passi.', 'Listen closely and you hear her footsteps.'] },
+  { at: 66000, fx: { speed: 1.1 },  n: ['Remo spezzato', 'Broken oar'], d: ['Qualcuno è arrivato. Qualcuno è tornato indietro a dirlo.', 'Someone made it. Someone came back to tell.'] },
+];
+
+export const SONGS = [
+  { id: 'rain',  cost: 20, growth: 2.2,  step: 1.35, n: ['Canto della pioggia', 'Rain song'],    e: ['Rugiada ×1,35 per livello', 'Dew ×1.35 per level'] },
+  { id: 'pace',  cost: 40, growth: 2.4,  step: 0.07, n: ['Canto del passo', 'Walking song'],     e: ['Passo +7% per livello', 'Pace +7% per level'] },
+  { id: 'work',  cost: 60, growth: 2.6,  step: 0.12, n: ['Canto del lavoro', 'Working song'],    e: ['Lavoro dei custodi +12% per livello', 'Keepers\' work +12% per level'] },
+  { id: 'hands', cost: 25, growth: 2.1,  step: 1,    n: ['Canto delle mani', 'Hand song'],       e: ['Tocco e doni degli spiriti: +1% di produzione e +20%', 'Taps and spirit gifts: +1% of production and +20%'] },
+  { id: 'build', cost: 90, growth: 2.7,  step: 0.92, n: ['Canto dei costruttori', 'Builders\' song'], e: ['Costi del giardino −8% per livello', 'Garden costs −8% per level'] },
+];
+
+// Legacy: permanent, bought with memories.
+export const LEGACY = [
+  { id: 'roots',  b: 0, max: 12, cost: 1,  growth: 1.75, n: ['Radici profonde', 'Deep roots'],     e: ['Rugiada ×1,6 per livello', 'Dew ×1.6 per level'] },
+  { id: 'seeds',  b: 0, max: 5,  cost: 2,  growth: 2.2,  req: ['roots', 1], n: ['Semi in tasca', 'Pocket seeds'], e: ['Ogni vita inizia con 10 unità di un tipo in più', 'Each life starts with 10 units of one more kind'] },
+  { id: 'hands',  b: 0, max: 1,  cost: 8,  growth: 1,    req: ['roots', 2], n: ['Giardinieri esperti', 'Skilled gardeners'], e: ['Il giardino cresce da solo: acquisti automatici', 'The garden grows by itself: automatic buying'] },
+  { id: 'graft',  b: 0, max: 4,  cost: 20, growth: 2.2,  req: ['roots', 4], n: ['Innesti', 'Grafts'], e: ['Traguardi del giardino più forti: +0,1 al moltiplicatore', 'Stronger garden milestones: +0.1 to the multiplier'] },
+  { id: 'prune',  b: 0, max: 5,  cost: 10, growth: 2,    req: ['roots', 3], n: ['Potatura', 'Pruning'], e: ['Costi del giardino −20% per livello', 'Garden costs −20% per level'] },
+  { id: 'legs',   b: 1, max: 10, cost: 2,  growth: 1.8,  n: ['Zampe lunghe', 'Long legs'],         e: ['Passo +14% per livello', 'Pace +14% per level'] },
+  { id: 'fodder', b: 1, max: 6,  cost: 4,  growth: 2,    req: ['legs', 1], n: ['Buon appetito', 'Good appetite'], e: ['Costo del foraggio −60% per livello', 'Fodder cost −60% per level'] },
+  { id: 'feeder', b: 1, max: 1,  cost: 10, growth: 1,    req: ['legs', 2], n: ['Mangiatoia', 'Feeding trough'], e: ['Il foraggio si compra da solo', 'Fodder is bought automatically'] },
+  { id: 'trail',  b: 1, max: 4,  cost: 6,  growth: 2.2,  req: ['legs', 1], n: ['Sentiero noto', 'Known trail'], e: ['Passo +75% per livello, fino a metà del record', 'Pace +75% per level, up to half the record'] },
+  { id: 'fork',   b: 1, max: 1,  cost: 70, growth: 1,    req: ['legs', 5], n: ['Due sentieri', 'Two paths'], e: ['A ogni bivio valgono entrambe le strade', 'At every fork both routes count'] },
+  { id: 'fire',   b: 2, max: 5,  cost: 3,  growth: 2.3,  n: ['Fuoco comune', 'Shared fire'],       e: ['+1 custode per livello', '+1 keeper per level'] },
+  { id: 'voice',  b: 2, max: 8,  cost: 2,  growth: 1.9,  req: ['fire', 1], n: ['Voce alta', 'Clear voice'], e: ['Storie ×1,5 per livello', 'Stories ×1.5 per level'] },
+  { id: 'sleep',  b: 2, max: 4,  cost: 4,  growth: 1.8,  req: ['fire', 1], n: ['Sonno vigile', 'Light sleep'], e: ['Assenza utile +4 ore per livello', 'Useful time away +4 hours per level'] },
+  { id: 'kin',    b: 2, max: 4,  cost: 5,  growth: 2,    req: ['fire', 1], n: ['Spiriti amici', 'Friendly spirits'], e: ['Spiriti +25% più frequenti e generosi per livello', 'Spirits +25% more frequent and generous per level'] },
+  { id: 'recall', b: 2, max: 8,  cost: 8,  growth: 1.8,  req: ['fire', 2], n: ['Ricordi nitidi', 'Vivid memories'], e: ['Ricordi +10% per livello', 'Memories +10% per level'] },
+];
+export const BRANCHES = [['Giardino', 'Garden'], ['Cammino', 'Path'], ['Voci', 'Voices']];
+
+export const ROLES = [
+  { id: 'gardener', n: ['Giardinieri', 'Gardeners'], e: ['Rugiada', 'Dew'] },
+  { id: 'guide',    n: ['Guide', 'Guides'], e: ['Passo', 'Pace'] },
+  { id: 'teller',   n: ['Narratori', 'Storytellers'], e: ['Storie', 'Stories'] },
+];
+
+// `t` is the check kind, `v` the target.
+export const ACHIEVEMENTS = [
+  { t: 'tap', v: 50,    n: ['Mani bagnate', 'Wet hands'] },
+  { t: 'tap', v: 1000,  n: ['Pioggia manuale', 'Handmade rain'] },
+  { t: 'own', p: 0, v: 25,  n: ['Morbido', 'Soft'] },
+  { t: 'own', p: 1, v: 50,  n: ['Luce di lettura', 'Reading light'] },
+  { t: 'own', p: 4, v: 25,  n: ['Ronzio di fondo', 'Background hum'] },
+  { t: 'own', p: 5, v: 50,  n: ['Aria di casa', 'Air of home'] },
+  { t: 'own', p: 7, v: 25,  n: ['Vicini', 'Neighbours'] },
+  { t: 'own', p: 9, v: 1,   n: ['Spago', 'String'] },
+  { t: 'total', v: 100,  n: ['Più di un cespuglio', 'More than a bush'] },
+  { t: 'total', v: 500,  n: ['Foresta portatile', 'Portable forest'] },
+  { t: 'total', v: 1200, n: ['Il guscio regge', 'The shell holds'] },
+  { t: 'vigour', v: 10,  n: ['Seconda porzione', 'Second helping'] },
+  { t: 'vigour', v: 35,  n: ['Fame antica', 'Ancient hunger'] },
+  { t: 'spirit', v: 1,   n: ['Ciao', 'Hello'] },
+  { t: 'spirit', v: 25,  n: ['Buona compagnia', 'Good company'] },
+  { t: 'spirit', v: 150, n: ['Uno di loro', 'One of them'] },
+  { t: 'song', v: 10,    n: ['Coro', 'Choir'] },
+  { t: 'song', v: 30,    n: ['Nessuno dorme', 'Nobody sleeps'] },
+  { t: 'region', v: 2,   n: ['Oltre le dune', 'Past the dunes'] },
+  { t: 'region', v: 4,   n: ['Buonasera, città', 'Good evening, city'] },
+  { t: 'region', v: 6,   n: ['Pavimento di stelle', 'Floor of stars'] },
+  { t: 'region', v: 8,   n: ['Acqua', 'Water'] },
+  { t: 'gen', v: 2,      n: ['Piccola', 'Little one'] },
+  { t: 'gen', v: 5,      n: ['Albero genealogico', 'Family tree'] },
+  { t: 'gen', v: 10,     n: ['Dinastia lenta', 'Slow dynasty'] },
+  { t: 'relic', v: 8,    n: ['Tasche piene', 'Full pockets'] },
+  { t: 'relic', v: 16,   n: ['Museo ambulante', 'Walking museum'] },
+  { t: 'pearl', v: 2,    n: ['Ancora una volta', 'Once more'] },
+];
+
+// Tortoise names, one per generation. Hue shifts the shell colour.
+export const TORTOISES = [
+  ['Ardesia', 'Slate'], ['Ginestra', 'Gorse'], ['Brina', 'Rime'], ['Ruggine', 'Rust'], ['Malva', 'Mallow'],
+  ['Ambra', 'Amber'], ['Felce', 'Fern'], ['Sabbia', 'Sand'], ['Prugna', 'Plum'], ['Lichene', 'Lichen'],
+  ['Corallo', 'Coral'], ['Nebbia', 'Mist'], ['Castagna', 'Chestnut'], ['Salvia', 'Sage'], ['Perla', 'Pearl'],
+];

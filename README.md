@@ -1,0 +1,56 @@
+# Carapace
+
+Un idle game 3D nel browser. L'ultima tartaruga gigante cammina verso il mare con un giardino sul guscio.
+
+![La tartaruga nei Campi di Vetro](docs/carapace.png)
+
+## Giocare
+
+- In locale: `npm start`, poi apri <http://localhost:8080>. Serve Node 22, nessuna installazione.
+- Online: GitHub Pages, con il workflow `.github/workflows/pages.yml`.
+
+### Attivare GitHub Pages
+
+Un repository privato richiede un piano GitHub a pagamento per usare Pages.
+
+1. Apri **Settings > Pages**.
+2. In **Source** scegli **GitHub Actions**.
+3. Apri **Actions > Test and publish** e premi **Run workflow**.
+
+## Come funziona
+
+1. **Rugiada**: il giardino la produce. La spendi in dieci tipi di piante ed edifici, e nelle migliorie.
+2. **Passo**: il foraggio aumenta il vigore. Il cammino apre otto regioni, nuovi edifici, custodi e reperti.
+3. **Scelte**: a ogni bivio prendi una strada su due. I custodi lavorano come giardinieri, guide o narratori.
+4. **Storie**: i narratori le raccolgono. Le storie diventano canti, cioè bonus per la vita in corso.
+5. **Uovo**: dopo 80 leghe puoi ricominciare con una nuova tartaruga. Ottieni ricordi, da spendere in bonus permanenti.
+6. **Mare**: il finale è a 80.000 leghe.
+
+La partita continua anche a gioco chiuso, per 10 ore (26 con tutti i livelli di Sonno vigile).
+
+## Bilanciamento
+
+`npm run sim` fa giocare tre giocatori simulati con le regole vere del gioco.
+
+| Giocatore | Visite al giorno | Primo uovo | Finale |
+| --- | --- | --- | --- |
+| casual | 2 | 12,0 ore | 9,4 giorni |
+| regular | 4 | 2,0 ore | 7,2 giorni |
+| keen | 7 | 0,9 ore | 6,4 giorni |
+
+Tutti i numeri stanno in `js/data.js`. `npm test` controlla regole, salvataggi e ritmo.
+
+## Struttura
+
+| File | Contenuto |
+| --- | --- |
+| `js/data.js` | Contenuti e numeri |
+| `js/engine.js` | Regole, senza grafica |
+| `js/text.js` | Testi in italiano e inglese |
+| `js/ui.js`, `css/style.css` | Interfaccia |
+| `js/audio.js` | Musica e suoni sintetizzati |
+| `js/store.js` | Salvataggi in localStorage |
+| `js/scene/` | Modelli 3D, mondo, tartaruga, camera |
+| `tools/`, `tests/` | Server locale, simulatore, test |
+
+Unica libreria: three.js r188 (MIT), inclusa in `vendor/`. Caratteri: Alegreya e Alegreya Sans (OFL). Tutti i modelli 3D sono generati dal codice.

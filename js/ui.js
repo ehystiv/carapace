@@ -1,0 +1,188 @@
+// The interface. Pages are built once, then `refresh` only touches what changed.
+import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, BRANCHES, ROLES, ACHIEVEMENTS, TORTOISES } from './data.js';
+import * as E from './engine.js';
+import { t, sub, pick, fmt, dur, mult } from './text.js';
+
+export const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export function el(html) { const x = document.createElement('template'); x.innerHTML = html.trim(); return x.content.firstElementChild; }
+const put = (n, s) => { if (n && n._t !== s) { n._t = s; n.textContent = s; } };
+const wide = (n, p) => { const v = p.toFixed(1) + '%'; if (n._w !== v) { n._w = v; n.style.width = v; } };
+export const petName = gen => pick(TORTOISES[(gen - 1) % TORTOISES.length]);
+export const fxText = fx => Object.entries(fx).map(([k, v]) => `${sub('fx', k)} ${mult(v)}`).join(', ');
+const ICON = {
+  gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.200"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/></svg>',
+  on: '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg>',
+  off: '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM16 10l5 5M21 10l-5 5"/></svg>',
+  pet: '<svg viewBox="0 0 34 24"><path d="M5 16a10 9 0 0 1 20 0z" fill="#8fae63"/><path d="M4 16h22l-1.500 2.500h-19z" fill="#6b5a4c"/><path d="M7 18h4v4.500H7zM19 18h4v4.500h-4zM24 15c1-5 7-5.500 7.500-2.500.300 2.500-3 3.500-6 4.500z" fill="#c9b98a"/><circle cx="28.800" cy="12.600" r=".9" fill="#1a1622"/></svg>',
+};
+
+export class UI {
+  constructor(game) { this.g = game; this.tab = 'garden'; this.pages = {}; this.build(); }
+  get s() { return this.g.state; }
+
+  build() {
+    const g = this.g;
+    $('#purse').innerHTML = `<div class="dew"><b></b><span></span></div><div class="coins"><div class="coin st" hidden><b></b> <span></span></div><div class="coin me" hidden><b></b> <span></span></div></div>`;
+    $('#tools').innerHTML = `<button class="round mute"></button><button class="round set" aria-label="${t('settings')}">${ICON.gear}</button>`;
+    $('.set').onclick = () => g.settings(); $('.mute').onclick = () => { g.toggleMute(); this.mute(); }; this.mute();
+    $('#tapzone').innerHTML = `<button class="gather">${t('collect')}<span></span></button><button class="spirit" hidden>${t('spirit')}</button>`;
+    $('.gather').onclick = e => g.tap(null, null, e); $('.spirit').onclick = () => g.catchSpirit();
+    $('#route').innerHTML = `<div class="where"><b></b><span></span></div><div class="road"><i></i>${REGIONS.map((r, i) => `<u style="left:${i / E.LAST_REGION * 100}%" title="${esc(pick(r.n))}"></u>`).join('')}<em>${ICON.pet}</em></div>`;
+    this.dots = [...document.querySelectorAll('.road u')]; this.fillBar = $('.road i'); this.pet = $('.road svg');
+    $('#tabs').innerHTML = ['garden', 'path', 'songs', 'legacy', 'diary'].map(k => `<button role="tab" id="tab-${k}" data-k="${k}">${t(k)}</button>`).join('');
+    $('#tabs').onclick = e => { const k = e.target.dataset.k; if (k) this.show(k); };
+    $('#tabs').onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; const l = [...$('#tabs').children].filter(b => !b.hidden), n = l[(l.findIndex(b => b.dataset.k === this.tab) + d + l.length) % l.length]; this.show(n.dataset.k); n.focus(); };
+    $('#body').innerHTML = '';
+    for (const k of ['garden', 'path', 'songs', 'legacy', 'diary']) { const p = el(`<section class="page" role="tabpanel" aria-labelledby="tab-${k}"></section>`); $('#body').append(p); this.pages[k] = { root: p, sig: null }; }
+    this.show(this.tab); this.refresh(true);
+  }
+  mute() { const m = this.g.muted(), b = $('.mute'); b.innerHTML = m ? ICON.off : ICON.on; b.setAttribute('aria-label', `${t('music')}, ${t('sfx')}`); b.setAttribute('aria-pressed', !m); }
+  show(k) { this.tab = k; for (const b of $('#tabs').children) { const on = b.dataset.k === k; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; } for (const n in this.pages) this.pages[n].root.hidden = n !== k; if (this.dots) this.refresh(); }
+
+  tabsOpen(d) { const s = this.s, again = s.gen > 1; return { garden: true, path: again || s.own[0] >= 5 || s.vigour > 0, songs: again || d.region >= 1, legacy: again || s.record >= REGIONS[2].at * .5, diary: again || s.relics.length > 0 }; }
+
+  refresh(force) {
+    const s = this.s, d = E.derive(s);
+    put($('.dew b'), fmt(s.dew, s.dew >= 100)); put($('.dew span'), `${t('dew')}, ${fmt(d.dps)}${t('perSec')}`);
+    const st = $('.st'), me = $('.me'); st.hidden = !(s.stories > 0 || d.storyRate > 0); put(st.children[0], fmt(s.stories)); put(st.children[1], t('stories')); me.hidden = !s.memTotal; put(me.children[0], fmt(s.memories, true)); put(me.children[1], t('memories'));
+    put($('.gather span'), `+${fmt(d.tap)}`);
+    // road: equal steps between regions, because distances grow quickly
+    const r = d.region, last = E.LAST_REGION, a = REGIONS[r].at, b = REGIONS[r + 1]?.at, p = (r + (b ? (s.dist - a) / (b - a) : 0)) / last * 100;
+    this.dots.forEach((u, i) => u.classList.toggle('on', i <= r)); wide(this.fillBar, p); const px = p.toFixed(1) + '%'; if (this.pet._l !== px) this.pet.style.left = this.pet._l = px;
+    put($('.where b'), pick(REGIONS[r].n)); put($('.where span'), s.sea ? t('arrived') : t('toNext', pick(REGIONS[r + 1].n), dur((b - s.dist) / d.speed)));
+    const bf = s.buffs.map(x => `${t(x.k === 'dew' ? 'bDew' : 'bSpeed')}  ${Math.ceil(x.t)} s`).join('|'); if (this.bf !== bf) { this.bf = bf; $('#buffs').innerHTML = bf ? bf.split('|').map(x => `<span class="buff">${x}</span>`).join('') : ''; }
+    $('.spirit').hidden = !this.g.spiritHere;
+
+    const open = this.tabsOpen(d), free = E.freeKeepers(s, d), routes = REGIONS[r].routes;
+    const dot = { path: open.path && (free > 0 || (routes && s.routes[r] == null && !s.legacy.fork)), songs: SONGS.some(x => E.songCost(s, x.id) <= s.stories), legacy: LEGACY.some(l => E.legacyOpen(s, l.id) && s.legacy[l.id] < l.max && E.legacyCost(s, l.id) <= s.memories),
+      garden: UPGRADES.some(u => E.upgradeVisible(s, u) && E.upgradeCost(s, u, d) <= s.dew), diary: s.relics.some(i => !s.seen['r' + i]) };
+    for (const x of $('#tabs').children) { x.hidden = !open[x.dataset.k]; x.classList.toggle('dot', !!dot[x.dataset.k] && x.dataset.k !== this.tab); }
+    if (!open[this.tab]) return this.show('garden');
+    put($('#hint'), this.hint(d, dot, free, open));
+
+    const page = this.pages[this.tab], sig = this['sig_' + this.tab](d);
+    if (force || page.sig !== sig) { page.sig = sig; const y = page.root.scrollTop, key = page.root.contains(document.activeElement) ? document.activeElement.dataset.f : null; page.live = []; page.root.innerHTML = ''; this['page_' + this.tab](page, d); page.root.scrollTop = y; if (key) page.root.querySelector(`[data-f="${key}"]`)?.focus({ preventScroll: true }); }
+    for (const f of page.live) f(s, d);
+  }
+
+  hint(d, dot, free, open) {
+    const s = this.s;
+    if (s.sea) return t('arrived');
+    if (s.gen === 1 && !s.own[0]) return s.dew < 10 ? t('h0') : t('h1');
+    if (s.gen === 1 && s.own[0] < 5) return t('h2');
+    if (s.gen === 1 && !s.vigour) return t('h3');
+    if (dot.legacy) return t('h9');
+    if (open.path && REGIONS[d.region].routes && s.routes[d.region] == null && !s.legacy.fork) return t('h6');
+    if (d.region > 0 || s.gen > 1) { if (free > 0) return t('h5'); if (dot.songs) return t('h7'); }
+    if (dot.garden) return t('h11');
+    if (E.canHatch(s) && E.memoriesFor(s, s.dist, d) >= Math.max(8, s.memTotal * .6)) return t('h8');
+    if (s.gen === 1 && d.region === 0) return t('h4');
+    return t('h10', pick(REGIONS[d.region + 1].n), fmt(REGIONS[d.region + 1].at - s.dist));
+  }
+
+  // helper: a purchase button that never moves and says why it waits
+  btn(kind, key, act) { const b = el(`<button class="buy ${kind}" data-f="${key}"><span></span><small></small></button>`); b.onclick = () => this.g.act(act, b); return b; }
+  setBtn(b, main, small, ok) { put(b.children[0], main); put(b.children[1], small); if (b._ok !== ok) { b._ok = ok; b.classList.toggle('wait', !ok); b.setAttribute('aria-disabled', !ok); } }
+
+  // ---- garden ----
+  sig_garden(d) { const s = this.s; return [s.gen, d.region, PRODUCERS.map((_, i) => +this.visible(i)), UPGRADES.filter(u => E.upgradeVisible(s, u)).map(u => u.id), this.g.prefs.buy, s.legacy.hands, s.own[0] >= 10].join(); }
+  visible(i) { const s = this.s; return i === 0 || s.own[i] > 0 || s.own[i - 1] > 0 || s.record >= REGIONS[PRODUCERS[i].region].at && s.gen > 1 && E.producerUnlocked(s, i); }
+  page_garden(pg, d) {
+    const s = this.s, root = pg.root;
+    const ups = UPGRADES.filter(u => E.upgradeVisible(s, u)).sort((a, b) => a.cost - b.cost);
+    const seg = el(`<div class="head"><h3>${t('garden')}</h3><div class="seg" role="group" aria-label="${t('buyAmount')}">${[['1', '×1'], ['10', '×10'], ['next', t('next')], ['max', t('max')]].map(([k, n]) => `<button data-b="${k}" data-f="amt${k}" aria-pressed="${this.g.prefs.buy === k}">${n}</button>`).join('')}</div></div>`);
+    seg.onclick = e => { const k = e.target.dataset.b; if (k) { this.g.setPref('buy', k); this.refresh(true); } }; root.append(seg);
+    PRODUCERS.forEach((p, i) => {
+      if (!this.visible(i)) return;
+      if (!E.producerUnlocked(s, i)) { if (i && !E.producerUnlocked(s, i - 1)) return; root.append(el(`<div class="row locked"><img alt="" src="${this.g.icons[i] ?? ''}"><div><h4>${esc(pick(p.n))}</h4><p>${t('unlockAt', pick(REGIONS[p.region].n))}</p></div></div>`)); return; }
+      const row = el(`<div class="row"><img alt="" src="${this.g.icons[i] ?? ''}"><div><h4>${esc(pick(p.n))}<em></em></h4><p></p><div class="meter"><i></i></div></div></div>`);
+      const b = this.btn('', 'p' + i, () => { const n = this.amount(i); return n > 0 && E.buyProducer(this.s, i, n) && 'buy'; }); row.append(b); root.append(row);
+      if (!this.g.icons[i]) row.querySelector('img').style.visibility = 'hidden';
+      const em = row.querySelector('em'), info = row.querySelector('p'), bar = row.querySelector('.meter i');
+      pg.live.push((s, d) => {
+        const own = s.own[i], n = this.amount(i, d), c = E.producerCost(s, i, Math.max(1, n), d); put(em, String(own));
+        put(info, own ? `${fmt(d.rates[i] * d.buffDew)}${t('perSec')}, ${Math.round(d.rates[i] / d.baseDps * 100)}% ${t('share')}` : pick(p.d));
+        const at = B.milestones.find(m => m > own), prev = [...B.milestones].reverse().find(m => m <= own) ?? 0; wide(bar, at ? (own - prev) / (at - prev) * 100 : 100);
+        row.title = `${pick(p.d)} ${at ? t('milestoneX', at, fmt(B.milestoneMult + .1 * s.legacy.graft)) : ''}`;
+        this.setBtn(b, fmt(c, true), `+${Math.max(1, n)}`, c <= s.dew && n > 0);
+      });
+    });
+    if (s.own[0] >= 10 || ups.length) root.append(el(`<h3>${t('improvements')}</h3>`));
+    if (!ups.length && s.own[0] >= 10) root.append(el(`<p class="note">${t('noImprove')}</p>`));
+    for (const u of ups) { const row = el(`<div class="row"><img alt="" src="${this.g.icons[u.p] ?? ''}"><div><h4>${esc(pick(u.n))}</h4><p>${esc(t('improvesBy', pick(PRODUCERS[u.p].n), u.mult))}</p></div></div>`), b = this.btn('', 'u' + u.id, () => E.buyUpgrade(this.s, u.id) && 'buy'); row.append(b); root.append(row);
+      pg.live.push((s, d) => { const c = E.upgradeCost(s, u, d); this.setBtn(b, fmt(c, true), t('dew'), c <= s.dew); }); }
+    if (s.legacy.hands) this.autoBox(root, ['garden', 'autoGarden'], ['upgrades', 'autoUpgrades']);
+  }
+  amount(i, d = E.derive(this.s)) { const s = this.s, b = this.g.prefs.buy; return b === 'max' ? E.maxAffordable(s, i, d) : b === 'next' ? E.toNextMilestone(s, i) : +b; }
+  autoBox(root, ...rows) { const c = el(`<div class="card"><h4>${t('auto')}</h4></div>`); for (const [k, n] of rows) { const l = el(`<label class="check"><input type="checkbox" data-f="auto${k}" ${this.s.auto[k] ? 'checked' : ''}> ${t(n)}</label>`); l.firstChild.onchange = e => { this.s.auto[k] = e.target.checked; }; c.append(l); } root.append(c); }
+
+  // ---- path ----
+  sig_path(d) { const s = this.s; return [s.gen, d.region, s.routes[d.region], s.legacy.fork, s.legacy.feeder, s.sea, d.keepers].join(); }
+  page_path(pg, d) {
+    const s = this.s, root = pg.root, routes = REGIONS[d.region].routes;
+    const top = el(`<div class="card"><h4>${esc(t('gen', petName(s.gen), s.gen))}</h4><div class="big"></div></div>`); root.append(top);
+    pg.live.push((s, d) => put(top.lastChild, s.sea ? t('resting') : `${fmt(d.speed * 3600)} ${t('perHour')}`));
+    if (routes) {
+      root.append(el(`<h3>${t('fork')}</h3>`), el(`<p class="note">${s.legacy.fork ? t('bothRoads') : s.routes[d.region] != null ? t('chosen') : t('forkD')}</p>`)); const two = el('<div class="two"></div>'); root.append(two);
+      routes.forEach((r, i) => { const on = s.legacy.fork || s.routes[d.region] === i, c = el(`<div class="card ${on ? 'picked' : ''}"><h4>${esc(pick(r.n))}</h4><p>${esc(pick(r.d))}</p><p class="effect">${fxText(r.fx)}</p></div>`);
+        if (!s.legacy.fork && s.routes[d.region] == null) { const b = this.btn('', 'r' + i, () => E.chooseRoute(this.s, i) && 'song'); this.setBtn(b, t('choose'), '', true); c.append(b); } else if (!on) c.classList.add('locked'); two.append(c); });
+    }
+    if (!s.sea) { root.append(el(`<h3>${t('feed')}</h3>`)); const row = el(`<div class="row text"><div><h4></h4><p>${t('feedD')}</p></div></div>`), b = this.btn('', 'feed', () => E.feed(this.s) && 'buy'); row.append(b); root.append(row); const h = row.querySelector('h4');
+      pg.live.push(s => { const c = E.feedCost(s); put(h, t('vigour', s.vigour)); this.setBtn(b, fmt(c, true), t('dew'), c <= s.dew); }); if (s.legacy.feeder) this.autoBox(root, ['feed', 'autoFeed']); }
+    if (d.region > 0 || s.gen > 1 || s.time > 240) {
+      const hd = el(`<div class="head"><h3>${t('keepers')}</h3><b></b></div>`); root.append(hd, el(`<p class="note">${t('keepersD')}</p>`)); pg.live.push((s, d) => put(hd.lastChild, t('freeK', E.freeKeepers(s, d))));
+      ROLES.forEach((r, i) => { const row = el(`<div class="row"><img alt="" src="${this.g.icons[10 + i] ?? ''}"><div><h4>${pick(r.n)}</h4><p></p></div><div class="stepper"><button data-f="m${i}" aria-label="${t('remove', pick(r.n))}">−</button><b></b><button data-f="a${i}" aria-label="${t('add', pick(r.n))}">+</button></div></div>`), [m, n, a] = row.lastChild.children;
+        m.onclick = () => this.g.act(() => E.assign(this.s, r.id, -1) && 'tap', m); a.onclick = () => this.g.act(() => E.assign(this.s, r.id, 1) && 'tap', a); root.append(row);
+        pg.live.push((s, d) => { put(n, String(s.roles[r.id])); m.disabled = !s.roles[r.id]; a.disabled = E.freeKeepers(s, d) <= 0; const w = 1 + .12 * s.songs.work;
+          put(row.querySelector('p'), i === 2 ? `${pick(r.e)} ${fmt(d.storyRate * 60)}/min` : `${pick(r.e)} +${Math.round((i ? B.guide : B.gardener) * w * s.roles[r.id] * 100)}%`); }); });
+    }
+  }
+  // ---- songs ----
+  sig_songs(d) { return [this.s.gen, d.storyRate > 0].join(); }
+  page_songs(pg, d) {
+    pg.root.append(el(`<h3>${t('songs')}</h3>`), el(`<p class="note">${d.storyRate > 0 ? t('songsD') : t('noTeller')}</p>`));
+    for (const x of SONGS) { const row = el(`<div class="row text"><div><h4>${esc(pick(x.n))}<em></em></h4><p>${esc(pick(x.e))}</p></div></div>`), b = this.btn('story', 's' + x.id, () => E.buySong(this.s, x.id) && 'song'), em = row.querySelector('em'); row.append(b); pg.root.append(row);
+      pg.live.push((s, d) => { const c = E.songCost(s, x.id), left = c - s.stories; put(em, String(s.songs[x.id])); this.setBtn(b, fmt(c), left > 0 && d.storyRate > 0 ? dur(left / d.storyRate) : t('stories'), left <= 0); }); }
+  }
+  // ---- legacy ----
+  sig_legacy(d) { const s = this.s; return [s.gen, E.canHatch(s), s.sea, Object.values(s.legacy)].join(); }
+  page_legacy(pg) {
+    const s = this.s, root = pg.root, can = E.canHatch(s), egg = el(`<div class="card eggcard"><h4>${t('egg')}</h4><div class="big"></div><p></p></div>`), [, big, note] = egg.children; root.append(egg);
+    if (can) { const b = this.btn('memory', 'egg', () => { this.g.askHatch(); return 'tap'; }); this.setBtn(b, t('eggDo'), '', true); egg.append(b); pg.live.push((s, d) => { put(big, t('eggGain', fmt(E.memoriesFor(s, s.dist, d), true))); put(note, s.sea ? t('eggPearl') : t('eggNext', fmt(E.nextMemoryAt(s, d), true))); }); }
+    else { big.remove(); put(note, t('eggLocked', B.hatchDistance)); }
+    root.append(el(`<p class="note">${t('eggPassive')}</p>`));
+    BRANCHES.forEach((br, k) => { root.append(el(`<h3>${pick(br)}</h3>`)); for (const l of LEGACY.filter(x => x.b === k)) { const lv = s.legacy[l.id], open = E.legacyOpen(s, l.id);
+      const row = el(`<div class="row text ${open ? '' : 'locked'}"><div><h4>${esc(pick(l.n))}<em>${l.max > 1 ? `${lv}/${l.max}` : ''}</em></h4><p>${esc(pick(l.e))}</p></div></div>`); root.append(row);
+      if (!open) { row.firstChild.append(el(`<p>${esc(t('needs', pick(LEGACY.find(x => x.id === l.req[0]).n), l.req[1]))}</p>`)); continue; }
+      if (lv >= l.max) { row.append(el(`<span class="done">${t('maxed')}</span>`)); continue; }
+      const b = this.btn('memory', 'l' + l.id, () => E.buyLegacy(this.s, l.id) && 'find'); row.append(b); pg.live.push(s => { const c = E.legacyCost(s, l.id); this.setBtn(b, fmt(c, true), t('memories'), c <= s.memories); }); } });
+  }
+  // ---- diary ----
+  sig_diary() { const s = this.s; return [s.gen, s.relics.length, s.ach.length, E.regionAt(s.record)].join(); }
+  page_diary(pg) {
+    const s = this.s, root = pg.root, seen = E.regionAt(s.record); s.relics.forEach(i => { s.seen['r' + i] = 1; });
+    const list = (title, n, note, items) => { root.append(el(`<div class="head"><h3>${title}</h3><b>${n}</b></div>`)); if (note) root.append(el(`<p class="note">${note}</p>`)); root.append(el(`<div class="card list">${items.join('')}</div>`)); };
+    const item = (on, n, d, x = '') => `<div class="item ${on ? '' : 'off'}">${x ? `<span>${x}</span>` : ''}<b>${esc(n)}</b><p>${esc(d)}</p></div>`;
+    list(t('relics'), `${s.relics.length}/${RELICS.length}`, '', RELICS.map((r, i) => s.relics.includes(i) ? item(1, pick(r.n), pick(r.d), fxText(r.fx)) : '').filter(Boolean).concat(s.relics.length < RELICS.length ? [item(0, '…', t('unknown'))] : []));
+    list(t('places'), `${seen + 1}/${REGIONS.length}`, '', REGIONS.map((r, i) => i <= seen ? item(1, pick(r.n), pick(r.d)) : '').filter(Boolean));
+    list(t('feats'), `${s.ach.length}/${ACHIEVEMENTS.length}`, t('featsD'), ACHIEVEMENTS.map((a, i) => item(s.ach.includes(i), pick(a.n), this.featText(a))));
+    list(t('ancestors'), s.gen - 1, '', s.ancestors.length ? [...s.ancestors].reverse().map(a => item(1, petName(a.gen), t('ancRow', fmt(a.dist, true), dur(a.time), fmt(a.mem, true)) + (a.sea ? `. ${t('sawSea')}` : ''))) : [item(1, petName(1), t('ancNone'))]);
+  }
+  featText(a) { const x = a.t === 'own' ? pick(PRODUCERS[a.p].n) : a.t === 'region' ? pick(REGIONS[a.v].n) : ''; return sub('feats_t', a.t, a.v, x); }
+
+  // ---- messages ----
+  banner(h, p) { $('#banner').replaceChildren(el(`<div><h2>${esc(h)}</h2><p>${esc(p)}</p></div>`)); clearTimeout(this.bt); this.bt = setTimeout(() => $('#banner').replaceChildren(), 9000); }
+  /** Messages wait their turn: one at a time on phones, two on wide screens. */
+  toast(h, p) { (this.waiting ??= []).push([h, p]); if (this.waiting.length > 8) this.waiting.splice(1, 1); this.nextToast(); }
+  nextToast() {
+    const box = $('#toasts'), room = innerWidth > 900 ? 2 : 1; if (box.children.length >= room || !this.waiting.length) return;
+    const [h, p] = this.waiting.shift(), x = el(`<div class="toast"><b>${esc(h)}</b><small>${esc(p)}</small></div>`); box.append(x);
+    setTimeout(() => { x.remove(); this.nextToast(); }, this.waiting.length > 2 ? 3000 : 6000); this.nextToast();
+  }
+  float(text, x, y) { const f = $('#floats'); if (f.children.length > 24) return; const b = el(`<b style="left:${x + Math.random() * 24 - 12}px;top:${y - 14}px">${esc(text)}</b>`); f.append(b); setTimeout(() => b.remove(), 1100); }
+  dialog(html, cls = '', { sticky = false } = {}) {
+    const d = $('#dialog'); if (d.open) d.close(); d.className = cls; d.innerHTML = html; d.oncancel = e => { if (sticky) e.preventDefault(); }; d.onclick = e => { if (e.target === d && !sticky) d.close(); }; d.showModal();
+    return new Promise(done => { d.onclose = () => done(d.returnValue); d.returnValue = ''; d.querySelectorAll('[data-v]').forEach(b => { b.onclick = () => d.close(b.dataset.v); }); });
+  }
+}

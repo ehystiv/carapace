@@ -1,0 +1,148 @@
+// Puts everything on stage: tortoise, garden, keepers, spirit, camera and effects.
+import * as T from '../../vendor/three.min.js';
+import { MAT, glowUniform, part, merge, ico, cone, ball, oct, cyl, dome, toon, hash } from './kit.js';
+import { GARDEN, millBlades, keeper } from './models.js';
+import { Tortoise, shellPoint, shellHeight } from './tortoise.js';
+import { World } from './world.js';
+
+const COUNTS = [1, 10, 30, 75, 150]; // units owned at which another copy appears on the shell
+const D = Math.PI / 180, rim = j => [.79, 90 + j * 16.36], mid = j => [.49, 105 + j * 30];
+const SLOTS = [
+  [[.72, 98], [.87, 71], [.6, 122], [.71, 40], [.86, 128], [.38, 84], [.72, 160], [.87, 205], [.6, 200], [.87, 300], [.71, 330], [.6, 330]],
+  [rim(-2), rim(5), [.585, 90], rim(9), [.585, 40], [.585, 150], [.385, 200]],
+  [rim(1), rim(-4), rim(6), rim(-8), rim(-11)],
+  [rim(0), rim(-3), rim(4), rim(-7), rim(10)],
+  [rim(-1), rim(3), rim(-6), rim(7), rim(-10)],
+  [mid(0), mid(-3), mid(3), mid(-5)],
+  [rim(2), rim(-5), rim(8), rim(-9)],
+  [[0, 0], mid(-1.05), mid(2), mid(5)],
+  [mid(1), mid(-2), mid(4), mid(-4), mid(-6)],
+  [[.215, 50], [.215, 140], [.215, 310], [.215, 225]],
+];
+const SCALE = [.75, .8, .82, .82, .85, 1.0, .85, 1.12, .9, 1.0];
+const ROLE_COL = ['#5f9f6a', '#d98a3d', '#8a6bc2'];
+const COPIES = [12, 7, 5, 5, 5, 4, 4, 4, 5, 4];
+const copiesFor = (i, own) => { if (!own) return 0; if (i > 1) return Math.min(COPIES[i], COUNTS.filter(c => own >= c).length); return Math.min(COPIES[i], 1 + Math.floor(Math.log2(own) * (i ? .9 : 1.6))); };
+
+export class Stage {
+  constructor(canvas, { low = false } = {}) {
+    this.canvas = canvas; this.low = low;
+    this.renderer = new T.WebGLRenderer({ canvas, antialias: !low, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = T.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.12;
+    this.renderer.shadowMap.enabled = !low; this.renderer.shadowMap.type = T.PCFShadowMap;
+    this.maxRatio = low ? 1 : Math.min(2, devicePixelRatio || 1); this.ratio = this.maxRatio; this.slow = 0; this.fast = 0;
+    this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(38, 1, .5, 420);
+    this.world = new World(this.scene, 2048);
+    this.pet = new Tortoise(); this.scene.add(this.pet.root); this.pet.onStep = (x, z) => { this.puff(x, z); this.onStep?.(); };
+    this.garden = new T.Group(); this.pet.body.add(this.garden); this.items = GARDEN.map(() => []); this.blades = []; this.pops = [];
+    this.keepers = []; this.stride = .3; this.t = 0; this.size = 1;
+    this.orbit = { a: .35, h: .17, d: 29, ta: .35, th: .17, td: 29, idle: 0 };
+    this.fx = []; this.makeFx(); this.makeSpirit(); this.controls(); this.shift = { x: 0, y: 0 }; this.resize();
+    this.warm = new T.PointLight('#ffb765', 60, 16, 1.8); this.pet.lantern.add(this.warm); this.warm.position.y = -.7;
+  }
+  // ---- content ----
+  setGarden(own, animate = true) {
+    own.forEach((n, i) => {
+      const want = copiesFor(i, n), list = this.items[i];
+      while (list.length > want) { const m = list.pop(); this.garden.remove(m); this.blades = this.blades.filter(b => b.parent !== m); }
+      while (list.length < want) {
+        const [r, deg] = SLOTS[i][list.length], a = deg * D, m = new T.Mesh(GARDEN[i](), MAT), k = SCALE[i] * (i < 2 ? .85 + hash(list.length, i) * .35 : 1) * (i === 7 && r === 0 ? 1.25 : 1);
+        m.position.copy(shellPoint(r, a)); m.position.y -= .06; m.rotation.y = r === 0 ? .4 : Math.atan2(Math.cos(a) / 6.6, Math.sin(a) / 5.2) + (i < 2 ? list.length * 1.3 : 0);
+        m.castShadow = true; m.receiveShadow = true; m.userData = { kind: i, k };
+        if (i === 5) { const b = new T.Mesh(millBlades(), MAT); b.position.set(0, 1.42, .68); b.castShadow = true; m.add(b); this.blades.push(b); }
+        this.garden.add(m); list.push(m);
+        if (animate) { m.scale.setScalar(.01); this.pops.push({ m, t: 0, k }); } else m.scale.setScalar(k);
+      }
+    });
+  }
+  setKeepers(roles) {
+    const list = [...Array(Math.min(7, roles.gardener)).fill(0), ...Array(Math.min(7, roles.guide)).fill(1), ...Array(Math.min(7, roles.teller)).fill(2)], key = list.join('');
+    if (key === this.kkey) return; this.kkey = key;
+    this.keepers.forEach(k => this.garden.remove(k.m));
+    this.keepers = list.map((r, i) => { const m = new T.Mesh(keeper(ROLE_COL[r], r), MAT); m.castShadow = true; m.scale.setScalar(1.25); this.garden.add(m);
+      return { m, r, a: (r === 1 ? -20 + i * 14 : 60 + i * 47) * D, ring: r === 2 ? .3 * .85 : r === 1 ? .885 : [.7, .885, .6][i % 3], dir: i % 2 ? 1 : -1, w: hash(i, 3) * 9 }; });
+  }
+  // ---- effects ----
+  makeFx() {
+    this.dropGeo = part(oct(.13), '#9ff3ff', { s: [1, 1.5, 1], glow: 1.4 }); this.puffGeo = part(ico(.35, 0), '#ffffff'); this.starGeo = part(oct(.15), '#ffd98a', { glow: 1.8 });
+    this.puffMat = new T.MeshStandardMaterial({ color: '#ccc', transparent: true, opacity: .5, flatShading: true, depthWrite: false });
+  }
+  emit(geo, mat, pos, vel, life, { g = -9, grow = 0 } = {}) { if (this.fx.length > 90) return; const m = new T.Mesh(geo, mat); m.position.copy(pos); this.scene.add(m); this.fx.push({ m, v: vel, life, t: 0, g, grow }); }
+  puff(x, z) { this.puffMat.color.copy(this.world.pal.g1).lerp(World.white, .3); if (this.low) return; for (let i = 0; i < 4; i++) this.emit(this.puffGeo, this.puffMat, new T.Vector3(x + (Math.random() - .5) * 1.6, .25, z + (Math.random() - .5) * 1.6), new T.Vector3((Math.random() - .5) * 1.4 - this.speed * .4, .6 + Math.random() * .5, (Math.random() - .5) * 1.4), 1, { g: -.6, grow: 1 }); }
+  splash(p, n = 6, gold = false) { for (let i = 0; i < n; i++) this.emit(gold ? this.starGeo : this.dropGeo, MAT, p, new T.Vector3((Math.random() - .5) * 5, 3.5 + Math.random() * 3.5, (Math.random() - .5) * 5), .9); }
+  celebrate() { this.pet.happy = 2; for (let i = 0; i < 26; i++) this.splash(shellPoint(.2 + Math.random() * .7, Math.random() * 6.28).add(new T.Vector3(0, .5, 0)), 1, true); }
+  makeSpirit() { // a small sky-whale made of light
+    const c = '#8fe9ff', a = [part(ico(.8, 2), c, { s: [1.7, .82, .95], glow: .75, shade: .05 }), part(ico(.7, 1), '#e4fdff', { p: [.15, -.2, 0], s: [1.6, .62, .85], glow: .8, shade: .05 }), part(cone(.42, 1.5, 7), c, { p: [-1.65, .08, 0], r: [0, 0, Math.PI / 2 - .12], s: [1, 1, .8], glow: .75 })];
+    for (const z of [-1, 1]) a.push(part(cone(.26, .95, 4), c, { p: [-2.45, .2, z * .38], r: [z * 1.15, 0, .9], s: [1, 1, .3], glow: .9 }), part(ball(.08, 6, 5), '#17304a', { p: [.95, .08, z * .56] }), part(ico(.05), '#fff3c4', { p: [.3, .52, z * .3], glow: 2 }), part(ico(.04), '#fff3c4', { p: [-.2, .55, z * .22], glow: 2 }), part(ico(.04), '#fff3c4', { p: [-.7, .5, z * .12], glow: 2 }));
+    this.spiritMat = toon({ transparent: true, opacity: .92 }); this.spirit = new T.Group(); this.spirit.add(new T.Mesh(merge(a), this.spiritMat));
+    this.fins = [-1, 1].map(z => { const g = new T.Group(); g.position.set(.3, -.15, z * .62); g.add(new T.Mesh(part(cone(.32, 1.4, 4), c, { p: [-.2, 0, z * .6], r: [z * Math.PI / 2, 0, 0], s: [1.2, 1, .25], glow: .85 }), this.spiritMat)); this.spirit.add(g); return g; });
+    this.spirit.add(new T.PointLight('#8fe9ff', 25, 14, 1.8)); this.spirit.visible = false; this.scene.add(this.spirit); this.spiritT = -1;
+  }
+  showSpirit(life) { this.spiritT = 0; this.spiritLife = life; this.spirit.visible = true; this.spiritSide = Math.random() < .5 ? -1 : 1; }
+  hideSpirit(caught) { if (!this.spirit.visible) return; if (caught) { this.splash(this.spirit.position.clone(), 18, true); this.pet.happy = 1.5; } this.spirit.visible = false; this.spiritT = -1; }
+  // ---- input ----
+  controls() {
+    const c = this.canvas, pts = new Map(); let moved = 0, pinch = 0; const o = this.orbit;
+    c.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); moved = pts.size > 1 ? 99 : 0; pinch = 0; c.setPointerCapture(e.pointerId); });
+    c.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; o.idle = 0;
+      if (pts.size === 1) { moved += Math.abs(dx) + Math.abs(dy); if (moved > 8) { o.ta -= dx * .006; o.th = Math.min(.95, Math.max(.06, o.th + dy * .004)); } }
+      else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) o.td = Math.min(44, Math.max(13, o.td * pinch / d)); pinch = d; } });
+    const up = e => { const was = pts.delete(e.pointerId); if (was && e.type === 'pointerup' && moved <= 8 && !pts.size) this.pick(e); };
+    c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    c.addEventListener('wheel', e => { e.preventDefault(); o.td = Math.min(44, Math.max(13, o.td * (1 + Math.sign(e.deltaY) * .08))); }, { passive: false });
+  }
+  pick(e) {
+    const r = this.canvas.getBoundingClientRect(), v = new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), ray = new T.Raycaster(); ray.setFromCamera(v, this.camera);
+    if (this.spirit.visible) { const s = this.project(this.spirit.position); if (Math.hypot(s.x - e.clientX, s.y - e.clientY) < Math.max(56, r.height * .09)) return this.onSpirit?.(e.clientX, e.clientY); }
+    const hit = ray.intersectObjects([this.pet.root], true)[0];
+    if (hit) { this.splash(hit.point); let o = hit.object; if (this.pet.head === o.parent) this.pet.happy = 1.2; while (o && o.userData.kind == null) o = o.parent; if (o) { this.pops = this.pops.filter(p => p.m !== o); this.pops.push({ m: o, t: .55, k: o.userData.k }); } this.onTap?.(e.clientX, e.clientY); }
+  }
+  project(p) { const v = p.clone().project(this.camera), r = this.canvas.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, front: v.z < 1 }; }
+  /** Splash from the button: somewhere on the garden. */
+  tapAnywhere() { const p = shellPoint(.3 + Math.random() * .5, (40 + Math.random() * 100) * D).add(new T.Vector3(0, .5 + this.pet.body.position.y, 0)); this.splash(p); return this.project(p); }
+  // ---- frame ----
+  resize() { const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w / h < 1 ? 50 : 38; this.w = w; this.h = h; this.camera.updateProjectionMatrix(); }
+  grow() { this.size = .28; }
+  frame(dt, { pace = 1, resting = false } = {}) {
+    if (this.canvas.clientWidth !== this.w || this.canvas.clientHeight !== this.h) this.resize();
+    this.t += dt; const t = this.t;
+    const rest = resting && this.world.under() === this.world.target;
+    this.stride += ((rest ? 0 : .2 + .42 * pace) - this.stride) * Math.min(1, dt * 1.2); if (rest && this.stride < .01) this.stride = 0;
+    this.speed = this.stride * 7.2 * this.size; this.size += (1 - this.size) * (1 - Math.exp(-dt * .3));
+    this.pet.root.scale.setScalar(this.size); this.pet.update(dt, t, this.stride); this.world.update(dt, this.speed * dt);
+    glowUniform.value = .8 + this.world.pal.stars * .55 + Math.sin(t * 1.7) * .05;
+    this.blades.forEach((b, i) => { b.rotation.z -= dt * (.8 + this.stride * 2.4 + i * .1); });
+    this.items[9].forEach((m, i) => { m.rotation.z = Math.sin(t * .6 + i * 2) * .09; m.rotation.x = Math.cos(t * .5 + i) * .05; });
+    this.pops = this.pops.filter(p => { p.t += dt * 1.6; const x = Math.min(1, p.t), e = 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2); p.m.scale.set(p.k * (2 - e) * Math.min(1, x * 3), p.k * e, p.k * (2 - e) * Math.min(1, x * 3)); if (x >= 1) p.m.scale.setScalar(p.k); return x < 1; });
+    for (const k of this.keepers) { const act = Math.sin(t * .35 + k.w) > -.1 && k.r !== 2; if (act) k.a += dt * .07 * k.dir; const p = shellPoint(k.ring, k.a); k.m.position.copy(p); k.m.position.y += (act ? Math.abs(Math.sin(t * 5 + k.w)) * .1 : Math.sin(t * 2 + k.w) * .015); const tan = Math.atan2(-Math.sin(k.a) * k.dir * 6.6, Math.cos(k.a) * k.dir * 5.2); k.m.rotation.y = act ? tan : Math.atan2(Math.cos(k.a), Math.sin(k.a)); k.m.rotation.z = act ? Math.sin(t * 5 + k.w) * .06 : 0; }
+    this.fx = this.fx.filter(f => { f.t += dt; f.v.y += f.g * dt; f.m.position.addScaledVector(f.v, dt); f.m.rotation.y += dt * 4; const l = f.t / f.life; f.m.scale.setScalar(f.grow ? (.5 + l * 1.3) * (1 - l * l) + .001 : 1 - l * l + .001); if (l >= 1) { this.scene.remove(f.m); return false; } return true; });
+    if (this.spirit.visible) { this.spiritT += dt; const p = this.spiritT / this.spiritLife, x = (p - .5) * 2, e = Math.sign(x) * Math.pow(Math.abs(x), 1.6), s = this.spiritSide, o = this.orbit.a;
+      const along = e * 15 * s, y = 12 + Math.sin(t * .8) * .9 - (1 - x * x) * 1.2; this.spirit.position.set(Math.cos(o) * along + Math.sin(o) * 5, y, -Math.sin(o) * along + Math.cos(o) * 5);
+      this.spirit.rotation.set(Math.sin(t * .9) * .12, o + (s > 0 ? 0 : Math.PI), Math.sin(t * .8 + 1) * .12); this.fins.forEach((f, i) => { f.rotation.x = Math.sin(t * 2.4) * .5 * (i ? 1 : -1); }); this.spirit.scale.setScalar(Math.min(1, p * 8, (1 - p) * 8) * 1.05 + .01); if (p >= 1) { this.hideSpirit(false); this.onSpiritGone?.(); } }
+    this.aim(dt); this.renderer.render(this.scene, this.camera);
+  }
+  aim(dt) {
+    const o = this.orbit; o.idle += dt; if (o.idle > 25) o.ta += dt * .012 * Math.sin(this.t * .05); const k = 1 - Math.exp(-dt * 6); o.a += (o.ta - o.a) * k; o.h += (o.th - o.h) * k; o.d += (o.td - o.d) * k;
+    const narrow = this.w / this.h < 1 ? 1.12 : 1, d = o.d * narrow * (.45 + .55 * this.size), y = 6 * this.size, c = this.camera;
+    c.position.set(1 + Math.sin(o.a) * Math.cos(o.h) * d, Math.max(1.4, y + Math.sin(o.h) * d), Math.cos(o.a) * Math.cos(o.h) * d); c.lookAt(1, y, 0);
+    // keep the tortoise centred in the part of the canvas the panel does not cover
+    const { x, y: sy } = this.shift; if (x || sy) c.setViewOffset(this.w, this.h, x / 2, sy / 2, this.w, this.h); else if (c.view) c.clearViewOffset();
+  }
+  /** Lower the resolution when frames are slow, raise it again when there is room. */
+  adapt(ms) { if (ms > 30) { this.slow++; this.fast = 0; } else { this.slow = Math.max(0, this.slow - .5); if (ms < 18) this.fast++; }
+    if (this.slow > 50 && this.ratio > .7) { this.ratio = Math.max(.7, this.ratio * .8); this.slow = 0; this.resize(); } else if (this.fast > 1500 && this.ratio < this.maxRatio) { this.ratio = Math.min(this.maxRatio, this.ratio * 1.15); this.fast = 0; this.resize(); } }
+  /** Draw each garden model once into small pictures, used as icons in the lists. */
+  icons(size = 112) {
+    const r = this.renderer, s = new T.Scene(), c = new T.PerspectiveCamera(28, 1, .1, 50), out = [], view = c;
+    const rt = new T.WebGLRenderTarget(size * 2, size * 2, { samples: 4 }); rt.texture.colorSpace = T.SRGBColorSpace;
+    const key = new T.DirectionalLight('#ffe2bd', 3.2); key.position.set(3, 5, 4); const rim = new T.DirectionalLight('#8fb6ff', 1.6); rim.position.set(-4, 2, -3); s.add(key, rim, new T.HemisphereLight('#cfd6ff', '#6b5560', 1.5));
+    const tone = r.toneMapping, cv = document.createElement('canvas'); cv.width = cv.height = size * 2; const g = cv.getContext('2d'), buf = new Uint8Array(size * size * 16), alpha = r.getClearAlpha(), glow = glowUniform.value; glowUniform.value = .7; r.setClearAlpha(0);
+    const shot = (geo, extra) => { const m = new T.Mesh(geo, MAT); if (extra) m.add(extra); m.rotation.y = -.5; s.add(m); const b = new T.Box3().setFromObject(m), ctr = b.getCenter(new T.Vector3()), rad = b.getBoundingSphere(new T.Sphere()).radius; view.position.set(ctr.x, ctr.y + rad * 1.5, ctr.z + rad * 3.7); view.lookAt(ctr); r.setRenderTarget(rt); r.clear(); r.render(s, view); r.readRenderTargetPixels(rt, 0, 0, size * 2, size * 2, buf);
+      const im = g.createImageData(size * 2, size * 2), row = size * 8; for (let y = 0; y < size * 2; y++) im.data.set(buf.subarray((size * 2 - 1 - y) * row, (size * 2 - y) * row), y * row);
+      for (let i = 0; i < im.data.length; i += 4) { const al = im.data[i + 3] / 255; if (al > 0 && al < 1) for (let k = 0; k < 3; k++) im.data[i + k] = Math.min(255, im.data[i + k] / al); }
+      g.putImageData(im, 0, 0); out.push(cv.toDataURL('image/png')); s.remove(m); };
+    GARDEN.forEach((f, i) => { let e = null; if (i === 5) { e = new T.Mesh(millBlades(), MAT); e.position.set(0, 1.42, .68); } shot(f(), e); });
+    ROLE_COL.forEach((c, i) => shot(keeper(c, i)));
+    r.setRenderTarget(null); r.setClearAlpha(alpha); r.toneMapping = tone; glowUniform.value = glow; rt.dispose(); return out;
+  }
+}
