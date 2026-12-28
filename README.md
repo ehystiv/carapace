@@ -40,6 +40,14 @@ La partita continua anche a gioco chiuso, per 10 ore (26 con tutti i livelli di 
 
 Tutti i numeri stanno in `js/data.js`. `npm test` controlla regole, salvataggi e ritmo.
 
+## Salvataggio online
+
+Facoltativo. Usa Firebase: accesso con Google e un documento Firestore per giocatore.
+
+1. Incolla `firebaseConfig` in `js/cloud-config.js`. Finché vale `null`, la funzione resta nascosta.
+2. Pubblica `firestore.rules` nella console di Firebase.
+3. Aggiungi il dominio del gioco ai domini autorizzati di Firebase Authentication.
+
 > **Attenzione:** `js/deep.js` e `tests/deep.test.mjs` rovinano una sorpresa. Gioca prima di leggerli.
 
 ## Struttura
@@ -56,4 +64,4 @@ Tutti i numeri stanno in `js/data.js`. `npm test` controlla regole, salvataggi e
 | `js/deep*.js` | Sorprese: gioca prima di leggere |
 | `tools/`, `tests/` | Server locale, simulatore, test |
 
-Unica libreria: three.js r188 (MIT), inclusa in `vendor/`. Caratteri: Alegreya e Alegreya Sans (OFL). Tutti i modelli 3D sono generati dal codice.
+Librerie, incluse in `vendor/`: three.js r188 (MIT) e Firebase 13.5.1 (Apache 2.0). Firebase si carica solo per il salvataggio online. Caratteri: Alegreya e Alegreya Sans (OFL). Tutti i modelli 3D sono generati dal codice.

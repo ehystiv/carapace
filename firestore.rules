@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // One document per player. Only its owner can read, write or delete it.
+    match /saves/{uid} {
+      function owner() { return request.auth != null && request.auth.uid == uid; }
+      function valid(d) {
+        return d.keys().hasOnly(['save', 'by', 'seen']) && d.keys().hasAll(['save', 'by', 'seen'])
+          && d.save is string && d.save.size() < 100000
+          && d.by is string && d.by.size() < 80
+          && d.seen is string && d.seen.size() < 4000;
+      }
+      allow get, delete: if owner();
+      allow create, update: if owner() && valid(request.resource.data);
+    }
+  }
+}

@@ -6,9 +6,10 @@ import { t, pick, fmt, dur, setLang, getLang, deep } from './text.js';
 import { turning, turned, beginTurn, owed, pour, DEEP_BALANCE } from './deep.js';
 import { UI, $, petName, fxText } from './ui.js';
 import { Audio } from './audio.js';
+import { Cloud } from './cloud.js';
 
 const prefs = store.prefs(); setLang(prefs.lang);
-const loaded = store.load();
+const loaded = store.load(), found = loaded.fresh ? NaN : loaded.state.last;
 const audio = new Audio(prefs);
 const small = matchMedia('(max-width: 900px)');
 let stage = null, PALETTE = null, frozen = false, started = false, fading = false, seaPending = false, homePending = 0, awake = false, queue = [];
@@ -139,16 +140,54 @@ function settings() {
     <div class="field"><span>${t('quality')}<br><small class="note">${t('qNote')}</small></span><div class="seg"><button data-q="0" aria-pressed="${!low}">${t('qHigh')}</button><button data-q="1" aria-pressed="${low}">${t('qLow')}</button></div></div>
     <h3>${t('save')}</h3><p class="note">${t('saveD')}</p><textarea aria-label="${t('paste')}" placeholder="${t('paste')}" spellcheck="false"></textarea><p class="status" role="status"></p>
     <div class="actions" style="justify-content:flex-start;margin-top:4px"><button class="buy" data-a="export">${t('exportB')}</button><button class="buy" data-a="import">${t('importB')}</button><button class="plain" data-a="reset">${t('reset')}</button></div>
+    <div id="online"></div>
     <p class="note" style="margin-top:18px">${t('credits')}</p><div class="actions"><button class="buy" data-v="ok">${t('close')}</button></div>`);
   const d = $('#dialog'), box = d.querySelector('textarea'), say = x => { d.querySelector('.status').textContent = x; };
   d.querySelectorAll('[data-l]').forEach(b => { b.onclick = () => { game.setPref('lang', +b.dataset.l); setLang(prefs.lang); ui.build(); settings(); }; });
   d.querySelectorAll('[data-p]').forEach(i => { i.oninput = () => { game.setPref(i.dataset.p, +i.value); audio.start(); audio.levels(); ui.mute(); }; });
   d.querySelectorAll('[data-q]').forEach(b => { b.onclick = () => { game.setPref('low', b.dataset.q === '1'); save(); location.reload(); }; });
+  online();
   d.querySelector('[data-a=export]').onclick = async () => { save(); const x = store.encode(game.state); box.value = x; try { await navigator.clipboard.writeText(x); say(t('copied')); } catch { box.select(); say(t('copyFail')); } };
   d.querySelector('[data-a=import]').onclick = () => { try { swap(store.decode(box.value)); say(t('imported')); } catch { say(t('importBad')); } };
-  d.querySelector('[data-a=reset]').onclick = async () => { const v = await ui.dialog(`<h2>${t('reset')}</h2><p>${t('resetQ')}</p><div class="actions"><button class="plain" data-v="">${t('cancel')}</button><button class="buy" data-v="yes">${t('resetYes')}</button></div>`); if (v === 'yes') { store.wipe(); swap(E.newGame()); await intro(); } };
+  d.querySelector('[data-a=reset]').onclick = async () => { const v = await ui.dialog(`<h2>${t('reset')}</h2><p>${t('resetQ')}</p>${cloud.user ? `<p>${t('resetOnline')}</p>` : ''}<div class="actions"><button class="plain" data-v="">${t('cancel')}</button><button class="buy" data-v="yes">${t('resetYes')}</button></div>`); if (v === 'yes') { store.wipe(); swap(E.newGame()); await intro(); } };
 }
-function swap(s) { game.state = s; game.spiritHere = false; stage?.hideSpirit(false); stage?.pet.setHue(hue()); comeBack(catchUp(s, Date.now())); ui.tab = 'garden'; ui.show('garden'); ui.refresh(true); save(); }
+function swap(s) { queue = []; homePending = 0; seaPending = false; game.state = s; game.spiritHere = false; stage?.hideSpirit(false); stage?.pet.setHue(hue()); comeBack(catchUp(s, Date.now())); ui.tab = 'garden'; ui.show('garden'); ui.refresh(true); save(); }
+
+// ---- online save -----------------------------------------------------------
+const cloud = new Cloud({
+  save() { save(); return E.serialize(game.state); }, last: () => game.state.last,
+  blank: () => game.state.gen === 1 && game.state.stats.dew < 100,
+  check: x => { try { E.deserialize(x); return true; } catch { return false; } },
+  async ask(x) { if ($('#online')) $('#dialog').close(); await calm(); return askCopy(E.deserialize(x)); },
+  async pull(x) { await calm(); swap(E.deserialize(x)); ui.toast(t('online'), t('onTaken')); },
+  gone() { ui.toast(t('online'), t('onGone')); online(); }, changed: () => online(),
+});
+/** Resolves when no scene, dialog or change of tortoise is under way. */
+async function calm() { while (!started || fading || frozen || homePending || seaPending || queue.length || $('#dialog').open || document.body.classList.contains('intro')) await wait(300); }
+const card = (s, title) => `<div class="copy"><b>${title}</b><span>${petName(s.gen)}, ${t('onGen', s.gen)}</span><span>${t('onDew', fmt(s.stats.dew))}</span><span>${t('onLast', new Date(s.last).toLocaleString(getLang() ? 'en' : 'it', { dateStyle: 'medium', timeStyle: 'short' }))}</span></div>`;
+const askCopy = s => ui.dialog(`<h2>${t('onAsk')}</h2><p>${t('onAskD')}</p><div class="copies">${card(game.state, t('onHere'))}${card(s, t('onThere'))}</div><div class="actions"><button class="buy" data-v="local">${t('onKeepHere')}</button><button class="buy" data-v="online">${t('onKeepThere')}</button></div>`, '', { sticky: true });
+const link = () => `<a href="privacy.html" target="_blank" rel="noopener">${t('onPrivacy')}</a>`;
+/** Fill the online part of the settings, if they are open. */
+function online() {
+  const o = $('#online'); if (!o || !cloud.on) return; const u = cloud.user;
+  o.innerHTML = `<h3>${t('online')}</h3>` + (u ? `<p class="note"><b class="who"></b><br>${t('on_' + cloud.status, new Date(cloud.savedAt).toLocaleTimeString(getLang() ? 'en' : 'it', { timeStyle: 'short' }))}</p><div class="actions left"><button class="buy" data-o="now">${t('onNow')}</button><button class="plain" data-o="out">${t('onOut')}</button><button class="plain" data-o="erase">${t('onErase')}</button></div><p class="note">${link()}</p>`
+    : `<p class="note">${cloud.status === 'wait' ? t('on_wait') : t('onD')}</p><div class="actions left"><button class="buy" data-o="in">${t('onIn')}</button></div>`);
+  if (u) o.querySelector('.who').textContent = u.email || u.displayName || '';
+  const act = (k, f) => { const b = o.querySelector(`[data-o=${k}]`); if (b) b.onclick = f; };
+  act('in', signIn); act('now', () => cloud.push()); act('out', () => cloud.signOut().catch(() => online())); act('erase', eraseOnline);
+}
+/** Say what will be stored before contacting Google. */
+function signIn() {
+  ui.dialog(`<h2>${t('onIn')}</h2><p>${t('onWhat')}</p><p>${link()}</p><p class="status" role="status"></p><div class="actions"><button class="plain" data-v="">${t('cancel')}</button><button class="buy go" disabled>${t('onGo')}</button></div>`);
+  const d = $('#dialog'), b = d.querySelector('.go'), say = x => { const n = d.querySelector('.status'); if (n) n.textContent = x; };
+  cloud.load().then(() => { b.disabled = false; }, () => say(t('on_error')));
+  b.onclick = async () => { b.disabled = true; say(''); try { await cloud.signIn(); if (b.isConnected) d.close(); ui.toast(t('online'), t('onHello')); } catch (e) { console.warn(e.code || e.message); b.disabled = false; say(t(/blocked/.test(e.code) ? 'onPopup' : /closed|cancelled/.test(e.code) ? 'onClosed' : 'onFail')); } };
+}
+async function eraseOnline() {
+  ui.dialog(`<h2>${t('onErase')}</h2><p>${t('onEraseD')}</p><p class="status" role="status"></p><div class="actions"><button class="plain" data-v="">${t('cancel')}</button><button class="buy go">${t('onEraseYes')}</button></div>`);
+  const d = $('#dialog'), b = d.querySelector('.go');
+  b.onclick = async () => { b.disabled = true; try { await cloud.erase(); if (b.isConnected) d.close(); ui.toast(t('online'), t('onErased')); } catch (e) { console.warn(e.code || e.message); b.disabled = false; const n = d.querySelector('.status'); if (n) n.textContent = t('onFail'); } };
+}
 
 // ---- time ------------------------------------------------------------------
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -173,19 +212,21 @@ function loop(now) {
   if ((uiClock += dt) > .2) { uiClock = 0; ui.refresh(); }
   if ((dressClock += dt) > 1) { dressClock = 0; dress(); }
   if (started && (saveClock += dt) > 10) { saveClock = 0; save(); }
+  if (started && !fading) cloud.tick(dt);
 }
 
-document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (h && started) save(); audio.sleep(h); });
+document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (h && started) { save(); if (!frozen) cloud.hide(); } else if (started && !frozen) cloud.show(game.state.last); audio.sleep(h); });
 addEventListener('pagehide', () => { if (started) save(); });
 addEventListener('pointerdown', () => audio.start(), { once: true });
 // A pinch by mistake must not zoom the page. If it is already zoomed, let the person zoom back out.
 const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
 addEventListener('wheel', e => { if (e.ctrlKey && !zoomed()) e.preventDefault(); }, { passive: false });
 for (const k of ['gesturestart', 'gesturechange']) addEventListener(k, e => { if (!zoomed()) e.preventDefault(); }, { passive: false });
-store.onOtherTab(async () => { save(); frozen = true; audio.sleep(true); await ui.dialog(`<h2>Carapace</h2><p>${t('otherTab')}</p><div class="actions"><button class="buy" data-v="ok">${t('here')}</button></div>`, '', { sticky: true }); location.reload(); });
+store.onOtherTab(async () => { save(); frozen = true; cloud.on = false; cloud.user = null; audio.sleep(true); await ui.dialog(`<h2>Carapace</h2><p>${t('otherTab')}</p><div class="actions"><button class="buy" data-v="ok">${t('here')}</button></div>`, '', { sticky: true }); location.reload(); });
 
 await openScene();
 requestAnimationFrame(loop);
 if (loaded.damaged) ui.toast(t('save'), t('broken'));
 if (loaded.fresh) { await intro(); game.state.last = Date.now(); game.state.created = Date.now(); } else comeBack(catchUp(game.state, Date.now()));
 started = true;
+cloud.start(found);
