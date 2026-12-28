@@ -136,7 +136,7 @@ export class Stage {
       else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) o.td = Math.min(44, Math.max(13, o.td * pinch / d)); pinch = d; } });
     const up = e => { const was = pts.delete(e.pointerId); if (was && e.type === 'pointerup' && moved <= 8 && !pts.size) this.pick(e); };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
-    c.addEventListener('wheel', e => { e.preventDefault(); o.td = Math.min(44, Math.max(13, o.td * (1 + Math.sign(e.deltaY) * .08))); }, { passive: false });
+    c.addEventListener('wheel', e => { if ((window.visualViewport?.scale ?? 1) > 1.01) return; e.preventDefault(); o.td = Math.min(44, Math.max(13, o.td * (1 + Math.sign(e.deltaY) * .08))); }, { passive: false });
   }
   pick(e) {
     const r = this.canvas.getBoundingClientRect(), v = new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), ray = new T.Raycaster(); ray.setFromCamera(v, this.camera);
