@@ -90,7 +90,10 @@ async function comeBack(sum) {
 async function intro() {
   document.body.classList.add('intro');
   if (stage) { Object.assign(stage.orbit, { a: 1.15, h: .5, d: 44 }); stage.shotK = .45; }
-  await ui.dialog(`<h1>Carapace</h1><p class="tag">${t('tagline')}</p><div class="tale">${t('intro').map(x => `<p>${x}</p>`).join('')}</div><div class="actions"><button class="buy" data-v="go">${t('start')}</button></div>`, 'scene', { sticky: true });
+  // Someone who is not signed in may already have a game online: offer both ways in.
+  const ask = cloud.on && !cloud.user && !cloud.meta.uid;
+  const v = await ui.dialog(`<h1>Carapace</h1><p class="tag">${t('tagline')}</p><div class="tale">${t('intro').map(x => `<p>${x}</p>`).join('')}</div>${ask ? `<p class="note">${t('onFirst')}</p>` : ''}<div class="actions">${ask ? `<button class="buy second" data-v="in">${t('onIn')}</button>` : ''}<button class="buy" data-v="go">${t(ask ? 'onNew' : 'start')}</button></div>`, 'scene', { sticky: true });
+  if (v === 'in') { if (!await signIn()) return intro(); for (let i = 0; i < 30 && !cloud.linked && cloud.status !== 'error'; i++) await wait(200); } // the online game, if any, takes over as soon as this scene ends
   document.body.classList.remove('intro'); audio.start(); if (stage) stage.shotK = 6;
 }
 async function ending() {
@@ -178,10 +181,11 @@ function online() {
 }
 /** Say what will be stored before contacting Google. */
 function signIn() {
-  ui.dialog(`<h2>${t('onIn')}</h2><p>${t('onWhat')}</p><p>${link()}</p><p class="status" role="status"></p><div class="actions"><button class="plain" data-v="">${t('cancel')}</button><button class="buy go" disabled>${t('onGo')}</button></div>`);
+  let done = false; const closed = ui.dialog(`<h2>${t('onIn')}</h2><p>${t('onWhat')}</p><p>${link()}</p><p class="status" role="status"></p><div class="actions"><button class="plain" data-v="">${t('cancel')}</button><button class="buy go" disabled>${t('onGo')}</button></div>`);
   const d = $('#dialog'), b = d.querySelector('.go'), say = x => { const n = d.querySelector('.status'); if (n) n.textContent = x; };
   cloud.load().then(() => { b.disabled = false; }, () => say(t('on_error')));
-  b.onclick = async () => { b.disabled = true; say(''); try { await cloud.signIn(); if (b.isConnected) d.close(); ui.toast(t('online'), t('onHello')); } catch (e) { console.warn(e.code || e.message); b.disabled = false; say(t(/blocked/.test(e.code) ? 'onPopup' : /closed|cancelled/.test(e.code) ? 'onClosed' : 'onFail')); } };
+  b.onclick = async () => { b.disabled = true; say(''); try { await cloud.signIn(); done = true; if (b.isConnected) d.close(); ui.toast(t('online'), t('onHello')); } catch (e) { console.warn(e.code || e.message); b.disabled = false; say(t(/blocked/.test(e.code) ? 'onPopup' : /closed|cancelled/.test(e.code) ? 'onClosed' : 'onFail')); } };
+  return closed.then(() => done);
 }
 async function eraseOnline() {
   ui.dialog(`<h2>${t('onErase')}</h2><p>${t('onEraseD')}</p><p class="status" role="status"></p><div class="actions"><button class="plain" data-v="">${t('cancel')}</button><button class="buy go">${t('onEraseYes')}</button></div>`);
