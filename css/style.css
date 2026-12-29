@@ -18,18 +18,28 @@
 [hidden] { display: none !important; }
 /* fingers scroll the panel but do not zoom the page: a zoomed page has no way back from the scene */
 html, body, #app, #panel, .page, dialog, #caption, #veil { touch-action: pan-x pan-y; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1830; }
+/* pointer: a leaf, with a drop of dew on what can be pressed; over the land, the tortoise's foot */
+:root {
+  --cur-leaf: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 3 15 4 22 10 23 21 12 22 5 15zM21 20l7 8' fill='none' stroke='%23fbf4ea' stroke-width='5'/%3E%3Cpath d='M3 3 15 4 22 10 23 21 12 22 5 15zM21 20l7 8' fill='%231a1622' stroke='%231a1622' stroke-width='3'/%3E%3Cpath d='M21 20l7 8' stroke='%23b98a5a' stroke-width='2'/%3E%3Cpath d='M3 3 15 4 13 12z' fill='%23b9d070'/%3E%3Cpath d='M15 4 22 10 13 12z' fill='%23d3e28a'/%3E%3Cpath d='M22 10 23 21 13 12z' fill='%23b9d070'/%3E%3Cpath d='M3 3 5 15 13 12z' fill='%237ba65c'/%3E%3Cpath d='M5 15 12 22 13 12z' fill='%235f8f55'/%3E%3Cpath d='M12 22 23 21 13 12z' fill='%237ba65c'/%3E%3Cpath d='M3 3l20 18' stroke='%23eef5c0' stroke-width='1.1'/%3E%3C/svg%3E") 3 3, default;
+  --cur-pick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 3 15 4 22 10 23 21 12 22 5 15zM21 20l7 8' fill='none' stroke='%23fbf4ea' stroke-width='5'/%3E%3Cpath d='M3 3 15 4 22 10 23 21 12 22 5 15zM21 20l7 8' fill='%231a1622' stroke='%231a1622' stroke-width='3'/%3E%3Cpath d='M21 20l7 8' stroke='%23b98a5a' stroke-width='2'/%3E%3Cpath d='M3 3 15 4 13 12z' fill='%23b9d070'/%3E%3Cpath d='M15 4 22 10 13 12z' fill='%23d3e28a'/%3E%3Cpath d='M22 10 23 21 13 12z' fill='%23b9d070'/%3E%3Cpath d='M3 3 5 15 13 12z' fill='%237ba65c'/%3E%3Cpath d='M5 15 12 22 13 12z' fill='%235f8f55'/%3E%3Cpath d='M12 22 23 21 13 12z' fill='%237ba65c'/%3E%3Cpath d='M3 3l20 18' stroke='%23eef5c0' stroke-width='1.1'/%3E%3Cpath d='M24 1.5l4 6a4.6 4.6 0 1 1-8 0z' fill='%239fefff' stroke='%231a1622' stroke-width='1.5'/%3E%3Cpath d='M24 4l-2.4 5 2.4 3z' fill='%23fff' opacity='.75'/%3E%3C/svg%3E") 3 3, pointer;
+  --cur-dry: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 3 15 4 22 10 23 21 12 22 5 15zM21 20l7 8' fill='none' stroke='%23fbf4ea' stroke-width='5'/%3E%3Cpath d='M3 3 15 4 22 10 23 21 12 22 5 15zM21 20l7 8' fill='%231a1622' stroke='%231a1622' stroke-width='3'/%3E%3Cpath d='M21 20l7 8' stroke='%23b98a5a' stroke-width='2'/%3E%3Cpath d='M3 3 15 4 13 12z' fill='%23a59c98'/%3E%3Cpath d='M15 4 22 10 13 12z' fill='%23b8b0ac'/%3E%3Cpath d='M22 10 23 21 13 12z' fill='%23a59c98'/%3E%3Cpath d='M3 3 5 15 13 12z' fill='%23857c80'/%3E%3Cpath d='M5 15 12 22 13 12z' fill='%236f676d'/%3E%3Cpath d='M12 22 23 21 13 12z' fill='%23857c80'/%3E%3Cpath d='M3 3l20 18' stroke='%23cfc8c4' stroke-width='1.1'/%3E%3C/svg%3E") 3 3, not-allowed;
+  --cur-paw: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 -1 32 32' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M9 9 16 6 23 9 27 17 23 26 16 29 9 26 5 17zM6 13L4 6 10 9zM11 8L12.5 1.5 16 7zM16 7L19.5 1.5 21 8zM22 9L28 6 26 13z' fill='none' stroke='%23fbf4ea' stroke-width='4.5'/%3E%3Cpath d='M9 9 16 6 23 9 27 17 23 26 16 29 9 26 5 17zM6 13L4 6 10 9zM11 8L12.5 1.5 16 7zM16 7L19.5 1.5 21 8zM22 9L28 6 26 13z' fill='%23e8dcc0' stroke='%231a1622' stroke-width='2.6'/%3E%3Cpath d='M6 13L4 6 10 9zM11 8L12.5 1.5 16 7zM16 7L19.5 1.5 21 8zM22 9L28 6 26 13z' fill='%23f3e8cf'/%3E%3Cpath d='M9 9 16 6 16 17z' fill='%23a9a783'/%3E%3Cpath d='M16 6 23 9 16 17z' fill='%23b7b592'/%3E%3Cpath d='M23 9 27 17 16 17z' fill='%2398967a'/%3E%3Cpath d='M27 17 23 26 16 17z' fill='%237f7d63'/%3E%3Cpath d='M23 26 16 29 16 17z' fill='%236b6952'/%3E%3Cpath d='M16 29 9 26 16 17z' fill='%23747259'/%3E%3Cpath d='M9 26 5 17 16 17z' fill='%238c8a6d'/%3E%3Cpath d='M5 17 9 9 16 17z' fill='%239c9a78'/%3E%3Cpath d='M16 12 20 17 16 22 12 17z' fill='%238fae63'/%3E%3Cpath d='M16 12 16 22 12 17z' fill='%23b9d070'/%3E%3C/svg%3E") 16 17, grab;
+  --cur-hold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M9 12 16 10 23 12 26 18 23 26 16 28 9 26 6 18zM7 16L6 10.5 11 12zM11.5 12L13 7.5 16 11zM16 11L19 7.5 20.5 12zM21 12L26 10.5 25 16z' fill='none' stroke='%23fbf4ea' stroke-width='4.5'/%3E%3Cpath d='M9 12 16 10 23 12 26 18 23 26 16 28 9 26 6 18zM7 16L6 10.5 11 12zM11.5 12L13 7.5 16 11zM16 11L19 7.5 20.5 12zM21 12L26 10.5 25 16z' fill='%23e8dcc0' stroke='%231a1622' stroke-width='2.6'/%3E%3Cpath d='M7 16L6 10.5 11 12zM11.5 12L13 7.5 16 11zM16 11L19 7.5 20.5 12zM21 12L26 10.5 25 16z' fill='%23f3e8cf'/%3E%3Cpath d='M9 12 16 10 16 19z' fill='%23a9a783'/%3E%3Cpath d='M16 10 23 12 16 19z' fill='%23b7b592'/%3E%3Cpath d='M23 12 26 18 16 19z' fill='%2398967a'/%3E%3Cpath d='M26 18 23 26 16 19z' fill='%237f7d63'/%3E%3Cpath d='M23 26 16 28 16 19z' fill='%236b6952'/%3E%3Cpath d='M16 28 9 26 16 19z' fill='%23747259'/%3E%3Cpath d='M9 26 6 18 16 19z' fill='%238c8a6d'/%3E%3Cpath d='M6 18 9 12 16 19z' fill='%239c9a78'/%3E%3Cpath d='M16 14 20 19 16 24 12 19z' fill='%239fefff' opacity='.9'/%3E%3Cpath d='M16 14 16 24 12 19z' fill='%23ffffff' opacity='.55'/%3E%3C/svg%3E") 16 18, grabbing;
+}
+html, body { margin: 0; height: 100%; cursor: var(--cur-leaf); overflow: hidden; background: #1b1830; }
 body { font: 400 17px/1.35 'Alegreya Sans', system-ui, sans-serif; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; -webkit-tap-highlight-color: transparent; }
 h1, h2, h3 { font-family: Alegreya, Georgia, serif; font-weight: 700; line-height: 1.15; margin: 0; text-wrap: balance; }
 p { margin: 0; }
 button, input, textarea, select { font: inherit; color: inherit; }
-button { cursor: pointer; border: 0; background: none; touch-action: manipulation; }
+a, label, summary, select, input { cursor: var(--cur-pick); }
+button { cursor: var(--cur-pick); border: 0; background: none; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--dew); outline-offset: 2px; }
 
 #app { height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
 #stage { position: relative; min-width: 0; overflow: hidden; }
-#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
-#scene:active { cursor: grabbing; }
+button[aria-disabled=true] { cursor: var(--cur-dry); }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: var(--cur-paw); }
+#scene:active { cursor: var(--cur-hold); }
 .noscene #scene { background: linear-gradient(#2c2f55, #a9738c 60%, #f0ae8c); }
 
 /* ---- over the scene ---- */
@@ -131,7 +141,7 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 .card.picked { outline: 2px solid var(--accent); }
 .stepper { display: flex; align-items: center; gap: 4px; }
 .stepper button { width: 44px; height: 44px; border-radius: 11px; background: color-mix(in oklab, var(--card) 70%, #000); font-size: 24px; line-height: 1; }
-.stepper button:disabled { opacity: .35; cursor: default; }
+.stepper button:disabled { opacity: .35; cursor: var(--cur-dry); }
 .stepper b { min-width: 28px; text-align: center; font-size: 20px; }
 .big { font: 700 30px/1.1 Alegreya, serif; }
 .eggcard .buy { width: 100%; margin-top: 12px; font-size: 18px; }
