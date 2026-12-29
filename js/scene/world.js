@@ -37,6 +37,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 function noise(x, z) { const xi = Math.floor(x), zi = Math.floor(z), u = smooth(0, 1, x - xi), v = smooth(0, 1, z - zi);
   return (hash(xi, zi) * (1 - u) + hash(xi + 1, zi) * u) * (1 - v) + (hash(xi, zi + 1) * (1 - u) + hash(xi + 1, zi + 1) * u) * v; }
 
+const BEHIND = [20, 16, 18, 13, 12, 34, 18, 3, 11];
 function ground(b, x, z, bloom = 0) {
   if (b === 0 && bloom > .95) b = 8;
   const away = smooth(6.5, 26, Math.abs(z)), far = smooth(20, 85, -z);
@@ -48,6 +49,7 @@ function ground(b, x, z, bloom = 0) {
   if (b === 5) h = away * (n * 7) + far * noise(x * .04, z * .03) * 44 + m * .3;
   if (b === 7) h = away * (n * 1.1 - .55) + m * .06;
   if (b === 8) h = m * .3 + smooth(9, 30, z) * n * 4 - smooth(8, 20, -z) * 5;
+  if (z > 50) h += smooth(50, 118, z) * (noise(x * .027 + 70, z * .022) * .8 + .2) * BEHIND[b]; // hills on the side of the camera
   return h;
 }
 
@@ -136,17 +138,17 @@ function growth(R) {
 }
 
 // ---- chunks ------------------------------------------------------------
-const CW = 26, ZN = -96, ZF = 34;
+const CW = 26, ZN = -96, ZF = 34, REST = [126, 112, 98, 86, 75, 65, 56, 48, 41]; // rows of land behind the camera
 function buildChunk(index, b, bloom = 0, planted = null) {
-  const pal = paletteOf(b, bloom), kinds = planted ? planted.map((n, i) => (n ? i : -1)).filter(i => i >= 0) : [], nx = 13, nz = 44, pos = [], col = [], R = rng(index * 71 + b * 13 + 5);
+  const pal = paletteOf(b, bloom), kinds = planted ? planted.map((n, i) => (n ? i : -1)).filter(i => i >= 0) : [], nx = 13, nz = 44, nb = REST.length, pos = [], col = [], R = rng(index * 71 + b * 13 + 5);
   const g1 = new T.Color(pal.g1), g2 = new T.Color(pal.g2), pa = new T.Color(pal.path), c = new T.Color(), x0 = index * CW;
-  const zs = Array.from({ length: nz + 1 }, (_, j) => { const t = j / nz; return ZF + (ZN - ZF) * (t * .55 + t * t * .45); });
+  const zs = Array.from({ length: nz + 1 + nb }, (_, k) => { if (k < nb) return REST[k]; const t = (k - nb) / nz; return ZF + (ZN - ZF) * (t * .55 + t * t * .45); });
   const jx = (i, j) => (i === 0 || i === nx ? 0 : (hash(x0 + i, j) - .5) * .9);
-  const P = (i, j) => { const x = i / nx * CW + jx(i, j), z = zs[j] + (j && j < nz ? (hash(j, x0 + i % nx + (i === nx ? CW : 0)) - .5) * .5 : 0); const wx = x0 + i / nx * CW; return [x, ground(b, wx + jx(i, j), z, bloom), z]; };
+  const P = (i, j) => { const x = i / nx * CW + jx(i, j), z = zs[j + nb] + (j > -nb && j < nz ? (hash(j, x0 + i % nx + (i === nx ? CW : 0)) - .5) * .5 : 0); const wx = x0 + i / nx * CW; return [x, ground(b, wx + jx(i, j), z, bloom), z]; };
   const tri = (p, q, r) => { pos.push(...p, ...q, ...r); const mx = (p[0] + q[0] + r[0]) / 3 + x0, mz = (p[2] + q[2] + r[2]) / 3, h = hash(mx * 3, mz * 3);
     c.copy(g1).lerp(g2, noise(mx * .13, mz * .13) * .75 + h * .25); const onPath = 1 - smooth(3.5, 7.5, Math.abs(mz)); c.lerp(pa, onPath * .75);
     for (let i = 0; i < 3; i++) col.push(c.r, c.g, c.b); };
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = P(i, j), d = P(i + 1, j), e = P(i, j + 1), f = P(i + 1, j + 1); tri(a, d, e); tri(d, f, e); }
+  for (let i = 0; i < nx; i++) for (let j = -nb; j < nz; j++) { const a = P(i, j), d = P(i + 1, j), e = P(i, j + 1), f = P(i + 1, j + 1); tri(a, d, e); tri(d, f, e); }
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
   geo.setAttribute('glow', new T.Float32BufferAttribute(new Float32Array(pos.length / 3), 1)); geo.computeVertexNormals(); geo.computeBoundingSphere();
   const group = new T.Group(), land = new T.Mesh(geo, MAT); land.receiveShadow = true; group.add(land);
@@ -161,6 +163,11 @@ function buildChunk(index, b, bloom = 0, planted = null) {
   // small gravel along the path
   for (let i = 0; i < 16; i++) { const z = (R() < .5 ? -1 : 1) * (5.5 + R() * 5), x = R() * CW; put([part(ico(.08 + R() * .2), pal.g1, { jit: .03, top: pal.g2, seed: i })], x, z, 1, 0); }
   if (parts.length) { const pm = new T.Mesh(merge(parts), MAT); pm.castShadow = true; pm.receiveShadow = true; group.add(pm); }
+  // the far side, seen when the camera goes round: no shadows out there
+  parts.length = 0; const Q = rng(index * 53 + b * 29 + 11), tall = index % 4 === 2;
+  for (let i = 0; i < n * .7; i++) { const z = 54 + Math.pow(Q(), 1.3) * 58, x = Q() * CW, y = ground(b, x0 + x, z, bloom), g = Q() < bloom * .75; if (g && y < -.4) continue; put(g ? growth(Q) : PROPS[b](Q, y), x, z, .9 + Q() * .6); }
+  if (tall) put(landmark(b, Q), 6 + Q() * 12, 92, 1, 1);
+  if (parts.length) { const far = new T.Mesh(merge(parts), MAT); group.add(far); }
   group.userData = { index, b, bloom, born: 9 };
   return group;
 }
@@ -181,8 +188,8 @@ void main(){ vec3 d=normalize(vDir); float y=max(d.y,0.);
 }`;
 
 export class World {
-  constructor(scene, shadowSize) {
-    this.scene = scene; this.x = 0; this.region = 0; this.target = 0; this.pal = null; this.chunks = []; this.time = 0; this.bloom = []; this.planted = []; this.level = this.wantLevel = -.5; this.hurry = 1;
+  constructor(scene, shadowSize, reach = 150) {
+    this.scene = scene; this.reach = reach; this.x = 0; this.region = 0; this.target = 0; this.pal = null; this.chunks = []; this.time = 0; this.bloom = []; this.planted = []; this.level = this.wantLevel = -.5; this.hurry = 1;
     this.sky = new T.Mesh(new T.SphereGeometry(300, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
       vertexShader: 'varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: SKY_FRAG,
       uniforms: { top: { value: new T.Color() }, mid: { value: new T.Color() }, low: { value: new T.Color() }, sunCol: { value: new T.Color() }, sunDir: { value: new T.Vector3(-.32, .12, -1).normalize() }, stars: { value: 0 }, aurora: { value: 0 }, time: { value: 0 } } }));
@@ -192,11 +199,11 @@ export class World {
     const sc = this.sun.shadow; sc.mapSize.set(shadowSize, shadowSize); Object.assign(sc.camera, { left: -19, right: 19, top: 19, bottom: -15, near: 2, far: 75 }); sc.bias = -.0006; sc.normalBias = .06;
     this.back = new T.DirectionalLight('#fff', 1); this.back.position.set(-10, 9, -26);
     this.hemi = new T.HemisphereLight('#fff', '#555', 1); scene.add(this.sun, this.back, this.hemi);
-    this.water = new T.Mesh(new T.PlaneGeometry(260, 150, 40, 22), new T.MeshStandardMaterial({ transparent: true, opacity: .82, roughness: .25, metalness: .1, flatShading: true, depthWrite: false }));
+    this.water = new T.Mesh(new T.PlaneGeometry(400, 330, 60, 48), new T.MeshStandardMaterial({ transparent: true, opacity: .82, roughness: .25, metalness: .1, flatShading: true, depthWrite: false }));
     this.foam = { value: 0 }; this.foamT = { value: 0 }; this.water.material.onBeforeCompile = sh => { sh.uniforms.uFoam = this.foam; sh.uniforms.uT = this.foamT; sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(position, 1.)).xyz;');
       sh.fragmentShader = 'varying vec3 vW; uniform float uFoam, uT;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>\n float w = sin(vW.x * .35 + uT * .4) * .5 + sin(vW.x * .9 - uT * .7) * .25; float s = -vW.z - 9.6 + w; float band = 0.; for (int i = 0; i < 3; i++) { float at = mod(float(i) * 2.6 - uT * .75, 7.8); band += smoothstep(.34, .0, abs(s - at)) * smoothstep(7.8, 3., at) * smoothstep(-.2, .6, at); }
  band += smoothstep(1.1, .1, s) * .7; float glint = smoothstep(.985, 1., sin(vW.x * 2.3 + uT * 1.3) * sin(vW.z * 3.1 - uT * 1.7)); gl_FragColor.rgb += (band * uFoam * .75 + glint * .55); gl_FragColor.a = min(1., gl_FragColor.a + band * uFoam * .3);`); };
-    this.water.rotation.x = -Math.PI / 2; this.water.position.set(0, -.5, -34); scene.add(this.water);
+    this.water.rotation.x = -Math.PI / 2; this.water.position.set(0, -.5, -35); scene.add(this.water);
     const N = 260, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { p[i * 3] = (Math.random() - .5) * 70; p[i * 3 + 1] = Math.random() * 24; p[i * 3 + 2] = (Math.random() - .5) * 50 - 4; }
     const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(p, 3));
     const cv = document.createElement('canvas'); cv.width = cv.height = 32; const x = cv.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, '#fff'); gr.addColorStop(.4, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
@@ -212,7 +219,7 @@ export class World {
   }
   drop(c) { this.scene.remove(c); c.children.forEach(m => { if (!m.userData.keep) m.geometry.dispose(); }); }
   fill(limit = 99) {
-    const first = Math.floor((this.x - 62) / CW), last = Math.floor((this.x + 78) / CW);
+    const first = Math.floor((this.x - this.reach) / CW), last = Math.floor((this.x + this.reach) / CW);
     this.chunks = this.chunks.filter(c => (c.userData.index >= first - 1 && c.userData.index <= last + 1) || (this.drop(c), false));
     for (let i = first; i <= last && limit > 0; i++) if (!this.chunks.some(c => c.userData.index === i)) { const c = buildChunk(i, this.target, this.bloom[this.target], this.planted[this.target]); this.chunks.push(c); this.scene.add(c); limit--; }
     for (const c of this.chunks) c.position.x = c.userData.index * CW - this.x;
@@ -232,7 +239,7 @@ export class World {
     this.time += dt; this.x += move; this.fill(1); this.foamT.value = this.time;
     this.foam.value += (((this.target === 8 || (this.target === 0 && this.bloom[0] > .95)) ? 1 : 0) - this.foam.value) * Math.min(1, dt * 2);
     // land that changed is rebuilt piece by piece, and springs up
-    this.pace = (this.pace ?? 0) - dt; if (this.pace < 0) { const old = this.chunks.filter(c => c.userData.b === this.target && Math.abs((this.bloom[this.target] ?? 0) - c.userData.bloom) > .12).sort((a, b) => Math.abs(a.position.x + 13) - Math.abs(b.position.x + 13))[0]; if (old) this.regrow(old); this.pace = .22; }
+    this.pace = (this.pace ?? 0) - dt; if (this.pace < 0) { const old = this.chunks.find(c => c.userData.b !== this.target && (c.position.x + CW / 2) * (this.dir ?? 1) > 78) ?? this.chunks.filter(c => c.userData.b === this.target && Math.abs((this.bloom[this.target] ?? 0) - c.userData.bloom) > .12).sort((a, b) => Math.abs(a.position.x + 13) - Math.abs(b.position.x + 13))[0]; if (old) this.regrow(old); this.pace = .22; }
     for (const c of this.chunks) { const u = c.userData; if (u.born < 1.6 && c.children[1]) { u.born += dt; const x = Math.min(1, u.born / 1.5); c.children[1].scale.y = Math.max(.02, 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2)); } }
     const goal = paletteOf(this.target, this.bloom[this.target]), p = this.pal, k = 1 - Math.exp(-dt * .35 * this.hurry), c = World.tmp;
     for (const n of ['top', 'mid', 'low', 'sun', 'g1']) p[n].lerp(c.set(goal[n]), k);
@@ -245,7 +252,7 @@ export class World {
     this.hemi.color.copy(p.mid).lerp(World.white, .55); this.hemi.groundColor.copy(p.g1); this.hemi.intensity = p.fill;
     this.level += Math.sign(this.wantLevel - this.level) * Math.min(Math.abs(this.wantLevel - this.level), dt * (this.wantLevel < -3 ? 1 : .55)); this.water.position.y = this.level;
     this.water.visible = p.waterA > .02;
-    if (this.water.visible) { const m = this.water.material; m.color.copy(p.water); m.opacity = .84 * Math.min(1, p.waterA * 1.5); const a = this.water.geometry.attributes.position; for (let i = 0; i < a.count; i++) a.setZ(i, Math.sin(a.getX(i) * .5 + this.time * 1.1) * .07 + Math.cos(a.getY(i) * .7 + this.time * .8) * .07); a.needsUpdate = true; this.water.geometry.computeVertexNormals(); }
+    if (this.water.visible) { const m = this.water.material; m.color.copy(p.water); m.opacity = .84 * Math.min(1, p.waterA * 1.5); const a = this.water.geometry.attributes.position; for (let i = 0; i < a.count; i++) a.setZ(i, Math.sin(a.getX(i) * .5 + this.time * 1.1) * .07 + Math.cos(a.getY(i) * .7 + this.time * .8) * .07); a.needsUpdate = true; }
     this.weather(dt, move, goal.drift);
   }
   weather(dt, move, kind) {

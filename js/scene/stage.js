@@ -33,7 +33,7 @@ export class Stage {
     this.renderer.shadowMap.enabled = !low; this.renderer.shadowMap.type = T.PCFShadowMap;
     this.maxRatio = low ? 1 : Math.min(2, devicePixelRatio || 1); this.ratio = this.maxRatio; this.slow = 0; this.fast = 0;
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(38, 1, .5, 420);
-    this.world = new World(this.scene, 2048);
+    this.world = new World(this.scene, 2048, low ? 100 : 150);
     this.pet = new Tortoise(); this.scene.add(this.pet.root); this.pet.onStep = (x, z, y) => { this.puff(x, z, y); this.onStep?.(); };
     this.garden = new T.Group(); this.pet.body.add(this.garden); this.items = GARDEN.map(() => []); this.blades = []; this.pops = [];
     this.keepers = []; this.stride = .3; this.t = 0; this.size = 1; this.dir = 1; this.swim = false; this.dip = 0;
@@ -72,7 +72,7 @@ export class Stage {
   emit(geo, mat, pos, vel, life, { g = -9, grow = 0 } = {}) { if (this.fx.length > 90) return; const m = new T.Mesh(geo, mat); m.position.copy(pos); this.scene.add(m); this.fx.push({ m, v: vel, life, t: 0, g, grow }); }
   puff(x, z, y = 0) { const wx = x * this.dir * this.size, wz = z * this.dir * this.size, dustC = '#' + this.world.pal.g1.clone().lerp(World.white, .35).getHexString(); if (!this.swim) { this.prints.add(wx, wz, this.dir, this.size, y * this.size); this.motes.ring(wx, .25, wz, this.low ? 5 : 11, { speed: 2.4 * this.size, up: 1, life: 1.3, size: .9 * this.size, grow: 1.6, color: dustC, alpha: .4, drag: 1 }); }
     this.puffMat.color.copy(this.world.pal.g1).lerp(World.white, .3); if (this.low || this.swim) return; for (let i = 0; i < 2; i++) this.emit(this.puffGeo, this.puffMat, new T.Vector3(x * this.dir + (Math.random() - .5) * 1.6, .25, z * this.dir + (Math.random() - .5) * 1.6), new T.Vector3((Math.random() - .5) * 1.4 - this.speed * this.dir * .4, .6 + Math.random() * .5, (Math.random() - .5) * 1.4), 1, { g: -.6, grow: 1 }); }
-  face(dir, now) { this.dir = dir; if (now) this.pet.root.rotation.y = dir > 0 ? 0 : Math.PI; }
+  face(dir, now) { this.dir = this.world.dir = dir; if (now) this.pet.root.rotation.y = dir > 0 ? 0 : Math.PI; }
   splash(p, n = 6, gold = false) {
     for (let i = 0; i < Math.min(8, n * 1.5); i++) this.motes.add(p.x, p.y, p.z, { v: [(Math.random() - .5) * 3, 1 + Math.random() * 2.5, (Math.random() - .5) * 3], g: gold ? -1 : -4, life: .7 + Math.random() * .7, size: .16 + Math.random() * .2, color: gold ? '#ffe2a0' : '#b9f6ff', sway: 1 });
     for (let i = 0; i < n; i++) this.emit(gold ? this.starGeo : this.dropGeo, MAT, p, new T.Vector3((Math.random() - .5) * 5, 3.5 + Math.random() * 3.5, (Math.random() - .5) * 5), .9); }
