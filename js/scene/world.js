@@ -248,7 +248,7 @@ export class World {
     const cfg = { ash: ['#e8d9dc', .15, [-.6, .25, .2], .5], sand: ['#ffe0ab', .13, [-5, .1, .6], .55], fly: ['#d9ffa0', .26, [0, 0, 0], .95], snow: ['#ffffff', .24, [-1.6, -2.4, .4], .95], spark: ['#d8ccff', .22, [0, .35, 0], .9], none: ['#ffffff', .1, [-.8, 0, 0], .25] }[kind];
     m.color.lerp(World.tmp.set(cfg[0]), .03); m.size += (cfg[1] - m.size) * .03; m.opacity += (cfg[3] * (kind === 'fly' || kind === 'spark' ? .75 + .25 * Math.sin(t * 2) : 1) - m.opacity) * .05;
     for (let i = 0; i < a.count; i++) {
-      let x = a.getX(i) + (cfg[2][0] + Math.sin(t * .7 + i) * .4) * dt - move, y = a.getY(i) + (cfg[2][1] + Math.cos(t * .9 + i * 1.7) * .3) * dt, z = a.getZ(i) + (cfg[2][2] + Math.sin(t * .5 + i * 2.3) * .4) * dt;
+      let x = a.getX(i) + (cfg[2][0] * (1 - Math.abs(this.gust ?? 0)) + (this.gust ?? 0) * 13 + Math.sin(t * .7 + i) * .4) * dt - move, y = a.getY(i) + (cfg[2][1] + Math.cos(t * .9 + i * 1.7) * .3) * dt, z = a.getZ(i) + (cfg[2][2] + Math.sin(t * .5 + i * 2.3) * .4) * dt;
       if (x < -36) x += 72; if (x > 36) x -= 72; if (y < 0) y += 24; if (y > 24) y -= 24; if (z > 22) z -= 50; if (z < -28) z += 50;
       a.setXYZ(i, x, y, z);
     }

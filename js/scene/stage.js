@@ -1,10 +1,10 @@
 // Puts everything on stage: tortoise, garden, keepers, spirit, camera and effects.
 import * as T from '../../vendor/three.min.js';
-import { MAT, glowUniform, windUniform, part, merge, ico, cone, ball, oct, cyl, dome, toon, hash } from './kit.js';
+import { MAT, glowUniform, windUniform, gustUniform, part, merge, ico, cone, ball, oct, cyl, dome, toon, hash } from './kit.js';
 import { GARDEN, millBlades, bellBody, keeper } from './models.js';
 import { Tortoise, shellPoint, shellHeight } from './tortoise.js';
 import { World } from './world.js';
-import { Motes, Birds, Prints, Egg, Rain } from './life.js';
+import { Motes, Birds, Prints, Egg, Rain, Wind } from './life.js';
 
 const COUNTS = [1, 10, 30, 75, 150]; // units owned at which another copy appears on the shell
 const D = Math.PI / 180, rim = j => [.79, 90 + j * 16.36], mid = j => [.49, 105 + j * 30];
@@ -38,7 +38,7 @@ export class Stage {
     this.garden = new T.Group(); this.pet.body.add(this.garden); this.items = GARDEN.map(() => []); this.blades = []; this.pops = [];
     this.keepers = []; this.stride = .3; this.t = 0; this.size = 1; this.dir = 1; this.swim = false; this.dip = 0;
     this.orbit = { a: .35, h: .17, d: 29, ta: .35, th: .17, td: 29, idle: 0 };
-    this.fx = []; this.motes = new Motes(this.scene, low ? 180 : 460); this.birds = new Birds(this.scene); this.prints = new Prints(this.scene); this.egg = new Egg(this.scene); this.shower = new Rain(this.scene, low || matchMedia('(prefers-reduced-motion: reduce)').matches ? 260 : 900, low ? 18 : 44); this.bells = []; this.flying = []; this.pods = []; this.lifeT = 0; this.shotK = 6; this.makeFx(); this.makeSpirit(); this.controls(); this.shift = { x: 0, y: 0 }; this.resize();
+    this.fx = []; this.motes = new Motes(this.scene, low ? 180 : 460); this.birds = new Birds(this.scene); this.prints = new Prints(this.scene); this.egg = new Egg(this.scene); this.shower = new Rain(this.scene, low || matchMedia('(prefers-reduced-motion: reduce)').matches ? 260 : 900, low ? 18 : 44); this.wind = new Wind(this.scene, low ? 6 : 15, low ? 22 : 70); this.swing = 0; this.bells = []; this.flying = []; this.pods = []; this.lifeT = 0; this.shotK = 6; this.makeFx(); this.makeSpirit(); this.controls(); this.shift = { x: 0, y: 0 }; this.resize();
     this.warm = new T.PointLight('#ffb765', 60, 16, 1.8); this.pet.lantern.add(this.warm); this.warm.position.y = -.7;
   }
   // ---- content ----
@@ -96,7 +96,7 @@ export class Stage {
   /** Whales far out at sea. */
   pod(on) { if (on && !this.pods.length) for (let i = 0; i < 3; i++) { const g = this.spirit.clone(true); g.traverse(o => { if (o.isPointLight) o.intensity = 0; }); g.visible = true; g.scale.setScalar(2.2 - i * .3); this.scene.add(g); this.pods.push({ g, o: i * 1.9, x: [-30, 13, -9][i], z: -36 - i * 7 }); } if (!on) { this.pods.forEach(p => this.scene.remove(p.g)); this.pods = []; } }
   small(dt, t, move) { // the busy little life on the shell and around it
-    const M = this.motes, P = (m, y) => { const v = new T.Vector3(0, y, 0); m.localToWorld(v); return v; }, any = a => a[Math.floor(Math.random() * a.length)]; windUniform.value = t;
+    const M = this.motes, P = (m, y) => { const v = new T.Vector3(0, y, 0); m.localToWorld(v); return v; }, any = a => a[Math.floor(Math.random() * a.length)];
     this.lifeT -= dt; if (this.lifeT < 0) { this.lifeT = this.low ? .3 : .11; const [moss, mush, nets, , hives, , glass, trees, bells, moons] = this.items; let v;
       if (glass.length && Math.random() < .45) { v = P(any(glass), 1.5); M.add(v.x, v.y, v.z, { v: [-.5 * this.dir, .9, 0], life: 2.6, size: .28, grow: 2.6, color: '#f3ece6', alpha: .32, sway: .4 }); }
       if (trees.length && Math.random() < .3) { v = P(any(trees), 2.4); M.add(v.x + Math.random() * 1.6 - .8, v.y, v.z + Math.random() * 1.6 - .8, { v: [-.7 * this.dir, -.5, 0], g: -.15, life: 3.4, size: .13, color: Math.random() < .5 ? '#c6dc7c' : '#f2b872', sway: 1.4, drag: .4 }); }
@@ -108,7 +108,7 @@ export class Stage {
       if (moss.length && Math.random() < .3) { v = P(any(moss), .5); M.add(v.x, v.y, v.z, { v: [0, .35, 0], life: 1.8, size: .08, color: '#c9ffe9', sway: .5 }); }
       if (this.spirit.visible) { const s = this.spirit.position; M.add(s.x + Math.random() - .5, s.y + Math.random() - .5, s.z, { v: [0, -.3, 0], life: 2.2, size: .24, color: '#a9f1ff', sway: .5 }); }
       if (this.dip > .2) for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28; M.add(Math.cos(a) * 6.8, .1, -17 * this.dip + Math.sin(a) * 5.4, { v: [Math.cos(a), .15, Math.sin(a)], life: 1.8, size: .5, grow: 1.6, color: '#ffffff', alpha: .5 }); } }
-    this.bells.forEach((b, i) => { b.rotation.z = Math.sin(t * 2.1 + i) * (.1 + .12 * Math.max(0, Math.sin(t * .4 + i * 2))); });
+    this.bells.forEach((b, i) => { b.rotation.z = Math.sin(t * 2.1 + i) * (this.wind.gust * .22 + .1 + .12 * Math.max(0, Math.sin(t * .4 + i * 2))); });
     this.items[1].forEach((m, i) => { m.scale.y = m.scale.x * (1 + Math.sin(t * 1.6 + i * 1.3) * .035); }); this.items[7].forEach((m, i) => { m.rotation.z = Math.sin(t * .8 + i) * .012; }); this.items[4].forEach((m, i) => { m.rotation.z = Math.sin(t * 13 + i) * .012; });
     const sp = this.spirit; this.pet.gaze = sp.visible ? { y: Math.atan2(-sp.position.z * this.dir, Math.max(4, sp.position.x * this.dir - 6)) * .8, z: .4 } : null;
     if (this.meal) { const e = this.meal; e.t += dt / 1.05; const mouth = new T.Vector3(2.2, -.35, 0); this.pet.head.localToWorld(mouth); const k = Math.min(1, e.t), s = new T.Vector3(17 * this.dir, .5, 7); e.m.position.lerpVectors(s, mouth, k); e.m.position.y += Math.sin(k * Math.PI) * 4.5; e.m.rotation.z += dt * 7; e.m.scale.setScalar(1.2 - k * .45); if (k > .55) this.pet.chew = Math.max(this.pet.chew, .12); if (k >= 1) { this.scene.remove(e.m); this.meal = null; this.pet.chew = 2; for (let i = 0; i < 12; i++) M.add(mouth.x, mouth.y, mouth.z, { v: [Math.random() * 2 - 1, Math.random() * 2, Math.random() * 2 - 1], g: -5, life: 1, size: .14, color: '#b9d070' }); } }
@@ -116,11 +116,16 @@ export class Stage {
     this.pods.forEach(p => { const k = (t * .13 + p.o) % 1.9; p.g.visible = k < 1; const j = Math.sin(k * Math.PI); p.g.position.set(p.x + k * 11, -2.6 + j * 7.5, p.z); p.g.rotation.set(0, Math.PI * 0, (0.5 - k) * 1.9); if ((k < .12 || (k > .82 && k < 1)) && Math.random() < .5) M.ring(p.x + k * 11, 0, p.z, 3, { speed: 2, up: 5, life: 1.2, size: .8, g: -6, color: '#ffffff', alpha: .7 }); });
     if (this.egg.update(dt)) { this.pet.root.visible = true; M.ring(0, 1.3, 0, 40, { speed: 4, up: 5, life: 1.7, size: .3, g: -4, color: '#ffe2a0' }); this.pet.happy = 2.5; setTimeout(() => this.onHatched?.(), 1500); }
     if (this.egg.root.visible && this.egg.open) { this.egg.root.position.x -= move; if (this.egg.root.position.x < -30) this.egg.root.visible = false; } else this.egg.root.position.set(0, 0, 0);
-    this.birds.mat.opacity = .75; this.birds.update(dt, t, this.dir); this.prints.update(dt, move); M.points.material.uniforms.px.value = this.h * this.ratio / (2 * Math.tan(this.camera.fov * Math.PI / 360)); M.update(dt, move);
+    this.birds.mat.opacity = .75; this.birds.update(dt, t, this.dir); this.prints.update(dt, move); M.points.material.uniforms.px.value = this.h * this.ratio / (2 * Math.tan(this.camera.fov * Math.PI / 360)); M.update(dt, move, this.wind.gust * 5 * this.dir);
+  }
+  /** Wind at her back: everything light goes with it. */
+  blow(dt, move, on) {
+    this.wind.update(dt, move, on ? 1 : 0, this.dir, this.world.under()); const g = this.wind.gust; gustUniform.value = g; this.swing += dt * (1 + g * 1.6); windUniform.value = this.swing; this.world.gust = g * this.dir;
+    if (g > .3 && !this.swim && Math.random() < dt * (this.low ? 5 : 16)) { const x = Math.random() * 34 - 20 * this.dir - 8, z = Math.random() * 16 - 6; this.motes.add(x, this.world.heightAt(x, z) + .3, z, { v: [this.dir * (6 + Math.random() * 5), .5, 0], life: 1.3, size: .8, grow: 1.4, color: '#' + this.world.pal.g1.clone().lerp(World.white, .4).getHexString(), alpha: .26 }); }
   }
   /** Rain over the garden: darker sky, drops that bounce on the shell. */
   pour(dt, move, on) {
-    const W = this.world, S = this.shower; S.update(dt, move, on ? 1 : 0, (x, z) => { const y = W.heightAt(x, z); return W.water.visible ? Math.max(y, W.level + .08) : y; });
+    const W = this.world, S = this.shower; S.update(dt, move, on ? 1 : 0, (x, z) => { const y = W.heightAt(x, z); return W.water.visible ? Math.max(y, W.level + .08) : y; }, this.wind.gust * this.dir);
     const w = S.wet; if (w < .001) return; const u = W.sky.material.uniforms, grey = this.grey ??= new T.Color('#6d7394');
     for (const k of ['top', 'mid', 'low']) u[k].value.lerp(grey, w * .38); u.sunCol.value.multiplyScalar(1 - w * .45); u.stars.value *= 1 - w * .8; u.aurora.value *= 1 - w * .5;
     W.sun.intensity *= 1 - w * .34; W.back.intensity *= 1 - w * .3; this.scene.fog.color.lerp(grey, w * .3); this.scene.fog.near *= 1 - w * .2; this.scene.fog.far *= 1 - w * .14;
@@ -158,7 +163,7 @@ export class Stage {
   // ---- frame ----
   resize() { const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w / h < 1 ? 50 : 38; this.w = w; this.h = h; this.camera.updateProjectionMatrix(); }
   grow() { this.size = .28; }
-  frame(dt, { pace = 1, resting = false, rain = false } = {}) {
+  frame(dt, { pace = 1, resting = false, rain = false, wind = false } = {}) {
     if (this.canvas.clientWidth !== this.w || this.canvas.clientHeight !== this.h) this.resize();
     this.t += dt; const t = this.t;
     const rest = resting && !this.swim && this.world.under() === this.world.target;
@@ -167,10 +172,10 @@ export class Stage {
     this.pet.root.scale.setScalar(this.size); this.pet.update(dt, t, this.stride); 
     const R = this.pet.root, want = this.dir > 0 ? 0 : Math.PI, turnBy = want - R.rotation.y; R.rotation.y += Math.sign(turnBy) * Math.min(Math.abs(turnBy), dt * .55);
     this.dip += ((this.swim ? 1 : 0) - this.dip) * (1 - Math.exp(-dt * .35)); R.position.set(0, -2.9 * this.dip + Math.sin(t * .9) * .18 * this.dip, -17 * this.dip);
-    const held = this.egg.root.visible && !this.egg.open, move = held || Math.abs(turnBy) > .05 ? 0 : this.speed * dt * this.dir * (1 - this.dip); if (held) this.size = .16; this.world.update(dt, move); this.pour(dt, move, rain); this.small(dt, t, move);
+    const held = this.egg.root.visible && !this.egg.open, move = held || Math.abs(turnBy) > .05 ? 0 : this.speed * dt * this.dir * (1 - this.dip); if (held) this.size = .16; this.world.update(dt, move); this.blow(dt, move, wind); this.pour(dt, move, rain); this.small(dt, t, move);
     glowUniform.value = .8 + this.world.pal.stars * .55 + Math.sin(t * 1.7) * .05;
-    this.blades.forEach((b, i) => { b.rotation.z -= dt * (.8 + this.stride * 2.4 + i * .1); });
-    this.items[9].forEach((m, i) => { m.rotation.z = Math.sin(t * .6 + i * 2) * .09; m.rotation.x = Math.cos(t * .5 + i) * .05; });
+    this.blades.forEach((b, i) => { b.rotation.z -= dt * (.8 + this.stride * 2.4 + i * .1 + this.wind.gust * 6); });
+    this.items[9].forEach((m, i) => { m.rotation.z = Math.sin(t * .6 + i * 2) * .09 - this.wind.gust * (.24 + Math.sin(this.swing * 2.3 + i) * .06); m.rotation.x = Math.cos(t * .5 + i) * .05; });
     this.pops = this.pops.filter(p => { p.t += dt * 1.6; const x = Math.min(1, Math.max(.001, p.t)), e = 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2); p.m.scale.set(p.k * (2 - e) * Math.min(1, x * 3), p.k * e, p.k * (2 - e) * Math.min(1, x * 3)); if (p.fall) { const f = Math.max(0, 1 - Math.max(0, p.t) * 1.7); p.m.position.y = p.m.userData.y + f * f * p.fall; if (f === 0 && !p.hit) { p.hit = true; const v = new T.Vector3(0, .1, 0); p.m.localToWorld(v); this.motes.ring(v.x, v.y, v.z, 12, { speed: 1.8, up: 1.6, life: .9, size: .2, g: -2, color: '#c6e58a' }); } } if (x >= 1) { p.m.scale.setScalar(p.k); p.m.position.y = p.m.userData.y; } return x < 1; });
     for (const k of this.keepers) { const act = Math.sin(t * .35 + k.w) > -.1 && k.r !== 2; if (act) k.a += dt * .07 * k.dir; const p = shellPoint(k.ring, k.a); k.m.position.copy(p); k.m.position.y += (act ? Math.abs(Math.sin(t * 5 + k.w)) * .1 : Math.sin(t * 2 + k.w) * .015); const tan = Math.atan2(-Math.sin(k.a) * k.dir * 6.6, Math.cos(k.a) * k.dir * 5.2); k.m.rotation.y = act ? tan : Math.atan2(Math.cos(k.a), Math.sin(k.a)); k.m.rotation.z = act ? Math.sin(t * 5 + k.w) * .06 : 0; }
     this.fx = this.fx.filter(f => { f.t += dt; f.v.y += f.g * dt; f.m.position.addScaledVector(f.v, dt); f.m.rotation.y += dt * 4; const l = f.t / f.life; f.m.scale.setScalar(f.grow ? (.5 + l * 1.3) * (1 - l * l) + .001 : 1 - l * l + .001); if (l >= 1) { this.scene.remove(f.m); return false; } return true; });

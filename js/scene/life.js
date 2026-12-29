@@ -18,10 +18,10 @@ export class Motes {
     const m = this.list[this.next]; this.next = (this.next + 1) % this.max; this.c.set(color);
     Object.assign(m, { x, y, z, vx: v[0], vy: v[1], vz: v[2], g, life, t: 0, size, grow, r: this.c.r, gr: this.c.g, b: this.c.b, alpha, drag, sway, w: Math.random() * 6.3 });
   }
-  update(dt, move) {
+  update(dt, move, push = 0) {
     this.list.forEach((m, i) => {
       if (m.life <= 0) { this.size[i] = 0; return; } m.t += dt; const l = m.t / m.life; if (l >= 1) { m.life = 0; this.size[i] = 0; return; }
-      m.vy += m.g * dt; m.x += m.vx * dt - move * m.drag + Math.sin(m.t * 2.2 + m.w) * m.sway * dt; m.y += m.vy * dt; m.z += m.vz * dt + Math.cos(m.t * 1.7 + m.w) * m.sway * dt; if (m.g < 0 && m.y < .05) { m.y = .05; m.vy *= -.25; }
+      m.vy += m.g * dt; m.x += (m.vx + (m.sway ? push * Math.min(1, m.t * 2) : 0)) * dt - move * m.drag + Math.sin(m.t * 2.2 + m.w) * m.sway * dt; m.y += m.vy * dt; m.z += m.vz * dt + Math.cos(m.t * 1.7 + m.w) * m.sway * dt; if (m.g < 0 && m.y < .05) { m.y = .05; m.vy *= -.25; }
       this.pos.set([m.x, m.y, m.z], i * 3); this.col.set([m.r, m.gr, m.b, m.alpha * Math.min(1, l * 8) * (1 - l)], i * 4); this.size[i] = m.size * (1 + m.grow * l);
     });
     for (const k of ['position', 'tint', 'size']) this.geo.attributes[k].needsUpdate = true;
@@ -79,15 +79,15 @@ export class Egg {
 /** Rain: streaks that fall in the shader, rings where they land, clouds that gather above. `wet` goes from 0 to 1. */
 export class Rain {
   constructor(scene, n = 900, rings = 44) {
-    this.wet = 0; this.t = 0; this.scroll = 0; this.due = 0;
+    this.wet = 0; this.t = 0; this.due = 0;
     const base = new Float32Array(n * 12), corner = new Float32Array(n * 8), seed = new Float32Array(n * 4), index = [];
     for (let i = 0; i < n; i++) { const x = Math.random() * 64, y = Math.random() * 30, z = Math.random() * 46 - 28, s = Math.random(); for (let k = 0; k < 4; k++) { base.set([x, y, z], (i * 4 + k) * 3); corner.set([k % 2 ? 1 : -1, k < 2 ? 0 : 1], (i * 4 + k) * 2); seed[i * 4 + k] = s; } index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(base, 3)); g.setAttribute('corner', new T.BufferAttribute(corner, 2)); g.setAttribute('seed', new T.BufferAttribute(seed, 1)); g.setIndex(index);
-    this.u = { uT: { value: 0 }, uScroll: { value: 0 }, uWet: { value: 0 }, tint: { value: new T.Color('#d3efff') } };
+    this.slant = -.11; this.drift = 0; this.u = { uT: { value: 0 }, uShift: { value: 0 }, uSlant: { value: -.11 }, uWet: { value: 0 }, tint: { value: new T.Color('#d3efff') } };
     this.drops = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: this.u,
-      vertexShader: `attribute vec2 corner; attribute float seed; uniform float uT, uScroll, uWet; varying float vA;
-        void main(){ float speed=23.+seed*9.; vec3 p; p.y=mod(position.y-uT*speed,30.); p.x=mod(position.x-uScroll-uT*2.5+p.y*.11,64.)-32.; p.z=position.z;
-        vec3 fall=normalize(vec3(-.11,-1.,0.)), side=normalize(cross(fall,cameraPosition-p)); float len=1.1+seed*1.1; p+=-fall*corner.y*len+side*corner.x*(.02+seed*.016);
+      vertexShader: `attribute vec2 corner; attribute float seed; uniform float uT, uShift, uSlant, uWet; varying float vA;
+        void main(){ float speed=23.+seed*9.; vec3 p; p.y=mod(position.y-uT*speed,30.); p.x=mod(position.x+uShift,64.)-32.; p.z=position.z;
+        vec3 fall=normalize(vec3(uSlant*27.,-speed,0.)), side=normalize(cross(fall,cameraPosition-p)); float len=1.1+seed*1.1; p+=-fall*corner.y*len+side*corner.x*(.02+seed*.016);
         vA=step(seed,uWet)*(1.-corner.y)*(.3+seed*.4)*smoothstep(0.,.35,p.y); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
       fragmentShader: 'uniform vec3 tint; varying float vA; void main(){ if(vA<.01) discard; gl_FragColor=vec4(tint,vA);\n#include <colorspace_fragment>\n}' }));
     this.drops.frustumCulled = false; this.drops.renderOrder = 4;
@@ -99,12 +99,45 @@ export class Rain {
     this.root = new T.Group(); this.root.add(this.drops, this.rings, this.clouds); this.root.visible = false; scene.add(this.root);
   }
   /** `land(x, z)` gives the height where a drop lands. */
-  update(dt, move, on, land) {
+  update(dt, move, on, land, wind = 0) {
     this.wet += Math.sign(on - this.wet) * Math.min(Math.abs(on - this.wet), dt / (on ? 1.6 : 2.6)); const w = this.wet; this.root.visible = w > .001; if (!this.root.visible) return;
-    this.t += dt; this.scroll += move; this.u.uT.value = this.t; this.u.uScroll.value = this.scroll; this.u.uWet.value = w * w;
+    const fast = dt * (1 + Math.abs(wind) * .3); this.t += fast; this.slant += ((wind ? wind * .62 : -.11) - this.slant) * Math.min(1, dt * 1.5); this.drift = (this.drift + this.slant * 27 * fast - move) % 64; this.u.uT.value = this.t; this.u.uShift.value = this.drift + 64; this.u.uSlant.value = this.slant; this.u.uWet.value = w * w;
     this.due += dt * 75 * w * w; while (this.due > 1) { this.due--; const x = Math.random() * 40 - 20, z = Math.random() * 28 - 15, s = this.spots[this.next]; this.next = (this.next + 1) % this.spots.length; Object.assign(s, { t: 0, x, z, y: land(x, z) + .1, k: .28 + Math.random() * .3 }); }
     this.spots.forEach((s, i) => { s.t += dt * 1.9; s.x -= move; const l = Math.min(1, s.t), r = l < 1 ? s.k * (.2 + l) : 0; this.m.makeScale(r, 1, r).setPosition(s.x, s.y, s.z); this.rings.setMatrixAt(i, this.m); this.rings.setColorAt(i, this.c.setRGB(.42, .5, .56).multiplyScalar((1 - l) * (1 - l))); });
     this.rings.instanceMatrix.needsUpdate = true; this.rings.instanceColor.needsUpdate = true;
-    const e = w * w * (3 - 2 * w); for (const m of this.clouds.children) { const u = m.userData; m.position.set(u.x + Math.sin(this.t * .12 + u.w) * 1.8, u.y + (1 - e) * 13 + Math.sin(this.t * .4 + u.w) * .25, u.z); m.scale.setScalar(u.k * (.35 + .65 * e)); }
+    const e = w * w * (3 - 2 * w); for (const m of this.clouds.children) { const u = m.userData; m.position.set(u.x + Math.sin(this.t * .12 + u.w) * 1.8 + this.slant * 5, u.y + (1 - e) * 13 + Math.sin(this.t * .4 + u.w) * .25, u.z); m.scale.setScalar(u.k * (.35 + .65 * e)); }
+  }
+}
+
+/** Wind: long ribbons with a curl, and leaves carried along. `gust` goes from 0 to 1. */
+const LEAVES = [['#d8c7c4', '#a5938f'], ['#e8a860', '#c26f43'], ['#9fc27c', '#d9d27a'], ['#b9d070', '#ffd7ea'], ['#e0a35c', '#c98a4a'], ['#ffffff', '#cfe0f2'], ['#9fe0ff', '#cdb0ff'], ['#ffe1ea', '#ffffff'], ['#9fae5c', '#ffd2a0']];
+export class Wind {
+  constructor(scene, ribbons = 15, leaves = 70) {
+    this.gust = 0; this.t = 0; this.scroll = 0; const SEG = 84, pos = [], along = [], seed = [], index = [];
+    for (let i = 0; i < ribbons; i++) { const p = [Math.random() * 90, 1.2 + Math.random() * 14, Math.random() * 34 - 24], s = Math.random(), b = i * (SEG + 1) * 2; for (let k = 0; k <= SEG; k++) for (const e of [-1, 1]) { pos.push(...p); along.push(k / SEG, e); seed.push(s); } for (let k = 0; k < SEG; k++) { const a = b + k * 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('along', new T.Float32BufferAttribute(along, 2)); g.setAttribute('seed', new T.Float32BufferAttribute(seed, 1)); g.setIndex(index);
+    this.u = { uT: { value: 0 }, uScroll: { value: 0 }, uGust: { value: 0 }, uDir: { value: 1 } };
+    this.lines = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: this.u,
+      vertexShader: `attribute vec2 along; attribute float seed; uniform float uT, uScroll, uGust, uDir; varying float vA;
+        vec3 path(float s){ float len=9.+seed*9., head=mod(position.x+uT*(17.+seed*11.)-uScroll*uDir,90.)-45., x=head-s*len, a=6.283*smoothstep(.3,.62,s), r=(.5+seed*.9)*step(.45,seed);
+          return vec3((x-sin(a)*r)*uDir, position.y+sin(x*.22+seed*40.)*.8+(1.-cos(a))*r, position.z+sin(x*.16+seed*20.)*1.1+a*.08*r); }
+        void main(){ vec3 p=path(along.x), q=path(along.x+.012)-p; vec3 side=normalize(cross(q,cameraPosition-p)); p+=side*along.y*(.035+seed*.04)*sin(along.x*3.1416);
+          vA=uGust*sin(along.x*3.1416)*(.28+seed*.34)*smoothstep(45.,34.,abs(p.x)); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+      fragmentShader: 'varying float vA; void main(){ if(vA<.01) discard; gl_FragColor=vec4(1.,.99,.95,vA);\n#include <colorspace_fragment>\n}' }));
+    this.lines.frustumCulled = false; this.lines.renderOrder = 5;
+    const leaf = new T.BufferGeometry(); leaf.setAttribute('position', new T.Float32BufferAttribute([-.24, 0, 0, 0, .03, .1, .24, 0, 0, -.24, 0, 0, .24, 0, 0, 0, .03, -.1], 3)); leaf.computeVertexNormals();
+    this.leaves = new T.InstancedMesh(leaf, new T.MeshBasicMaterial({ side: T.DoubleSide }), leaves); this.leaves.frustumCulled = false; this.region = -1;
+    this.list = Array.from({ length: leaves }, () => ({ x: Math.random() * 60 - 30, y: Math.random() * 13 + .5, z: Math.random() * 32 - 20, v: 9 + Math.random() * 8, w: Math.random() * 6.3, s: .7 + Math.random() * .8 }));
+    this.m = new T.Matrix4(); this.q = new T.Quaternion(); this.e = new T.Euler(); this.p = new T.Vector3(); this.k = new T.Vector3(); this.c = new T.Color();
+    this.root = new T.Group(); this.root.add(this.lines, this.leaves); this.root.visible = false; scene.add(this.root);
+  }
+  update(dt, move, on, dir, region) {
+    this.gust += Math.sign(on - this.gust) * Math.min(Math.abs(on - this.gust), dt / (on ? 1.4 : 2.4)); const g = this.gust; this.root.visible = g > .001; if (!this.root.visible) return;
+    this.t += dt; this.scroll += move; this.u.uT.value = this.t; this.u.uScroll.value = this.scroll; this.u.uGust.value = g; this.u.uDir.value = dir;
+    if (region !== this.region) { this.region = region; this.list.forEach((_, i) => this.leaves.setColorAt(i, this.c.set(LEAVES[region][i % 2]))); this.leaves.instanceColor.needsUpdate = true; }
+    const t = this.t; this.list.forEach((l, i) => {
+      l.x += dir * l.v * dt * (.75 + .25 * Math.sin(t * 1.3 + l.w)) - move; if (l.x > 32) l.x -= 64; if (l.x < -32) l.x += 64;
+      this.p.set(l.x, Math.max(.3, l.y + Math.sin(t * 1.7 + l.w) * 1.1 + Math.sin(t * 4.1 + l.w * 2) * .25), l.z + Math.sin(t * 1.1 + l.w) * .8); this.q.setFromEuler(this.e.set(t * 3.1 + l.w, t * 2.3 + l.w * 2, t * 4.3 + l.w)); this.k.setScalar(l.s * g * Math.min(1, (32 - Math.abs(l.x)) / 4)); this.leaves.setMatrixAt(i, this.m.compose(this.p, this.q, this.k)); });
+    this.leaves.instanceMatrix.needsUpdate = true;
   }
 }

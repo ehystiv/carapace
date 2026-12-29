@@ -55,12 +55,12 @@ export const torus = (r, t, n = 5, m = 12) => new T.TorusGeometry(r, t, n, m);
 export const oct = r => new T.OctahedronGeometry(r);
 
 /** Shared lit material. Vertices with glow > 0 shine at night (uGlow), the rest take light normally. */
-export const glowUniform = { value: 1 }, windUniform = { value: 0 };
+export const glowUniform = { value: 1 }, windUniform = { value: 0 }, gustUniform = { value: 0 };
 export function toon(opts = {}) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, metalness: 0, ...opts });
   m.onBeforeCompile = sh => {
-    sh.uniforms.uGlow = glowUniform; sh.uniforms.uWind = windUniform;
-    sh.vertexShader = 'attribute float glow; attribute float leaf; uniform float uWind; varying float vGlow;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGlow = glow;\n if (leaf > .5) { float w = uWind * 1.7 + position.x * .55 + position.z * .4; transformed.x += (sin(w) + sin(w * 2.3 + position.y * 2.) * .45) * .055; transformed.y += sin(w * 1.6 + position.x) * .02; transformed.z += cos(w * 1.2 + position.y) * .035; }');
+    sh.uniforms.uGlow = glowUniform; sh.uniforms.uWind = windUniform; sh.uniforms.uGust = gustUniform;
+    sh.vertexShader = 'attribute float glow; attribute float leaf; uniform float uWind, uGust; varying float vGlow;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGlow = glow;\n if (leaf > .5) { float w = uWind * 1.7 + position.x * .55 + position.z * .4; transformed.x += (sin(w) + sin(w * 2.3 + position.y * 2.) * .45) * .055 * (1. + uGust * 1.7) + uGust * .07; transformed.y += sin(w * 1.6 + position.x) * .02; transformed.z += cos(w * 1.2 + position.y) * .035; }');
     sh.fragmentShader = 'uniform float uGlow; varying float vGlow;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\n totalEmissiveRadiance += vColor.rgb * vGlow * uGlow;');
   };
