@@ -7,7 +7,7 @@ Un idle game 3D nel browser. L'ultima tartaruga gigante cammina verso il mare co
 ## Giocare
 
 - In locale: `npm start`, poi apri <http://localhost:8080>. Serve Node 22, nessuna installazione.
-- Online: GitHub Pages, con il workflow `.github/workflows/pages.yml`.
+- Online: <https://carapace.ehystiv.dev>. Ogni push su `main` pubblica il gioco con `.github/workflows/pages.yml`.
 
 ### Attivare GitHub Pages
 
