@@ -239,19 +239,26 @@ function achieved(s, a, d) {
   }
 }
 
+/**
+ * The purchase that pays back first, counting the time to save for it: { cost, buy, time }.
+ * Looks at one unit, at the whole step to the next milestone, and at improvements.
+ */
+export function bestBuy(s, garden = true, upgrades = true, d = derive(s)) {
+  const g = B.growth, mile = B.milestoneMult + 0.1 * s.legacy.graft; let best = null;
+  const offer = (cost, gain, buy) => { if (!(gain > 0)) return; const time = cost / gain + Math.max(0, cost - s.dew) / Math.max(d.dps, 1e-9); if (!best || time < best.time) best = { cost, buy, time }; };
+  if (garden) PRODUCERS.forEach((p, i) => {
+    if (d.region < p.region) return;
+    const own = s.own[i], first = p.cost * d.costMult * Math.pow(g, own), next = B.milestones.find(m => m > own);
+    let each = d.rates[i] / own; if (!own) { each = p.rate * d.mult.dew; for (let k = i * 3; k < i * 3 + 3; k++) if (s.upg[UPGRADES[k].id]) each *= UPGRADES[k].mult; }
+    if (next !== own + 1) offer(first, each, () => buyProducer(s, i, 1));
+    if (next) { const n = next - own; offer(first * (Math.pow(g, n) - 1) / (g - 1), each * (next * mile - own), () => buyProducer(s, i, n)); }
+  });
+  if (upgrades) for (const u of UPGRADES) if (upgradeVisible(s, u)) offer(upgradeCost(s, u, d), d.rates[u.p] * (u.mult - 1), () => buyUpgrade(s, u.id));
+  return best;
+}
 function automate(s) {
-  if (s.legacy.hands) {
-    if (s.auto.upgrades) for (const u of UPGRADES)
-      if (upgradeVisible(s, u) && upgradeCost(s, u) <= s.dew * B.autoShare) buyUpgrade(s, u.id);
-    if (s.auto.garden) {
-      const region = regionAt(s.dist), cm = derive(s).costMult;
-      for (let i = PRODUCERS.length - 1; i >= 0; i--) {
-        if (region < PRODUCERS[i].region) continue;
-        // geometric series: how many fit in a share of the dew we hold
-        const g = B.growth, first = PRODUCERS[i].cost * cm * Math.pow(g, s.own[i]), budget = s.dew * B.autoShare;
-        if (first <= budget) buyProducer(s, i, Math.max(1, Math.floor(Math.log(budget * (g - 1) / first + 1) / Math.log(g))));
-      }
-    }
+  if (s.legacy.hands && (s.auto.garden || s.auto.upgrades)) for (let k = 0; k < 40; k++) {
+    const x = bestBuy(s, s.auto.garden, s.auto.upgrades); if (!x || x.cost > s.dew * B.autoShare || !x.buy()) break;
   }
   if (s.legacy.feeder && s.auto.feed) while (!s.sea && feedCost(s) <= s.dew * B.autoFeedShare) feed(s);
 }

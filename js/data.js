@@ -24,7 +24,7 @@ export const BALANCE = {
   pearlSpeed: 1.15,
   offlineHours: 10,
   spiritMin: 100, spiritMax: 220, spiritLife: 22,
-  autoShare: 0.25, autoFeedShare: 0.12,
+  autoShare: 0.5, autoFeedShare: 0.12,
 };
 
 // Garden: ten things that grow on the shell. `region` gates the blueprint.

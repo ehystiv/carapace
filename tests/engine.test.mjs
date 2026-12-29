@@ -96,3 +96,17 @@ test('the pace bonus list adds up to the real pace', () => {
   Object.assign(s, { vigour: 12, pearls: 2, record: 5000, relics: RELICS.map((_, i) => i), buffs: [{ k: 'speed', m: 3, t: 9 }, { k: 'dew', m: 3, t: 9 }] }); s.legacy.legs = 4; s.legacy.trail = 2; s.songs.pace = 5; s.songs.work = 2; s.roles.guide = 3;
   for (const fork of [0, 1]) REGIONS.forEach((r, i) => { for (const c of [undefined, 0, 1]) { s.legacy.fork = fork; s.dist = r.at; if (r.routes && c != null) s.routes[i] = c; else delete s.routes[i]; near(B.speedBase * E.speedParts(s).reduce((a, x) => a * x[1], 1), E.derive(s).speed); } });
 });
+
+test('automatic buying helps: it never falls behind a careful hourly visit', () => {
+  assert.equal(B.autoShare, .5); // quoted in autoD
+  const run = (dist, roots, auto) => {
+    const s = E.newGame(0); Object.assign(s, { gen: 3, dist, record: dist, memTotal: 30, dew: 500 }); s.legacy.roots = roots; s.legacy.hands = 1; s.own[0] = 10; s.auto = { garden: auto, upgrades: auto, feed: false };
+    for (let t = 0; t < 8 * 3600; t += 60) { s.dist = dist; E.advance(s, 60); if (!auto && t % 3600 === 0) for (let k = 0; k < 400; k++) { const x = E.bestBuy(s); if (!x || x.cost > s.dew || !x.buy()) break; } }
+    return s.lifeDew;
+  };
+  for (const [dist, roots] of [[90, 2], [2500, 4], [15000, 6]]) { const a = run(dist, roots, true), b = run(dist, roots, false); assert.ok(a > b, `${dist}: ${a} < ${b}`); }
+});
+test('the gain that automatic buying expects is the real one', () => {
+  const s = E.newGame(0); Object.assign(s, { gen: 3, dist: 2500, record: 2500, dew: 1e9, own: [24, 30, 49, 12, 0, 0, 0, 0, 0, 0] }); s.legacy.graft = 2;
+  for (let k = 0; k < 60; k++) { const d = E.derive(s), dew = s.dew, x = E.bestBuy(s); if (x.cost > s.dew) break; assert.ok(x.buy()); near(dew - s.dew, x.cost, 1e-6); near(x.time, x.cost / (E.derive(s).baseDps - d.baseDps), 1e-6); }
+});

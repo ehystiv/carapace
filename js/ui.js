@@ -153,7 +153,7 @@ export class UI {
     pg.live.push(s => { let all = 1; parts(s).forEach(([, x], i) => { all *= x; lines[i].hidden = Math.abs(x - 1) < 1e-4; put(lines[i].lastChild, times(x)); }); put(lines[lines.length - 1].lastChild, times(all)); card.hidden = Math.abs(all - 1) < 1e-4; });
   }
   amount(i, d = E.derive(this.s)) { const s = this.s, b = this.g.prefs.buy; return b === 'max' ? E.maxAffordable(s, i, d) : b === 'next' ? E.toNextMilestone(s, i) : +b; }
-  autoBox(root, ...rows) { const c = el(`<div class="card"><h4>${t('auto')}</h4></div>`); for (const [k, n] of rows) { const l = el(`<label class="check"><input type="checkbox" data-f="auto${k}" ${this.s.auto[k] ? 'checked' : ''}> ${t(n)}</label>`); l.firstChild.onchange = e => { this.s.auto[k] = e.target.checked; }; c.append(l); } root.append(c); }
+  autoBox(root, ...rows) { const c = el(`<div class="card"><h4>${t('auto')}</h4>${rows[0][0] === 'garden' ? `<p>${t('autoD')}</p>` : ''}</div>`); for (const [k, n] of rows) { const l = el(`<label class="check"><input type="checkbox" data-f="auto${k}" ${this.s.auto[k] ? 'checked' : ''}> ${t(n)}</label>`); l.firstChild.onchange = e => { this.s.auto[k] = e.target.checked; }; c.append(l); } root.append(c); }
 
   // ---- path ----
   sig_path(d) { const s = this.s; return [s.gen, d.region, s.routes[d.region], s.legacy.fork, s.legacy.feeder, s.sea, d.keepers].join(); }
