@@ -77,6 +77,16 @@ export function derive(s) {
   };
 }
 
+/** What the permanent dew multiplier is made of: [name, factor]. Their product is `derive(s).mult.dew`. */
+export function dewParts(s) {
+  const region = regionAt(s.dist), routes = REGIONS[region].routes, L = s.legacy, dewOf = list => list.reduce((a, x) => a * (x?.fx.dew ?? 1), 1);
+  return [
+    ['memories', 1 + B.memoryPassive * s.memTotal], ['pearls', Math.pow(B.pearlDew, s.pearls)], ['roots', Math.pow(1.6, L.roots)],
+    ['feats', 1 + B.achievementDew * s.ach.length], ['relics', dewOf(s.relics.map(i => RELICS[i]))], ['road', routes ? dewOf(L.fork ? routes : [routes[s.routes[region]]]) : 1],
+    ['gardeners', 1 + B.gardener * s.roles.gardener * (1 + SONG.work.step * s.songs.work)], ['rain', Math.pow(SONG.rain.step, s.songs.rain)],
+  ];
+}
+
 // ---- costs -------------------------------------------------------------
 export function producerCost(s, i, n = 1, d = derive(s)) {
   const g = B.growth;

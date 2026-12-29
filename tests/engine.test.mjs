@@ -84,3 +84,9 @@ test('automation buys only once it is learned', () => {
 for (const [name, lo, hi] of [['regular', 5.5, 9], ['casual', 6, 12], ['keen', 4.5, 8]]) test(`pacing: ${name} player reaches the sea in ${lo} to ${hi} days`, () => {
   const o = play(name); assert.ok(o.end, 'never arrived'); const d = o.end / 24; assert.ok(d >= lo && d <= hi, `${d.toFixed(1)} days`); assert.ok(o.hatches[0].t <= 24, 'first egg within a day'); assert.ok(o.regions[1] < .5, 'first region within half an hour');
 });
+
+test('the dew bonus list adds up to the real multiplier', () => {
+  const s = E.newGame(0); assert.equal(E.dewParts(s).reduce((a, x) => a * x[1], 1), E.derive(s).mult.dew);
+  Object.assign(s, { memTotal: 40, memories: 3, pearls: 2, relics: RELICS.map((_, i) => i), ach: [0, 1, 2] }); s.legacy.roots = 4; s.songs.rain = 5; s.songs.work = 2; s.roles.gardener = 3;
+  for (const fork of [0, 1]) for (const r of REGIONS) for (const c of [undefined, 0, 1]) { s.legacy.fork = fork; s.dist = r.at; const i = REGIONS.indexOf(r); if (r.routes && c != null) s.routes[i] = c; else delete s.routes[i]; const a = E.dewParts(s).reduce((x, y) => x * y[1], 1), b = E.derive(s).mult.dew; assert.ok(Math.abs(a / b - 1) < 1e-9, `${r.n[0]} ${a} ${b}`); }
+});

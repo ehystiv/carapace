@@ -11,6 +11,16 @@ const put = (n, s) => { if (n && n._t !== s) { n._t = s; n.textContent = s; } };
 const wide = (n, p) => { const v = p.toFixed(1) + '%'; if (n._w !== v) { n._w = v; n.style.width = v; } };
 export const petName = gen => pick(TORTOISES[(gen - 1) % TORTOISES.length]);
 export const fxText = fx => Object.entries(fx).map(([k, v]) => `${sub('fx', k)} ${mult(v)}`).join(', ');
+const plus = x => `+${fmt(x * 100, true)}%`, less = x => `−${Math.round((1 - x) * 100)}%`;
+/** Total effect of `n` levels, in words. */
+const TOTAL = {
+  roots: n => mult(1.6 ** n), seeds: n => t('nowSeeds', n), graft: n => mult(B.milestoneMult + .1 * n), prune: n => less(.8 ** n), legs: n => plus(.14 * n), fodder: n => less(.4 ** n), trail: n => plus(.75 * n),
+  fire: n => `+${n}`, voice: n => mult(1.5 ** n), sleep: n => t('nowHours', B.offlineHours + 4 * n), kin: n => plus(.25 * n), recall: n => plus(.1 * n),
+  rain: n => mult(1.35 ** n), pace: n => plus(.07 * n), work: n => plus(.12 * n), hands: n => t('nowHands', n, 20 * n), build: n => less(.92 ** n),
+};
+/** ×1,35 for small numbers, ×12,3 K for large ones. */
+const times = x => x < 1000 ? mult(x) : '×' + fmt(x);
+const memBonus = n => plus(B.memoryPassive * n);
 const ICON = {
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.200"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/></svg>',
   on: '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg>',
@@ -125,6 +135,8 @@ export class UI {
     for (const u of ups) { const row = el(`<div class="row"><img alt="" src="${this.g.icons[u.p] ?? ''}"><div><h4>${esc(pick(u.n))}</h4><p>${esc(t('improvesBy', pick(PRODUCERS[u.p].n), u.mult))}</p></div></div>`), b = this.btn('', 'u' + u.id, () => E.buyUpgrade(this.s, u.id) && 'buy'); row.append(b); root.append(row);
       pg.live.push((s, d) => { const c = E.upgradeCost(s, u, d); this.setBtn(b, fmt(c, true), t('dew'), c <= s.dew); }); }
     if (s.legacy.hands) this.autoBox(root, ['garden', 'autoGarden'], ['upgrades', 'autoUpgrades']);
+    const card = el(`<div class="card sums"><h4>${t('bonusDew')}</h4>${E.dewParts(s).map(([k]) => `<p><span>${sub('parts', k)}</span><b></b></p>`).join('')}<p class="total"><span>${t('bonusAll')}</span><b></b></p></div>`), lines = card.querySelectorAll('p'); root.append(card);
+    pg.live.push((s, d) => { E.dewParts(s).forEach(([, x], i) => { lines[i].hidden = x < 1.0001 && x > .9999; put(lines[i].lastChild, times(x)); }); put(lines[lines.length - 1].lastChild, times(d.mult.dew)); card.hidden = d.mult.dew < 1.0001; });
   }
   page_land(pg) {
     const root = pg.root, r = this.s.turn.r, top = el(`<div class="card"><h4>${deep(['was'])}</h4><p class="tale">${esc(deep(['places', r, 'w']))}</p><div class="meter"><i></i></div></div>`); root.append(el(`<h3>${esc(this.place(r))}</h3>`), top); pg.live.push(s => wide(top.querySelector('i'), s.turn.p * 100));
@@ -164,18 +176,20 @@ export class UI {
   sig_songs(d) { return [this.s.gen, d.storyRate > 0].join(); }
   page_songs(pg, d) {
     pg.root.append(el(`<h3>${t('songs')}</h3>`), el(`<p class="note">${d.storyRate > 0 ? t('songsD') : t('noTeller')}</p>`));
-    for (const x of SONGS) { const row = el(`<div class="row text"><div><h4>${esc(pick(x.n))}<em></em></h4><p>${esc(pick(x.e))}</p></div></div>`), b = this.btn('story', 's' + x.id, () => E.buySong(this.s, x.id) && 'song'), em = row.querySelector('em'); row.append(b); pg.root.append(row);
-      pg.live.push((s, d) => { const c = E.songCost(s, x.id), left = c - s.stories; put(em, String(s.songs[x.id])); this.setBtn(b, fmt(c), left > 0 && d.storyRate > 0 ? dur(left / d.storyRate) : t('stories'), left <= 0); }); }
+    for (const x of SONGS) { const row = el(`<div class="row text"><div><h4>${esc(pick(x.n))}<em></em></h4><p>${esc(pick(x.e))}</p><p class="effect"></p></div></div>`), b = this.btn('story', 's' + x.id, () => E.buySong(this.s, x.id) && 'song'), em = row.querySelector('em'), sum = row.querySelector('.effect'); row.append(b); pg.root.append(row);
+      pg.live.push((s, d) => { const c = E.songCost(s, x.id), left = c - s.stories; const lv = s.songs[x.id]; put(em, String(lv)); sum.hidden = !lv; put(sum, lv ? t('now', TOTAL[x.id](lv)) : ''); this.setBtn(b, fmt(c), left > 0 && d.storyRate > 0 ? dur(left / d.storyRate) : t('stories'), left <= 0); }); }
   }
   // ---- legacy ----
   sig_legacy(d) { const s = this.s; return [s.gen, E.canHatch(s), s.sea, Object.values(s.legacy)].join(); }
   page_legacy(pg) {
     const s = this.s, root = pg.root, can = E.canHatch(s), egg = el(`<div class="card eggcard"><h4>${t('egg')}</h4><div class="big"></div><p></p></div>`), [, big, note] = egg.children; root.append(egg);
-    if (can) { const b = this.btn('memory', 'egg', () => { this.g.askHatch(); return 'tap'; }); this.setBtn(b, t('eggDo'), '', true); egg.append(b); pg.live.push((s, d) => { put(big, t('eggGain', fmt(E.memoriesFor(s, s.dist, d), true))); put(note, s.sea ? t('eggPearl') : t('eggNext', fmt(E.nextMemoryAt(s, d), true))); }); }
+    if (can) { const gain = el('<p></p>'); egg.append(gain); const b = this.btn('memory', 'egg', () => { this.g.askHatch(); return 'tap'; }); this.setBtn(b, t('eggDo'), '', true); egg.append(b); pg.live.push((s, d) => { put(big, t('eggGain', fmt(E.memoriesFor(s, s.dist, d), true))); put(note, s.sea ? t('eggPearl') : t('eggNext', fmt(E.nextMemoryAt(s, d), true))); put(gain, t('memAfter', memBonus(s.memTotal), memBonus(s.memTotal + E.memoriesFor(s, s.dist, d)))); }); }
     else { big.remove(); put(note, t('eggLocked', B.hatchDistance)); }
+    if (s.memTotal) { const c = el(`<div class="card"><h4>${t('memories')}</h4><div class="counts">${['memEarned', 'memSpent', 'memFree'].map(k => `<div><b></b><span>${t(k)}</span></div>`).join('')}</div><p class="effect"></p><p class="pearls"></p></div>`), n = c.querySelectorAll('.counts b'), [bonus, pearls] = c.querySelectorAll('p'); root.append(c);
+      pg.live.push(s => { put(n[0], fmt(s.memTotal, true)); put(n[1], fmt(s.memTotal - s.memories, true)); put(n[2], fmt(s.memories, true)); put(bonus, t('memBonus', memBonus(s.memTotal))); pearls.hidden = !s.pearls; put(pearls, t('pearlsNow', s.pearls, times(B.pearlDew ** s.pearls), times(B.pearlSpeed ** s.pearls))); }); }
     root.append(el(`<p class="note">${t('eggPassive')}</p>`));
     BRANCHES.forEach((br, k) => { root.append(el(`<h3>${pick(br)}</h3>`)); for (const l of LEGACY.filter(x => x.b === k)) { const lv = s.legacy[l.id], open = E.legacyOpen(s, l.id);
-      const row = el(`<div class="row text ${open ? '' : 'locked'}"><div><h4>${esc(pick(l.n))}<em>${l.max > 1 ? `${lv}/${l.max}` : ''}</em></h4><p>${esc(pick(l.e))}</p></div></div>`); root.append(row);
+      const row = el(`<div class="row text ${open ? '' : 'locked'}"><div><h4>${esc(pick(l.n))}<em>${l.max > 1 ? `${lv}/${l.max}` : ''}</em></h4><p>${esc(pick(l.e))}</p>${lv && TOTAL[l.id] ? `<p class="effect">${t('now', TOTAL[l.id](lv))}</p>` : ''}</div></div>`); root.append(row);
       if (!open) { row.firstChild.append(el(`<p>${esc(t('needs', pick(LEGACY.find(x => x.id === l.req[0]).n), l.req[1]))}</p>`)); continue; }
       if (lv >= l.max) { row.append(el(`<span class="done">${t('maxed')}</span>`)); continue; }
       const b = this.btn('memory', 'l' + l.id, () => E.buyLegacy(this.s, l.id) && 'find'); row.append(b); pg.live.push(s => { const c = E.legacyCost(s, l.id); this.setBtn(b, fmt(c, true), t('memories'), c <= s.memories); }); } });
@@ -188,7 +202,7 @@ export class UI {
     const item = (on, n, d, x = '') => `<div class="item ${on ? '' : 'off'}">${x ? `<span>${x}</span>` : ''}<b>${esc(n)}</b><p>${esc(d)}</p></div>`;
     list(t('relics'), `${s.relics.length}/${RELICS.length}`, '', RELICS.map((r, i) => s.relics.includes(i) ? item(1, pick(r.n), s.turn ? deep(['relics', i]) : pick(r.d), fxText(r.fx)) : '').filter(Boolean).concat(s.relics.length < RELICS.length ? [item(0, '…', t('unknown'))] : []));
     list(t('places'), `${seen + 1}/${REGIONS.length}`, '', REGIONS.map((r, i) => i <= seen ? item(1, this.place(i), !s.turn || i === 8 ? pick(r.d) : deep(['places', i, turned(s) || i > s.turn.r ? 'd' : 'w'])) : '').filter(Boolean));
-    list(t('feats'), `${s.ach.length}/${ACHIEVEMENTS.length}`, t('featsD'), ACHIEVEMENTS.map((a, i) => item(s.ach.includes(i), pick(a.n), this.featText(a))));
+    list(t('feats'), `${s.ach.length}/${ACHIEVEMENTS.length}`, `${t('featsD')} ${t('now', plus(B.achievementDew * s.ach.length))}.`, ACHIEVEMENTS.map((a, i) => item(s.ach.includes(i), pick(a.n), this.featText(a))));
     list(t('ancestors'), s.gen - 1, t('allDew', fmt(s.stats.dew)), s.ancestors.length ? [...s.ancestors].reverse().map(a => item(1, petName(a.gen), t('ancRow', fmt(a.dist, true), dur(a.time), fmt(a.mem, true)) + (a.sea ? `. ${t('sawSea')}` : ''))) : [item(1, petName(1), t('ancNone'))]);
   }
   featText(a) { const x = a.t === 'own' ? pick(PRODUCERS[a.p].n) : a.t === 'region' ? this.place(a.v) : ''; return sub('feats_t', a.t, a.v, x); }

@@ -137,6 +137,9 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 .eggcard .buy { width: 100%; margin-top: 12px; font-size: 18px; }
 .check { display: flex; gap: 10px; align-items: center; min-height: 40px; }
 .check input { width: 21px; height: 21px; accent-color: var(--accent); }
+.sums p { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; } .sums p b { color: var(--ink); } .sums .total { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); } .sums .total span { color: var(--ink); font-weight: 700; } .sums .total b { color: var(--accent); }
+.sums p[hidden] { display: none; }
+.counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; } .counts b { display: block; font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; } .counts span { font-size: 14.5px; color: var(--soft); }
 .list { display: grid; gap: 8px; }
 .item { padding: 8px 0 10px; border-bottom: 1px solid var(--line); }
 .item:last-child { border: 0; }
