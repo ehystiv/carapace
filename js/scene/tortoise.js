@@ -3,6 +3,9 @@ import * as T from '../../vendor/three.min.js';
 import { part, merge, MAT, cyl, cone, ico, ball, box, rng, hash } from './kit.js';
 
 const RX = 6.6, RZ = 5.2; // shell radii
+const THIGH = 1.5, SHIN = 1.585; // hip to knee, knee to sole
+/** Ground covered by one whole cycle of the legs. */
+export const STEP = 4.6;
 
 /** Terrace heights by normalised radius: rim slope, lower step, middle step, crown. */
 export function shellHeight(r) {
@@ -45,7 +48,7 @@ function shellGeometry(hue) {
 export class Tortoise {
   constructor(hue = .08) {
     this.root = new T.Group(); this.body = new T.Group(); this.root.add(this.body);
-    this.phase = 0; this.lift = [0, 0, 0, 0]; this.onStep = () => {};
+    this.phase = 0; this.reach = STEP * .35; this.ride = this.pitch = this.roll = 0; this.onStep = () => {};
     this.skin = '#8c8a6d';
     this.shell = new T.Mesh(shellGeometry(hue), MAT); this.shell.castShadow = this.shell.receiveShadow = true; this.body.add(this.shell);
     const belly = new T.Mesh(part(ball(1, 14, 8), '#a59870', { p: [0, 3.2, 0], s: [6.1, 1.9, 4.75] }), MAT); belly.castShadow = true; this.body.add(belly);
@@ -60,7 +63,7 @@ export class Tortoise {
       for (let k = -1; k < 2; k++) lo.push(part(cone(.3, .55, 5), '#e8dcc0', { p: [1.27, -1.38, k * .6], r: [0, 0, -1.35] }));
       const shin = new T.Mesh(merge(lo), MAT); knee.add(shin);
       thigh.castShadow = shin.castShadow = true;
-      this.root.add(hip); return { hip, knee, x, z };
+      this.root.add(hip); return { hip, knee, x, z, foot: { x: 9, y: null }, up: false };
     });
     // neck in three links plus head
     this.neck = []; let at = this.body, pos = [5.6, 4, 0];
@@ -85,20 +88,31 @@ export class Tortoise {
     this.nextBlink = 3; this.happy = 0;
   }
   setHue(h) { this.shell.geometry.dispose(); this.shell.geometry = shellGeometry(h); }
-  /** stride: cycles per second (0 = resting). */
-  update(dt, t, stride) {
-    const before = this.phase; this.phase += dt * stride;
-    const off = [0, .5, .75, .25], amp = Math.min(1, stride * 5);
+  /**
+   * stride: cycles per second (0 = resting); moved: ground that passed under her since the last frame, in her own units.
+   * A foot on the ground stays on its spot: the leg follows it, and `land(x, z)` says how high the next spot is.
+   */
+  update(dt, t, stride, moved = 0, land = () => 0, swim = 0) {
+    this.phase += dt * stride;
+    const off = [0, .5, .75, .25], amp = Math.min(1, stride * 5), ease = Math.min(1, dt * 5);
+    if (stride > .01 && dt > 0) this.reach += (Math.min(1.7, moved / (dt * stride) * .35) - this.reach) * ease;
     this.legs.forEach((l, i) => {
-      const p = (this.phase + off[i]) % 1, swing = p < .3;
-      const f = swing ? -1 + 2 * (p / .3) : 1 - 2 * ((p - .3) / .7); // -1 back, 1 front
-      const up = swing ? Math.sin(p / .3 * Math.PI) : 0;
-      l.hip.rotation.z = f * .3 * amp; l.knee.rotation.z = -f * .3 * amp - up * .5 * amp; l.hip.position.y = 3.1 + up * .5 * amp;
-      if (((before + off[i]) % 1) < .3 && !swing && stride > 0) this.onStep(l.x + 1.1, l.z);
+      const p = (this.phase + off[i]) % 1, swing = p < .3, s = p / .3, F = l.foot;
+      F.x -= moved;
+      if (F.x < -2.3 && F.x > -5) F.x = -2.3; // left behind: dragged along
+      if (Math.abs(F.x) > 2.6 || F.y == null) { F.x = this.reach * (1 - 2 * Math.max(0, (p - .3) / .7)); F.y = land(l.x + F.x, l.z); }
+      if (swing) { if (!l.up) { l.up = true; F.x0 = F.x + moved; F.y0 = F.y; } const e = s * s * (3 - 2 * s), goal = land(l.x + this.reach, l.z); F.x0 -= moved * (1 - e); F.x = F.x0 + (this.reach - F.x0) * e; F.y = F.y0 + (goal - F.y0) * e; }
+      else if (l.up) { l.up = false; F.x = this.reach - moved; F.y = land(l.x + F.x, l.z); if (stride > 0) this.onStep(l.x + F.x, l.z, F.y); }
+      const lift = swing ? Math.sin(s * Math.PI) * amp : 0, paddle = swing ? -1 + 2 * s : 1 - 2 * ((p - .3) / .7);
+      const x = F.x + (paddle * 1.2 - F.x) * swim, y = (F.y - .06) * (1 - swim) + lift * .85, slide = x * .42, a = Math.asin(Math.max(-.7, Math.min(.7, (x - slide) / THIGH)));
+      l.hip.position.x = l.x + slide; l.hip.position.y = y + SHIN + Math.cos(a) * THIGH - lift * .2; l.hip.rotation.z = a; l.knee.rotation.z = -a - lift * .35;
     });
+    // the body rides on the four feet
+    const h4 = this.legs.map(l => l.foot.y * (1 - swim)), k = Math.min(1, dt * 3);
+    this.ride += ((h4[0] + h4[1] + h4[2] + h4[3]) / 4 - this.ride) * k; this.pitch += ((h4[0] + h4[1] - h4[2] - h4[3]) / 16.2 - this.pitch) * k; this.roll += ((h4[1] + h4[3] - h4[0] - h4[2]) / 12.6 - this.roll) * k;
     const w = this.phase * Math.PI * 2;
-    this.body.position.y = Math.sin(w * 2) * .1 * amp + Math.sin(t * .9) * .05 - (1 - amp) * .25;
-    this.body.rotation.x = Math.sin(w) * .018 * amp; this.body.rotation.z = Math.sin(w * 2 + 1) * .008 * amp;
+    this.body.position.y = this.ride + Math.sin(w * 2) * .1 * amp + Math.sin(t * .9) * .05 - (1 - amp) * .25;
+    this.body.rotation.x = Math.sin(w) * .018 * amp + this.roll; this.body.rotation.z = Math.sin(w * 2 + 1) * .008 * amp + this.pitch;
     this.happy = Math.max(0, this.happy - dt * .5);
     const sway = Math.sin(w) * .07 * amp, h = this.happy * .22;
     this.neck.forEach((g, i) => { g.rotation.z = [.42, .1, -.12][i] + Math.sin(w * 2 - i * .6) * .03 * amp + Math.sin(t * .5 + i) * .02 + h * .5; g.rotation.y = sway + Math.sin(t * .23 + i * .4) * .07; });

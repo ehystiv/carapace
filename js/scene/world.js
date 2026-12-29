@@ -221,6 +221,11 @@ export class World {
   /** Leave something on the ground: from now on it belongs to the land. */
   leave(mesh) { const wx = mesh.position.x + this.x, c = this.chunks.find(k => k.userData.index === Math.floor(wx / CW)); if (!c) return this.scene.remove(mesh); mesh.userData.keep = true; c.attach(mesh); }
   heightAt(x, z) { return ground(this.under(), x + this.x, z, this.bloom[this.under()]); }
+  /** Height of the drawn land, triangle by triangle: feet need it exact. */
+  landAt(x, z) {
+    const c = this.chunks.find(k => k.userData.index === Math.floor((x + this.x) / CW)); if (!c) return this.heightAt(x, z);
+    c.updateMatrixWorld(); World.ray.set(World.from.set(x, 60, z), World.down); return World.ray.intersectObject(c.children[0], false)[0]?.point.y ?? this.heightAt(x, z);
+  }
   /** Region of the land under the tortoise right now. */
   under() { return this.chunks.find(c => c.userData.index === Math.floor((this.x + 8 * (this.dir ?? 1)) / CW))?.userData.b ?? this.target; }
   update(dt, move) {
@@ -255,4 +260,4 @@ export class World {
     a.needsUpdate = true;
   }
 }
-World.tmp = new T.Color(); World.white = new T.Color('#ffffff');
+World.tmp = new T.Color(); World.white = new T.Color('#ffffff'); World.ray = new T.Raycaster(); World.from = new T.Vector3(); World.down = new T.Vector3(0, -1, 0);

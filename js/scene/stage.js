@@ -2,7 +2,7 @@
 import * as T from '../../vendor/three.min.js';
 import { MAT, glowUniform, windUniform, gustUniform, part, merge, ico, cone, ball, oct, cyl, dome, toon, hash } from './kit.js';
 import { GARDEN, millBlades, bellBody, keeper } from './models.js';
-import { Tortoise, shellPoint, shellHeight } from './tortoise.js';
+import { Tortoise, shellPoint, shellHeight, STEP } from './tortoise.js';
 import { World } from './world.js';
 import { Motes, Birds, Prints, Egg, Rain, Wind } from './life.js';
 
@@ -34,7 +34,7 @@ export class Stage {
     this.maxRatio = low ? 1 : Math.min(2, devicePixelRatio || 1); this.ratio = this.maxRatio; this.slow = 0; this.fast = 0;
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(38, 1, .5, 420);
     this.world = new World(this.scene, 2048);
-    this.pet = new Tortoise(); this.scene.add(this.pet.root); this.pet.onStep = (x, z) => { this.puff(x, z); this.onStep?.(); };
+    this.pet = new Tortoise(); this.scene.add(this.pet.root); this.pet.onStep = (x, z, y) => { this.puff(x, z, y); this.onStep?.(); };
     this.garden = new T.Group(); this.pet.body.add(this.garden); this.items = GARDEN.map(() => []); this.blades = []; this.pops = [];
     this.keepers = []; this.stride = .3; this.t = 0; this.size = 1; this.dir = 1; this.swim = false; this.dip = 0;
     this.orbit = { a: .35, h: .17, d: 29, ta: .35, th: .17, td: 29, idle: 0 };
@@ -70,7 +70,7 @@ export class Stage {
     this.puffMat = new T.MeshStandardMaterial({ color: '#ccc', transparent: true, opacity: .5, flatShading: true, depthWrite: false });
   }
   emit(geo, mat, pos, vel, life, { g = -9, grow = 0 } = {}) { if (this.fx.length > 90) return; const m = new T.Mesh(geo, mat); m.position.copy(pos); this.scene.add(m); this.fx.push({ m, v: vel, life, t: 0, g, grow }); }
-  puff(x, z) { const wx = (x + .1) * this.dir * this.size, wz = z * this.dir * this.size, dustC = '#' + this.world.pal.g1.clone().lerp(World.white, .35).getHexString(); if (!this.swim) { this.prints.add(wx, wz, this.dir, this.size); this.motes.ring(wx, .25, wz, this.low ? 5 : 11, { speed: 2.4 * this.size, up: 1, life: 1.3, size: .9 * this.size, grow: 1.6, color: dustC, alpha: .4, drag: 1 }); }
+  puff(x, z, y = 0) { const wx = x * this.dir * this.size, wz = z * this.dir * this.size, dustC = '#' + this.world.pal.g1.clone().lerp(World.white, .35).getHexString(); if (!this.swim) { this.prints.add(wx, wz, this.dir, this.size, y * this.size); this.motes.ring(wx, .25, wz, this.low ? 5 : 11, { speed: 2.4 * this.size, up: 1, life: 1.3, size: .9 * this.size, grow: 1.6, color: dustC, alpha: .4, drag: 1 }); }
     this.puffMat.color.copy(this.world.pal.g1).lerp(World.white, .3); if (this.low || this.swim) return; for (let i = 0; i < 2; i++) this.emit(this.puffGeo, this.puffMat, new T.Vector3(x * this.dir + (Math.random() - .5) * 1.6, .25, z * this.dir + (Math.random() - .5) * 1.6), new T.Vector3((Math.random() - .5) * 1.4 - this.speed * this.dir * .4, .6 + Math.random() * .5, (Math.random() - .5) * 1.4), 1, { g: -.6, grow: 1 }); }
   face(dir, now) { this.dir = dir; if (now) this.pet.root.rotation.y = dir > 0 ? 0 : Math.PI; }
   splash(p, n = 6, gold = false) {
@@ -167,12 +167,12 @@ export class Stage {
     if (this.canvas.clientWidth !== this.w || this.canvas.clientHeight !== this.h) this.resize();
     this.t += dt; const t = this.t;
     const rest = resting && !this.swim && this.world.under() === this.world.target;
-    this.stride += ((rest ? 0 : .2 + .42 * pace) - this.stride) * Math.min(1, dt * 1.2); if (rest && this.stride < .01) this.stride = 0;
-    this.speed = this.stride * 7.2 * this.size; this.size += (1 - this.size) * (1 - Math.exp(-dt * .16));
-    this.pet.root.scale.setScalar(this.size); this.pet.update(dt, t, this.stride); 
+    this.stride += ((rest ? 0 : .28 + .5 * pace) - this.stride) * Math.min(1, dt * 1.2); if (rest && this.stride < .01) this.stride = 0;
+    this.speed = this.stride * STEP * this.size; this.size += (1 - this.size) * (1 - Math.exp(-dt * .16));
+    this.pet.root.scale.setScalar(this.size);
     const R = this.pet.root, want = this.dir > 0 ? 0 : Math.PI, turnBy = want - R.rotation.y; R.rotation.y += Math.sign(turnBy) * Math.min(Math.abs(turnBy), dt * .55);
     this.dip += ((this.swim ? 1 : 0) - this.dip) * (1 - Math.exp(-dt * .35)); R.position.set(0, -2.9 * this.dip + Math.sin(t * .9) * .18 * this.dip, -17 * this.dip);
-    const held = this.egg.root.visible && !this.egg.open, move = held || Math.abs(turnBy) > .05 ? 0 : this.speed * dt * this.dir * (1 - this.dip); if (held) this.size = .16; this.world.update(dt, move); this.blow(dt, move, wind); this.pour(dt, move, rain); this.small(dt, t, move);
+    const held = this.egg.root.visible && !this.egg.open, move = held || Math.abs(turnBy) > .05 ? 0 : this.speed * dt * this.dir * (1 - this.dip); if (held) this.size = .16; this.world.update(dt, move); this.pet.update(dt, t, this.stride, move * this.dir / this.size, (x, z) => this.world.landAt(x * this.dir * this.size, z * this.dir * this.size) / this.size, this.dip); this.blow(dt, move, wind); this.pour(dt, move, rain); this.small(dt, t, move);
     glowUniform.value = .8 + this.world.pal.stars * .55 + Math.sin(t * 1.7) * .05;
     this.blades.forEach((b, i) => { b.rotation.z -= dt * (.8 + this.stride * 2.4 + i * .1 + this.wind.gust * 6); });
     this.items[9].forEach((m, i) => { m.rotation.z = Math.sin(t * .6 + i * 2) * .09 - this.wind.gust * (.24 + Math.sin(this.swing * 2.3 + i) * .06); m.rotation.x = Math.cos(t * .5 + i) * .05; });

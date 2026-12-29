@@ -50,8 +50,8 @@ export class Prints {
     const g = merge([part(cyl(1.25, 1.1, .05, 12), '#000'), ...[-1, 0, 1].map(k => part(cone(.26, .6, 4), '#000', { p: [1.42, 0, k * .58], r: [0, 0, -1.57], s: [1, 1, .3] }))]);
     this.mesh = new T.InstancedMesh(g, new T.MeshBasicMaterial({ color: '#241a2c', transparent: true, opacity: .2, depthWrite: false }), n); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; scene.add(this.mesh); this.list = []; this.n = n; this.m = new T.Matrix4(); this.q = new T.Quaternion(); this.up = new T.Vector3(0, 1, 0);
   }
-  add(x, z, dir, size) { this.list.push({ x, z, dir, size, t: 0 }); if (this.list.length > this.n) this.list.shift(); }
-  update(dt, move) { this.mesh.count = this.list.length; this.list.forEach((p, i) => { p.x -= move; p.t += dt; const s = p.size * Math.min(1, p.t * 5); this.m.compose(new T.Vector3(p.x, .14, p.z), this.q.setFromAxisAngle(this.up, p.dir > 0 ? 0 : Math.PI), new T.Vector3(s, 1, s)); this.mesh.setMatrixAt(i, this.m); }); this.mesh.instanceMatrix.needsUpdate = true; }
+  add(x, z, dir, size, y = 0) { this.list.push({ x, y: y + .1, z, dir, size, t: 0 }); if (this.list.length > this.n) this.list.shift(); }
+  update(dt, move) { this.mesh.count = this.list.length; this.list.forEach((p, i) => { p.x -= move; p.t += dt; const s = p.size * Math.min(1, p.t * 5); this.m.compose(new T.Vector3(p.x, p.y, p.z), this.q.setFromAxisAngle(this.up, p.dir > 0 ? 0 : Math.PI), new T.Vector3(s, 1, s)); this.mesh.setMatrixAt(i, this.m); }); this.mesh.instanceMatrix.needsUpdate = true; }
 }
 
 /** The egg: rocks, cracks, bursts. `update` returns true on the frame it opens. */
