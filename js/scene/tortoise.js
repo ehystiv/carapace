@@ -94,7 +94,7 @@ export class Tortoise {
    */
   update(dt, t, stride, moved = 0, land = () => 0, swim = 0) {
     this.phase += dt * stride;
-    const off = [0, .5, .75, .25], amp = Math.min(1, stride * 5), ease = Math.min(1, dt * 5);
+    const off = [0, .5, .25, .75], amp = Math.min(1, stride * 5), ease = Math.min(1, dt * 5);
     if (stride > .01 && dt > 0) this.reach += (Math.min(1.7, moved / (dt * stride) * .35) - this.reach) * ease;
     this.legs.forEach((l, i) => {
       const p = (this.phase + off[i]) % 1, swing = p < .3, s = p / .3, F = l.foot;

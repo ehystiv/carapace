@@ -44,14 +44,40 @@ export class Birds {
   }
 }
 
-/** Footprints that stay on the ground and fall behind. */
+/** One footprint seen from above, walking to the right: a round pressed sole, three claws, a rim of moved earth. In greys: the land gives the colour. */
+function printPicture() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
+  const P = new Path2D(), add = pts => { const q = new Path2D(); pts.forEach(([a, b], i) => q[i ? 'lineTo' : 'moveTo'](a, b)); q.closePath(); P.addPath(q); };
+  add(Array.from({ length: 48 }, (_, i) => { const a = i / 48 * 6.283, front = Math.max(0, Math.cos(a)), k = 1 + Math.sin(a * 3 + 1) * .02 + front * Math.cos(a * 7) * .06; return [112 + Math.cos(a) * 74 * k, 128 + Math.sin(a) * 78 * k]; }));
+  for (const [cx, cy, a, l] of [[166, 78, -.5, 40], [184, 128, 0, 44], [166, 178, .5, 40]]) add([[-8, -13], [l * .55, -8], [l, 0], [l * .55, 8], [-8, 13]].map(([u, v]) => [cx + u * Math.cos(a) - v * Math.sin(a), cy + u * Math.sin(a) + v * Math.cos(a)]));
+  const soft = (color, from, to) => { x.strokeStyle = color; for (let w = from; w <= to; w += 4) { x.lineWidth = w; x.stroke(P); } }; x.lineJoin = 'round'; // many thin strokes: Safari has no blur here
+  soft('rgba(255,255,255,.1)', 4, 32);
+  x.globalCompositeOperation = 'destination-out'; x.fill(P); x.globalCompositeOperation = 'source-over';
+  // the hollow is darker on the side the light comes from
+  x.save(); x.clip(P); const g = x.createLinearGradient(60, 50, 180, 210); g.addColorStop(0, 'rgba(108,98,108,.8)'); g.addColorStop(.45, 'rgba(130,120,128,.7)'); g.addColorStop(1, 'rgba(156,146,152,.55)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  x.translate(3, 5); soft('rgba(66,54,70,.13)', 4, 26); x.restore();
+  const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; return tex;
+}
+
+/** Footprints that lie on the slope of the ground, fall behind and wear away. The hind foot steps into the print of the front one. */
 export class Prints {
-  constructor(scene, n = 44) {
-    const g = merge([part(cyl(1.25, 1.1, .05, 12), '#000'), ...[-1, 0, 1].map(k => part(cone(.26, .6, 4), '#000', { p: [1.42, 0, k * .58], r: [0, 0, -1.57], s: [1, 1, .3] }))]);
-    this.mesh = new T.InstancedMesh(g, new T.MeshBasicMaterial({ color: '#241a2c', transparent: true, opacity: .2, depthWrite: false }), n); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; scene.add(this.mesh); this.list = []; this.n = n; this.m = new T.Matrix4(); this.q = new T.Quaternion(); this.up = new T.Vector3(0, 1, 0);
+  constructor(scene, n = 36) {
+    const g = new T.PlaneGeometry(3.5, 3.5); g.rotateX(-Math.PI / 2); g.translate(.25, 0, 0); this.fade = new T.InstancedBufferAttribute(new Float32Array(n), 1); g.setAttribute('fade', this.fade);
+    const mat = new T.MeshBasicMaterial({ map: printPicture(), transparent: true, opacity: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+    mat.onBeforeCompile = sh => { sh.vertexShader = 'attribute float fade; varying float vFade;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFade = fade;'); sh.fragmentShader = 'varying float vFade;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a *= vFade;'); };
+    this.mesh = new T.InstancedMesh(g, mat, n); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; scene.add(this.mesh); this.list = []; this.n = n; this.m = new T.Matrix4(); this.q = new T.Quaternion(); this.turn = new T.Quaternion(); this.up = new T.Vector3(0, 1, 0); this.p = new T.Vector3(); this.s = new T.Vector3(); this.white = new T.Color('#fff');
   }
-  add(x, z, dir, size, y = 0) { this.list.push({ x, y: y + .1, z, dir, size, t: 0 }); if (this.list.length > this.n) this.list.shift(); }
-  update(dt, move) { this.mesh.count = this.list.length; this.list.forEach((p, i) => { p.x -= move; p.t += dt; const s = p.size * Math.min(1, p.t * 5); this.m.compose(new T.Vector3(p.x, p.y, p.z), this.q.setFromAxisAngle(this.up, p.dir > 0 ? 0 : Math.PI), new T.Vector3(s, 1, s)); this.mesh.setMatrixAt(i, this.m); }); this.mesh.instanceMatrix.needsUpdate = true; }
+  /** `slope`: how much the ground rises along x and along z. */
+  add(x, z, dir, size, y = 0, slope = [0, 0]) {
+    this.list = this.list.filter(p => Math.abs(p.x - x) > 1.9 * size || Math.abs(p.z - z) > 1.5 * size);
+    this.list.push({ x, y: y + .07, z, dir, size, t: 0, a: (Math.random() - .5) * .16 + (z * dir > 0 ? -.1 : .1), up: new T.Vector3(-slope[0], 1, -slope[1]).normalize() }); if (this.list.length > this.n) this.list.shift();
+  }
+  update(dt, move, land) {
+    this.mesh.material.color.copy(land).lerp(this.white, .25); this.mesh.count = this.list.length;
+    this.list.forEach((p, i) => { p.x -= move; p.t += dt; this.fade.setX(i, Math.min(1, p.t * 6) * Math.max(0, 1 - Math.max(0, Math.abs(p.x) - 14) / 46) * Math.max(0, Math.min(1, (90 - p.t) / 20)));
+      this.q.setFromUnitVectors(this.up, p.up).multiply(this.turn.setFromAxisAngle(this.up, (p.dir > 0 ? 0 : Math.PI) + p.a)); this.mesh.setMatrixAt(i, this.m.compose(this.p.set(p.x, p.y, p.z), this.q, this.s.setScalar(p.size))); });
+    this.mesh.instanceMatrix.needsUpdate = true; this.fade.needsUpdate = true;
+  }
 }
 
 /** The egg: rocks, cracks, bursts. `update` returns true on the frame it opens. */

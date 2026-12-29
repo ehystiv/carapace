@@ -70,7 +70,7 @@ export class Stage {
     this.puffMat = new T.MeshStandardMaterial({ color: '#ccc', transparent: true, opacity: .5, flatShading: true, depthWrite: false });
   }
   emit(geo, mat, pos, vel, life, { g = -9, grow = 0 } = {}) { if (this.fx.length > 90) return; const m = new T.Mesh(geo, mat); m.position.copy(pos); this.scene.add(m); this.fx.push({ m, v: vel, life, t: 0, g, grow }); }
-  puff(x, z, y = 0) { const wx = x * this.dir * this.size, wz = z * this.dir * this.size, dustC = '#' + this.world.pal.g1.clone().lerp(World.white, .35).getHexString(); if (!this.swim) { this.prints.add(wx, wz, this.dir, this.size, y * this.size); this.motes.ring(wx, .25, wz, this.low ? 5 : 11, { speed: 2.4 * this.size, up: 1, life: 1.3, size: .9 * this.size, grow: 1.6, color: dustC, alpha: .4, drag: 1 }); }
+  puff(x, z, y = 0) { const wx = x * this.dir * this.size, wz = z * this.dir * this.size, dustC = '#' + this.world.pal.g1.clone().lerp(World.white, .35).getHexString(); if (!this.swim) { const e = .9 * this.size, L = (a, b) => this.world.landAt(a, b); this.prints.add(wx, wz, this.dir, this.size, y * this.size, [(L(wx + e, wz) - L(wx - e, wz)) / e / 2, (L(wx, wz + e) - L(wx, wz - e)) / e / 2]); this.motes.ring(wx, .25, wz, this.low ? 5 : 11, { speed: 2.4 * this.size, up: 1, life: 1.3, size: .9 * this.size, grow: 1.6, color: dustC, alpha: .4, drag: 1 }); }
     this.puffMat.color.copy(this.world.pal.g1).lerp(World.white, .3); if (this.low || this.swim) return; for (let i = 0; i < 2; i++) this.emit(this.puffGeo, this.puffMat, new T.Vector3(x * this.dir + (Math.random() - .5) * 1.6, .25, z * this.dir + (Math.random() - .5) * 1.6), new T.Vector3((Math.random() - .5) * 1.4 - this.speed * this.dir * .4, .6 + Math.random() * .5, (Math.random() - .5) * 1.4), 1, { g: -.6, grow: 1 }); }
   face(dir, now) { this.dir = this.world.dir = dir; if (now) this.pet.root.rotation.y = dir > 0 ? 0 : Math.PI; }
   splash(p, n = 6, gold = false) {
@@ -116,7 +116,7 @@ export class Stage {
     this.pods.forEach(p => { const k = (t * .13 + p.o) % 1.9; p.g.visible = k < 1; const j = Math.sin(k * Math.PI); p.g.position.set(p.x + k * 11, -2.6 + j * 7.5, p.z); p.g.rotation.set(0, Math.PI * 0, (0.5 - k) * 1.9); if ((k < .12 || (k > .82 && k < 1)) && Math.random() < .5) M.ring(p.x + k * 11, 0, p.z, 3, { speed: 2, up: 5, life: 1.2, size: .8, g: -6, color: '#ffffff', alpha: .7 }); });
     if (this.egg.update(dt)) { this.pet.root.visible = true; M.ring(0, 1.3, 0, 40, { speed: 4, up: 5, life: 1.7, size: .3, g: -4, color: '#ffe2a0' }); this.pet.happy = 2.5; setTimeout(() => this.onHatched?.(), 1500); }
     if (this.egg.root.visible && this.egg.open) { this.egg.root.position.x -= move; if (this.egg.root.position.x < -30) this.egg.root.visible = false; } else this.egg.root.position.set(0, 0, 0);
-    this.birds.mat.opacity = .75; this.birds.update(dt, t, this.dir, this.camera.position); this.prints.update(dt, move); M.points.material.uniforms.px.value = this.h * this.ratio / (2 * Math.tan(this.camera.fov * Math.PI / 360)); M.update(dt, move, this.wind.gust * 5 * this.dir);
+    this.birds.mat.opacity = .75; this.birds.update(dt, t, this.dir, this.camera.position); this.prints.update(dt, move, this.world.pal.g1); M.points.material.uniforms.px.value = this.h * this.ratio / (2 * Math.tan(this.camera.fov * Math.PI / 360)); M.update(dt, move, this.wind.gust * 5 * this.dir);
   }
   /** Wind at her back: everything light goes with it. */
   blow(dt, move, on) {
