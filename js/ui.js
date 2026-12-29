@@ -1,7 +1,7 @@
 // The interface. Pages are built once, then `refresh` only touches what changed.
 import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, BRANCHES, ROLES, ACHIEVEMENTS, TORTOISES } from './data.js';
 import * as E from './engine.js';
-import { t, sub, pick, fmt, dur, mult, deep, DEEP } from './text.js';
+import { t, sub, getLang, pick, fmt, dur, mult, deep, DEEP } from './text.js';
 import { turning, turned, owed, owedRate, flow, plant, settle, LOVES, DEEP_BALANCE } from './deep.js';
 
 export const $ = s => document.querySelector(s);
@@ -159,8 +159,9 @@ export class UI {
   sig_path(d) { const s = this.s; return [s.gen, d.region, s.routes[d.region], s.legacy.fork, s.legacy.feeder, s.sea, d.keepers].join(); }
   page_path(pg, d) {
     const s = this.s, root = pg.root, routes = REGIONS[d.region].routes;
-    const top = el(`<div class="card"><h4>${esc(t('gen', petName(s.gen), s.gen))}</h4><div class="big"></div></div>`); root.append(top);
-    pg.live.push((s, d) => put(top.lastChild, s.sea ? t('resting') : `${fmt(d.speed * 3600)} ${t('perHour')}`));
+    const top = el(`<div class="card"><h4>${esc(t('gen', petName(s.gen), s.gen))}</h4><div class="big"></div><div class="counts">${['walked', 'record', 'toSea'].map(k => `<div><b></b><span>${t(k)}</span></div>`).join('')}</div></div>`), way = top.querySelectorAll('.counts b'); root.append(top);
+    pg.live.push(s => { const n = x => Math.floor(x).toLocaleString(getLang() ? 'en' : 'it'); put(way[0], n(s.dist)); put(way[1], n(Math.max(s.record, s.dist))); put(way[2], n(Math.ceil(B.seaDistance - s.dist))); });
+    pg.live.push((s, d) => put(top.children[1], s.sea ? t('resting') : `${fmt(d.speed * 3600)} ${t('perHour')}`));
     if (routes) {
       root.append(el(`<h3>${t('fork')}</h3>`), el(`<p class="note">${s.legacy.fork ? t('bothRoads') : s.routes[d.region] != null ? t('chosen') : t('forkD')}</p>`)); const two = el('<div class="two"></div>'); root.append(two);
       routes.forEach((r, i) => { const on = s.legacy.fork || s.routes[d.region] === i, c = el(`<div class="card ${on ? 'picked' : ''}"><h4>${esc(pick(r.n))}</h4><p>${esc(pick(r.d))}</p><p class="effect">${fxText(r.fx)}</p></div>`);
