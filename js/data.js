@@ -25,6 +25,8 @@ export const BALANCE = {
   pearlSpeed: 1.15,
   offlineHours: 10,
   spiritMin: 100, spiritMax: 220, spiritLife: 22,
+  bandDew: 0.05, bandSpeed: 0.05, bandMost: 5, // bonus per active friend in the caravan
+  giftTime: 600, giftStories: 3600, thanksTime: 900, // seconds of rain or wind, of stories, and of dew for the sender
   autoShare: 0.5, autoFeedShare: 0.12,
 };
 

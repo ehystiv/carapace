@@ -22,6 +22,7 @@ const TOTAL = {
 const times = x => x < 1000 ? mult(x) : '×' + fmt(x);
 const memBonus = n => plus(B.memoryPassive * n);
 const ICON = {
+  band: '<svg viewBox="0 0 24 24"><path d="M2.500 17a5.500 5 0 0 1 11 0zM13.500 17c0-2 2.500-2.500 3 0M12 11.500a4.500 4.300 0 0 1 7.500 3.500h-3M20 14c.500-1.600 2.300-1.300 2 .400"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.200"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/></svg>',
   on: '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg>',
   off: '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM16 10l5 5M21 10l-5 5"/></svg>',
@@ -36,8 +37,8 @@ export class UI {
   build() {
     const g = this.g; this.wasBack = undefined;
     this.big = null; $('#purse').innerHTML = `<div class="dew"><b></b><span></span></div><div class="coins"><div class="coin st" hidden><b></b> <span></span></div><div class="coin me" hidden><b></b> <span></span></div></div>`;
-    $('#tools').innerHTML = `<button class="round mute"></button><button class="round set" aria-label="${t('settings')}">${ICON.gear}</button>`;
-    $('.set').onclick = () => g.settings(); $('.mute').onclick = () => { g.toggleMute(); this.mute(); }; this.mute();
+    $('#tools').innerHTML = `<button class="round band" aria-label="${t('band')}" title="${t('band')}"${g.caravan ? '' : ' hidden'}>${ICON.band}</button><button class="round mute"></button><button class="round set" aria-label="${t('settings')}">${ICON.gear}</button>`;
+    $('.band').onclick = () => g.caravan.open(); $('.set').onclick = () => g.settings(); $('.mute').onclick = () => { g.toggleMute(); this.mute(); }; this.mute();
     $('#tapzone').innerHTML = `<button class="gather">${t('collect')}<span></span></button><button class="spirit" hidden>${t('spirit')}</button>`;
     $('.gather').onclick = e => g.tap(null, null, e); $('.spirit').onclick = () => g.catchSpirit();
     $('#route').innerHTML = `<div class="where"><b></b><span></span></div><div class="road"><i></i>${REGIONS.map((r, i) => `<u style="left:${i / E.LAST_REGION * 100}%" title="${esc(this.place(i))}"></u>`).join('')}<em>${ICON.pet}</em></div>`;
@@ -47,7 +48,7 @@ export class UI {
     $('#tabs').onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; const l = [...$('#tabs').children].filter(b => !b.hidden), n = l[(l.findIndex(b => b.dataset.k === this.tab) + d + l.length) % l.length]; this.show(n.dataset.k); n.focus(); };
     $('#body').innerHTML = '';
     for (const k of ['garden', 'path', 'songs', 'legacy', 'diary']) { const p = el(`<section class="page" role="tabpanel" aria-labelledby="tab-${k}"></section>`); $('#body').append(p); this.pages[k] = { root: p, sig: null }; }
-    this.show(this.tab); this.refresh(true);
+    this.show(this.tab); this.refresh(true); g.caravan?.marks();
   }
   mute() { const m = this.g.muted(), b = $('.mute'); b.innerHTML = m ? ICON.off : ICON.on; b.setAttribute('aria-label', `${t('music')}, ${t('sfx')}`); b.setAttribute('aria-pressed', !m); }
   show(k) { this.tab = k; for (const b of $('#tabs').children) { const on = b.dataset.k === k; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; } for (const n in this.pages) { const p = this.pages[n].root, hide = n !== k; if (p.hidden && !hide) { p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter'); } p.hidden = hide; } if (this.dots) this.refresh(); }
@@ -69,7 +70,7 @@ export class UI {
       const T = s.turn, q = ((T.r + 1 - T.p) / last * 100).toFixed(1) + '%'; if (this.pet._l !== q) { this.pet.style.left = this.pet._l = q; this.fillBar.style.left = q; } this.dots.forEach((u, i) => u.classList.toggle('on', i > T.r));
       put($('.where span'), deep(['until'], dur((1 - T.p) / flow(s))));
     } else if (this.fillBar.style.left) { this.fillBar.style.left = ''; this.fillBar._w = null; }
-    const bf = s.buffs.map(x => `${t(x.k === 'dew' ? 'bDew' : 'bSpeed')}  ${Math.ceil(x.t)} s`).join('|'); if (this.bf !== bf) { this.bf = bf; $('#buffs').innerHTML = bf ? bf.split('|').map(x => `<span class="buff">${x}</span>`).join('') : ''; }
+    const bf = s.buffs.map(x => `${t(x.k === 'dew' ? 'bDew' : 'bSpeed')}  ${x.t > 120 ? dur(Math.ceil(x.t / 60) * 60) : Math.ceil(x.t) + ' s'}`).join('|'); if (this.bf !== bf) { this.bf = bf; $('#buffs').innerHTML = bf ? bf.split('|').map(x => `<span class="buff">${x}</span>`).join('') : ''; }
     $('.spirit').hidden = !this.g.spiritHere;
 
     const open = this.tabsOpen(d), free = E.freeKeepers(s, d), routes = REGIONS[r].routes;

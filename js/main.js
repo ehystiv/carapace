@@ -7,6 +7,8 @@ import { turning, turned, beginTurn, owed, pour, DEEP_BALANCE } from './deep.js'
 import { UI, $, petName, fxText } from './ui.js';
 import { Audio } from './audio.js';
 import { Cloud } from './cloud.js';
+import { Band, ACTIVE, cleanCode } from './friends.js';
+import { Caravan } from './caravan.js';
 
 const prefs = store.prefs(); setLang(prefs.lang);
 const loaded = store.load(), found = loaded.fresh ? NaN : loaded.state.last;
@@ -154,17 +156,43 @@ function settings() {
   d.querySelector('[data-a=import]').onclick = () => { try { swap(store.decode(box.value)); say(t('imported')); } catch { say(t('importBad')); } };
   d.querySelector('[data-a=reset]').onclick = async () => { const v = await ui.dialog(`<h2>${t('reset')}</h2><p>${t('resetQ')}</p>${cloud.user ? `<p>${t('resetOnline')}</p>` : ''}<div class="actions"><button class="plain" data-v="">${t('cancel')}</button><button class="buy" data-v="yes">${t('resetYes')}</button></div>`); if (v === 'yes') { store.wipe(); swap(E.newGame()); await intro(); } };
 }
-function swap(s) { queue = []; homePending = 0; seaPending = false; game.state = s; game.spiritHere = false; stage?.hideSpirit(false); stage?.pet.setHue(hue()); comeBack(catchUp(s, Date.now())); ui.tab = 'garden'; ui.show('garden'); ui.refresh(true); save(); }
+function swap(s) { queue = []; homePending = 0; seaPending = false; game.state = s; game.spiritHere = false; stage?.hideSpirit(false); stage?.pet.setHue(hue()); comeBack(catchUp(s, Date.now())); ui.tab = 'garden'; ui.show('garden'); ui.refresh(true); band.wake(); save(); }
 
 // ---- online save -----------------------------------------------------------
 const cloud = new Cloud({
   save() { save(); return E.serialize(game.state); }, last: () => game.state.last,
   blank: () => game.state.gen === 1 && game.state.stats.dew < 100,
   check: x => { try { E.deserialize(x); return true; } catch { return false; } },
-  async ask(x) { if ($('#online')) $('#dialog').close(); await calm(); return askCopy(E.deserialize(x)); },
-  async pull(x) { await calm(); swap(E.deserialize(x)); ui.toast(t('online'), t('onTaken')); },
-  gone() { ui.toast(t('online'), t('onGone')); online(); }, changed: () => online(),
+  async ask(x) { if ($('#online, #band')) $('#dialog').close(); await calm(); return askCopy(E.deserialize(x)); },
+  async pull(x) { if ($('#band')) $('#dialog').close(); await calm(); swap(E.deserialize(x)); ui.toast(t('online'), t('onTaken')); },
+  gone() { ui.toast(t('online'), t('onGone')); online(); }, changed() { online(); if (who !== cloud.user?.uid) { who = cloud.user?.uid; band.reset(); if (!who) company(0); } if (cloud.linked && band.status === 'wait' && !band.running && band.clock === Infinity) band.refresh(); caravan.changed(); },
+  leaving: () => band.close(),
 });
+// ---- the caravan -------------------------------------------------------------
+let who; // whose caravan is loaded
+const company = n => { Object.assign(game.state.band, { n: Math.min(B.bandMost, n), at: Date.now() }); };
+/** Friends count for three days after the last time we heard from them. */
+function lonely() { const b = game.state.band; if (b.n && Date.now() - b.at > ACTIVE) b.n = 0; }
+const band = new Band(cloud, {
+  band: () => game.state.band, count: company, changed: () => { caravan.changed(); },
+  place() { const s = game.state; return { dist: Math.floor(s.sea || turning(s) ? B.seaDistance : s.dist), gen: s.gen }; },
+  thanks(names) { const s = game.state; for (const n of names) ui.toast(t('bandThanks', n), turning(s) ? deep(['gift'], fmt(pour(s, B.thanksTime, on))) : t('bandThanksD', fmt(E.giftThanks(s, 1)))); save(); },
+  news(gifts, asks) { for (const x of asks) ui.toast(t('bandHello', x.name), t('bandGo')); for (const x of gifts) ui.toast(t('bandGift', x.name), t('bandGo')); if (gifts.length + asks.length) audio.play('find'); },
+});
+const caravan = new Caravan({
+  cloud, band, ui, place: i => ui.place(i), invite: '',
+  async signIn() { if (await signIn()) await settled(); caravan.open(); },
+  gift(x) { const s = game.state; let text; if (turning(s)) text = deep(['gift'], fmt(pour(s, DEEP_BALANCE.spiritSeconds, on))); else { const r = E.openGift(s, x.kind); text = t({ rain: 'gRain', wind: 'gWind', story: 'giftStory' }[r.k], r.k === 'story' ? fmt(r.v) : dur(r.v)); } audio.play('spirit'); save(); return text; },
+});
+if (cloud.on) game.caravan = caravan;
+/** Resolves when the online save is in step, any question about it included. */
+async function settled() { while (!cloud.linked && !['error', 'newer', 'off'].includes(cloud.status) || cloud.busy) await wait(200); await calm(); }
+/** An invitation link: remember the code, clean the address, and ask when the game is ready. */
+async function invited() {
+  const c = /[#&]c=/.test(location.hash) && cleanCode(location.hash); if (!c || !cloud.on) return; history.replaceState(null, '', location.pathname + location.search);
+  caravan.app.invite = c; caravan.host = null; if (cloud.meta.uid) await settled(); await calm(); caravan.open(); caravan.marks();
+}
+addEventListener('hashchange', invited);
 /** Resolves when no scene, dialog or change of tortoise is under way. */
 async function calm() { while (!started || fading || frozen || homePending || seaPending || queue.length || $('#dialog').open || document.body.classList.contains('intro')) await wait(300); }
 const card = (s, title) => `<div class="copy"><b>${title}</b><span>${petName(s.gen)}, ${t('onGen', s.gen)}</span><span>${t('onDew', fmt(s.stats.dew))}</span><span>${t('onLast', new Date(s.last).toLocaleString(getLang() ? 'en' : 'it', { dateStyle: 'medium', timeStyle: 'short' }))}</span></div>`;
@@ -215,11 +243,11 @@ function loop(now) {
   ui.count();
   if ((uiClock += dt) > .2) { uiClock = 0; ui.refresh(); }
   if ((dressClock += dt) > 1) { dressClock = 0; dress(); }
-  if (started && (saveClock += dt) > 10) { saveClock = 0; save(); }
-  if (started && !fading) cloud.tick(dt);
+  if (started && (saveClock += dt) > 10) { saveClock = 0; lonely(); save(); }
+  if (started && !fading) { cloud.tick(dt); band.tick(dt); }
 }
 
-document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (h && started) { save(); if (!frozen) cloud.hide(); } else if (started && !frozen) cloud.show(game.state.last); audio.sleep(h); });
+document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (h && started) { save(); if (!frozen) cloud.hide(); } else if (started && !frozen) { cloud.show(game.state.last); band.wake(); } audio.sleep(h); });
 addEventListener('pagehide', () => { if (started) save(); });
 for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => audio.wake(), { capture: true, passive: true });
 // A pinch by mistake must not zoom the page. If it is already zoomed, let the person zoom back out.
@@ -228,9 +256,10 @@ addEventListener('wheel', e => { if (e.ctrlKey && !zoomed()) e.preventDefault();
 for (const k of ['gesturestart', 'gesturechange']) addEventListener(k, e => { if (!zoomed()) e.preventDefault(); }, { passive: false });
 store.onOtherTab(async () => { save(); frozen = true; cloud.on = false; cloud.user = null; audio.sleep(true); await ui.dialog(`<h2>Carapace</h2><p>${t('otherTab')}</p><div class="actions"><button class="buy" data-v="ok">${t('here')}</button></div>`, '', { sticky: true }); location.reload(); });
 
+ui.build();
 await openScene();
 requestAnimationFrame(loop);
 if (loaded.damaged) ui.toast(t('save'), t('broken'));
 if (loaded.fresh) { await intro(); game.state.last = Date.now(); game.state.created = Date.now(); } else comeBack(catchUp(game.state, Date.now()));
-started = true;
-cloud.start(found);
+started = true; lonely();
+cloud.start(found); invited();

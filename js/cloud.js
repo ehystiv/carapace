@@ -63,15 +63,18 @@ export class Cloud {
   async erase() {
     const u = this.user; if (!u) return;
     if (!config.emulator && Date.now() - Date.parse(u.metadata.lastSignInTime) > 240000) await this.A.reauthenticateWithPopup(u, this.provider());
+    await this.game.leaving?.();
     this.linked = false; const r = await this.call('DELETE'); if (!r.ok && r.status !== 404) { this.linked = true; throw new Error('delete ' + r.status); }
     this.forget(); await this.A.deleteUser(u); this.say('off');
   }
 
+  fresh() { return this.pass?.uid === this.user.uid && Date.now() - this.pass.at < 600000; }
+  async token() { const u = this.user; if (!this.fresh()) this.pass = { uid: u.uid, at: Date.now(), token: await u.getIdToken() }; return this.pass.token; }
+
   /** GET, DELETE, or a write that only succeeds if nobody else wrote since `version`. */
   async call(method, data) {
     // While the page closes nothing can be awaited before the request leaves, so a recent token is reused.
-    const uid = this.user.uid; if (this.pass?.uid !== uid || Date.now() - this.pass.at > 600000) this.pass = { uid, at: Date.now(), token: await this.user.getIdToken() };
-    const token = this.pass.token, docs = `projects/${config.projectId}/databases/(default)/documents`, path = `${docs}/saves/${uid}`;
+    const uid = this.user.uid, token = this.fresh() ? this.pass.token : await this.token(), docs = `projects/${config.projectId}/databases/(default)/documents`, path = `${docs}/saves/${uid}`;
     const text = data && JSON.stringify({ writes: [{ update: { name: path, ...pack(data) }, currentDocument: this.version ? { updateTime: this.version } : { exists: false } }] });
     return fetch(`${config.emulator?.firestore ?? 'https://firestore.googleapis.com'}/v1/${data ? docs + ':commit' : path}`, {
       method, body: text, cache: 'no-store', keepalive: !!text && text.length < 50000, headers: { authorization: 'Bearer ' + token, ...(text && { 'content-type': 'application/json' }) } });

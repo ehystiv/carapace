@@ -20,6 +20,8 @@ test('content is consistent and bilingual', () => {
 
 test('texts quote the real numbers', () => {
   assert.match(TEXT.eggPassive[0], new RegExp(`\\+${B.memoryPassive * 100}%`));
+  assert.match(TEXT.giftD.story[1], new RegExp(`${B.giftStories / 3600} hour`));
+  assert.equal(B.bandDew, B.bandSpeed, 'one number in the texts');
   assert.match(TEXT.gardenD[1], new RegExp(`\\+${B.unitDew * 100}%`));
   assert.match(TEXT.featsD[0], new RegExp(`\\+${B.achievementDew * 100}%`));
   assert.match(TEXT.eggPearl[1], new RegExp(`×${B.pearlDew} .*×${B.pearlSpeed}`));

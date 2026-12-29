@@ -21,6 +21,7 @@ export function newGame(now = Date.now()) {
     stats: { taps: 0, spirits: 0, dew: 0, time: 0 },
     auto: { garden: true, upgrades: true, feed: true }, spiritIn: 60, autoT: 0,
     seen: {}, turn: null, shore: 0,
+    band: { n: 0, at: 0, sent: {}, got: {}, no: [] }, // caravan: active friends and when we knew, last gift sent to and opened from each, refused requests
   };
 }
 
@@ -49,6 +50,7 @@ export function derive(s) {
   const shell = shellBonus(s); // every thing on the shell helps all the others
   m.dew *= shell * Math.pow(SONG.rain.step, s.songs.rain) * Math.pow(1.6, L.roots) * gardeners
     * (1 + B.memoryPassive * s.memTotal) * (1 + B.achievementDew * s.ach.length) * Math.pow(B.pearlDew, s.pearls);
+  m.dew *= 1 + B.bandDew * s.band.n; m.speed *= 1 + B.bandSpeed * s.band.n;
   m.speed *= (1 + SONG.pace.step * s.songs.pace) * (1 + 0.14 * L.legs) * guides * Math.pow(B.pearlSpeed, s.pearls);
   if (L.trail && s.dist < s.record / 2) m.speed *= 1 + 0.75 * L.trail;
   m.story *= Math.pow(1.5, L.voice);
@@ -90,7 +92,7 @@ export function speedParts(s) {
   return [
     ['vigour', 1 + B.vigourStep * s.vigour], ['pearls', Math.pow(B.pearlSpeed, s.pearls)], ['legs', 1 + 0.14 * L.legs], ['trail', L.trail && s.dist < s.record / 2 ? 1 + 0.75 * L.trail : 1],
     ...foundParts(s, 'speed'), ['guides', 1 + B.guide * s.roles.guide * (1 + SONG.work.step * s.songs.work)], ['pace', 1 + SONG.pace.step * s.songs.pace],
-    ['wind', s.buffs.reduce((a, b) => a * (b.k === 'speed' ? b.m : 1), 1)],
+    ['band', 1 + B.bandSpeed * s.band.n], ['wind', s.buffs.reduce((a, b) => a * (b.k === 'speed' ? b.m : 1), 1)],
   ];
 }
 /** What the permanent dew multiplier is made of: [name, factor]. Their product is `derive(s).mult.dew`. */
@@ -98,7 +100,7 @@ export function dewParts(s) {
   const L = s.legacy, found = foundParts(s, 'dew');
   return [
     ['memories', 1 + B.memoryPassive * s.memTotal], ['pearls', Math.pow(B.pearlDew, s.pearls)], ['roots', Math.pow(1.6, L.roots)],
-    ['feats', 1 + B.achievementDew * s.ach.length], ['shell', shellBonus(s)], ...found,
+    ['feats', 1 + B.achievementDew * s.ach.length], ['shell', shellBonus(s)], ['band', 1 + B.bandDew * s.band.n], ...found,
     ['gardeners', 1 + B.gardener * s.roles.gardener * (1 + SONG.work.step * s.songs.work)], ['rain', Math.pow(SONG.rain.step, s.songs.rain)],
   ];
 }
@@ -211,6 +213,17 @@ function addBuff(s, k, m, t) {
   const b = s.buffs.find(x => x.k === k);
   if (b) b.t = Math.max(b.t, t); else s.buffs.push({ k, m, t });
 }
+
+/** A gift from a friend. Time adds up when more gifts are opened together. */
+export function openGift(s, kind) {
+  const d = derive(s);
+  if (kind === 'story' && d.storyRate > 0) { const v = d.storyRate * B.giftStories; s.stories += v; return { k: 'story', v }; }
+  const k = kind === 'wind' ? 'speed' : 'dew', b = s.buffs.find(x => x.k === k);
+  if (b) b.t += B.giftTime; else s.buffs.push({ k, m: 3, t: B.giftTime });
+  return { k: kind === 'wind' ? 'wind' : 'rain', v: B.giftTime };
+}
+/** Friends opened `n` of our gifts. */
+export function giftThanks(s, n) { const v = Math.max(50, derive(s).baseDps * B.thanksTime) * n; gain(s, v); return v; }
 
 /** Lay the egg: the life resets, memories and legacy stay. */
 export function hatch(s) {
@@ -358,6 +371,8 @@ export function deserialize(text, now = Date.now()) {
     .map(a => ({ gen: num(a.gen, 1), dist: num(a.dist, 0), time: num(a.time, 0), mem: num(a.mem, 0), sea: !!a.sea })) : [];
   for (const k in s.auto) if (typeof raw.auto?.[k] === 'boolean') s.auto[k] = raw.auto[k];
   if (raw.seen && typeof raw.seen === 'object') for (const k in raw.seen) s.seen[k] = 1;
+  const g = raw.band ?? {}, days = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([, v]) => Number.isInteger(v) && v > 0).slice(-40));
+  s.band = { n: Math.min(B.bandMost, Math.floor(num(g.n, 0))), at: num(g.at, 0), sent: days(g.sent), got: days(g.got), no: Array.isArray(g.no) ? g.no.filter(x => typeof x === 'string').slice(-30) : [] };
   s.sea = s.dist >= B.seaDistance; s.ended = !!raw.ended || s.sea;
   readTurn(raw.turn, s);
   if (!turning(s) && freeKeepers(s) < 0) s.roles = { gardener: 0, guide: 0, teller: 0 };

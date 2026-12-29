@@ -44,8 +44,10 @@ Tutti i numeri stanno in `js/data.js`. `npm test` controlla regole, salvataggi e
 
 Facoltativo. Usa Firebase: accesso con Google e un documento Firestore per giocatore.
 
+La carovana (`js/friends.js`, `js/caravan.js`) usa lo stesso accesso. Gli amici attivi danno un bonus e si mandano doni.
+
 1. Incolla `firebaseConfig` in `js/cloud-config.js`. Finché vale `null`, la funzione resta nascosta.
-2. Pubblica `firestore.rules` nella console di Firebase.
+2. Pubblica `firestore.rules` nella console di Firebase. Ripeti il passo quando il file cambia.
 3. Aggiungi il dominio del gioco ai domini autorizzati di Firebase Authentication.
 
 > **Attenzione:** `js/deep.js` e `tests/deep.test.mjs` rovinano una sorpresa. Gioca prima di leggerli.

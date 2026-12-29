@@ -13,5 +13,48 @@ service cloud.firestore {
       allow get, delete: if owner();
       allow create, update: if owner() && valid(request.resource.data);
     }
+
+    // ---- the caravan: nothing here is public, and nothing can be listed by others ----
+    function named(d) { return d.name is string && d.name.size() > 0 && d.name.size() <= 24; }
+
+    // What friends see of a player. Only the people on the list can read it.
+    match /cards/{uid} {
+      function mine() { return request.auth != null && request.auth.uid == uid; }
+      function valid(d) {
+        return d.keys().hasOnly(['name', 'code', 'friends', 'dist', 'gen']) && d.keys().hasAll(['name', 'code', 'friends', 'dist', 'gen'])
+          && named(d) && d.code is string && d.code.size() == 10
+          && d.friends is list && d.friends.size() <= 10 && d.friends.join(',').size() < 1500
+          && d.dist is int && d.dist >= 0 && d.dist <= 80000
+          && d.gen is int && d.gen >= 1 && d.gen < 1000000;
+      }
+      allow get: if mine() || (request.auth != null && request.auth.uid in resource.data.friends);
+      allow create, update: if mine() && valid(request.resource.data);
+      allow delete: if mine();
+    }
+
+    // Invitation codes. Someone who has a code can see whose it is.
+    match /codes/{code} {
+      function valid(d) { return d.keys().hasOnly(['uid', 'name']) && d.uid == request.auth.uid && named(d) && code.matches('^[A-HJ-NP-Z2-9]{10}$'); }
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && valid(request.resource.data);
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid && valid(request.resource.data);
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
+    // Requests, gifts and thanks. At most one gift and one thank you a day from each friend: the day is in the name.
+    match /inbox/{uid}/items/{id} {
+      function me() { return request.auth.uid; }
+      function today() { return string(int(request.time.toMillis() / 86400000)); }
+      function friend() { return me() in get(/databases/$(database)/documents/cards/$(uid)).data.friends; }
+      function valid(d) {
+        return d.keys().hasOnly(['from', 'name', 'kind']) && d.from == me() && me() != uid && named(d)
+          && ((d.kind == 'hello' && id == 'hello_' + me() && exists(/databases/$(database)/documents/cards/$(uid)))
+            || (d.kind in ['rain', 'wind', 'story'] && id == 'gift_' + me() + '_' + today() && friend())
+            || (d.kind == 'thanks' && id == 'thanks_' + me() + '_' + today() && friend()));
+      }
+      allow read: if request.auth != null && me() == uid;
+      allow delete: if request.auth != null && (me() == uid || resource.data.from == me());
+      allow create, update: if request.auth != null && valid(request.resource.data);
+    }
   }
 }
