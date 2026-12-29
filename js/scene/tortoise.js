@@ -59,7 +59,7 @@ export class Tortoise {
       for (let k = 0; k < 8; k++) up.push(part(ico(.26), '#6f6d55', { p: [Math.cos(k * 2.1) * 1.12, -.2 - (k % 4) * .38, Math.sin(k * 2.1) * 1.12], s: [1, 1, 1], seed: k }));
       const thigh = new T.Mesh(merge(up), MAT); hip.add(thigh);
       const knee = new T.Group(); knee.position.y = -1.5; hip.add(knee);
-      const lo = [part(cyl(1.13, 1.36, 1.65, 10), '#7f7d63', { p: [0, -.76, 0], jit: .05, seed: i + 5 })];
+      const lo = [part(cyl(1.13, 1.36, 1.65, 10), '#7f7d63', { p: [0, -.76, 0], jit: .05, seed: i + 5 }), part(ico(1.17, 1), '#86846a', { jit: .03, seed: i + 9 })];
       for (let k = -1; k < 2; k++) lo.push(part(cone(.3, .55, 5), '#e8dcc0', { p: [1.27, -1.38, k * .6], r: [0, 0, -1.35] }));
       const shin = new T.Mesh(merge(lo), MAT); knee.add(shin);
       thigh.castShadow = shin.castShadow = true;

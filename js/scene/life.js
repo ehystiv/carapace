@@ -36,8 +36,8 @@ export class Birds {
     this.mat = new T.MeshBasicMaterial({ color: '#2a2436', side: T.DoubleSide, transparent: true, opacity: .8 }); this.root = new T.Group(); scene.add(this.root); this.root.visible = false; this.wait = 6; const L = wing(1), R = wing(-1);
     this.list = Array.from({ length: n }, (_, i) => { const g = new T.Group(), a = new T.Mesh(L, this.mat), b = new T.Mesh(R, this.mat); g.add(a, b); this.root.add(g); const k = Math.ceil(i / 2), s = i % 2 ? 1 : -1; return { g, a, b, x: -k * 1.5 + Math.random() * .6, y: Math.random() * .8, z: k * s * 1.2, w: Math.random() * 6 }; });
   }
-  update(dt, t, dir) {
-    if (!this.root.visible) { if ((this.wait -= dt) > 0) return; this.root.visible = true; this.d = Math.random() < .6 ? dir : -dir; this.x = -70 * this.d; this.h = 15 + Math.random() * 8; this.z = -30 - Math.random() * 18; this.v = 7 + Math.random() * 3; }
+  update(dt, t, dir, eye) {
+    if (!this.root.visible) { if ((this.wait -= dt) > 0) return; this.root.visible = true; this.d = Math.random() < .6 ? dir : -dir; this.x = -70 * this.d; this.h = 15 + Math.random() * 8; this.z = (30 + Math.random() * 18) * (eye.z < 0 ? 1 : -1); this.v = 7 + Math.random() * 3; }
     this.x += this.d * this.v * dt; this.root.position.set(this.x, this.h + Math.sin(t * .4) * 1.4, this.z); this.root.rotation.y = this.d > 0 ? 0 : Math.PI;
     for (const b of this.list) { const glide = Math.sin(t * .5 + b.w) > .55, f = glide ? .18 : Math.sin(t * 7.5 + b.w) * .75; b.a.rotation.x = -f; b.b.rotation.x = f; b.g.position.set(b.x + Math.sin(t * .6 + b.w) * .5, b.y + (glide ? 0 : -Math.cos(t * 7.5 + b.w) * .12), b.z); }
     if (this.x * this.d > 75) { this.root.visible = false; this.wait = 25 + Math.random() * 50; }
@@ -81,31 +81,31 @@ export class Rain {
   constructor(scene, n = 900, rings = 44) {
     this.wet = 0; this.t = 0; this.due = 0;
     const base = new Float32Array(n * 12), corner = new Float32Array(n * 8), seed = new Float32Array(n * 4), index = [];
-    for (let i = 0; i < n; i++) { const x = Math.random() * 64, y = Math.random() * 30, z = Math.random() * 46 - 28, s = Math.random(); for (let k = 0; k < 4; k++) { base.set([x, y, z], (i * 4 + k) * 3); corner.set([k % 2 ? 1 : -1, k < 2 ? 0 : 1], (i * 4 + k) * 2); seed[i * 4 + k] = s; } index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); }
+    for (let i = 0; i < n; i++) { const x = Math.random() * 64, y = Math.random() * 30, z = Math.random() * 60 - 30, s = Math.random(); for (let k = 0; k < 4; k++) { base.set([x, y, z], (i * 4 + k) * 3); corner.set([k % 2 ? 1 : -1, k < 2 ? 0 : 1], (i * 4 + k) * 2); seed[i * 4 + k] = s; } index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(base, 3)); g.setAttribute('corner', new T.BufferAttribute(corner, 2)); g.setAttribute('seed', new T.BufferAttribute(seed, 1)); g.setIndex(index);
     this.slant = -.11; this.drift = 0; this.u = { uT: { value: 0 }, uShift: { value: 0 }, uSlant: { value: -.11 }, uWet: { value: 0 }, tint: { value: new T.Color('#d3efff') } };
     this.drops = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: this.u,
       vertexShader: `attribute vec2 corner; attribute float seed; uniform float uT, uShift, uSlant, uWet; varying float vA;
         void main(){ float speed=23.+seed*9.; vec3 p; p.y=mod(position.y-uT*speed,30.); p.x=mod(position.x+uShift,64.)-32.; p.z=position.z;
         vec3 fall=normalize(vec3(uSlant*27.,-speed,0.)), side=normalize(cross(fall,cameraPosition-p)); float len=1.1+seed*1.1; p+=-fall*corner.y*len+side*corner.x*(.02+seed*.016);
-        vA=step(seed,uWet)*(1.-corner.y)*(.3+seed*.4)*smoothstep(0.,.35,p.y); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+        vA=step(seed,uWet)*(1.-corner.y)*(.3+seed*.4)*smoothstep(0.,.35,p.y)*smoothstep(3.,11.,distance(p,cameraPosition)); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
       fragmentShader: 'uniform vec3 tint; varying float vA; void main(){ if(vA<.01) discard; gl_FragColor=vec4(tint,vA);\n#include <colorspace_fragment>\n}' }));
     this.drops.frustumCulled = false; this.drops.renderOrder = 4;
     const ring = new T.RingGeometry(.78, 1, 14); ring.rotateX(-Math.PI / 2);
     this.rings = new T.InstancedMesh(ring, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }), rings); this.rings.frustumCulled = false; this.rings.renderOrder = 2;
     this.spots = Array.from({ length: rings }, () => ({ t: 9, x: 0, y: 0, z: 0, k: 1 })); this.next = 0; this.m = new T.Matrix4(); this.c = new T.Color();
     this.clouds = new T.Group(); const R = rng(12), dark = ['#8d8fae', '#9b9cba', '#7f82a3'];
-    for (let i = 0; i < 6; i++) { const parts = []; for (let k = 0; k < 6; k++) parts.push(part(ico(1.5 + R() * 1.5, 1), dark[k % 3], { p: [(k - 2.5) * 1.9, R() * 1.1, R() * 2 - 1], s: [1.25, .62, 1], jit: .02, top: '#c6c4d8' })); const m = new T.Mesh(merge(parts), MAT); m.userData = { x: (i - 2.5) * 11, y: 16.5 + R() * 2.6, z: -13 - R() * 11, w: R() * 6, k: .8 + R() * .5 }; this.clouds.add(m); }
+    for (let i = 0; i < 16; i++) { const parts = []; for (let k = 0; k < 6; k++) parts.push(part(ico(1.5 + R() * 1.5, 1), dark[k % 3], { p: [(k - 2.5) * 1.9, R() * 1.1, R() * 2 - 1], s: [1.25, .62, 1], jit: .02, top: '#c6c4d8' })); const m = new T.Mesh(merge(parts), MAT); const a = (i + R() * .5) / 16 * 6.283, far = 1 + (i % 2) * .4 + R() * .15; m.userData = { x: Math.cos(a) * 21 * far, y: 16.5 + R() * 2.6, z: Math.sin(a) * 15 * far, w: R() * 6, k: .8 + R() * .5, s: 1 }; m.rotation.y = Math.PI / 2 - Math.atan2(Math.sin(a) / 15, Math.cos(a) / 21); this.clouds.add(m); }
     this.root = new T.Group(); this.root.add(this.drops, this.rings, this.clouds); this.root.visible = false; scene.add(this.root);
   }
-  /** `land(x, z)` gives the height where a drop lands. */
-  update(dt, move, on, land, wind = 0) {
+  /** `land(x, z)` gives the height where a drop lands; `eye` is the camera: clouds close all around, but open up between her and who is looking. */
+  update(dt, move, on, land, wind = 0, eye = null) {
     this.wet += Math.sign(on - this.wet) * Math.min(Math.abs(on - this.wet), dt / (on ? 1.6 : 2.6)); const w = this.wet; this.root.visible = w > .001; if (!this.root.visible) return;
     const fast = dt * (1 + Math.abs(wind) * .3); this.t += fast; this.slant += ((wind ? wind * .62 : -.11) - this.slant) * Math.min(1, dt * 1.5); this.drift = (this.drift + this.slant * 27 * fast - move) % 64; this.u.uT.value = this.t; this.u.uShift.value = this.drift + 64; this.u.uSlant.value = this.slant; this.u.uWet.value = w * w;
     this.due += dt * 75 * w * w; while (this.due > 1) { this.due--; const x = Math.random() * 40 - 20, z = Math.random() * 28 - 15, s = this.spots[this.next]; this.next = (this.next + 1) % this.spots.length; Object.assign(s, { t: 0, x, z, y: land(x, z) + .1, k: .28 + Math.random() * .3 }); }
     this.spots.forEach((s, i) => { s.t += dt * 1.9; s.x -= move; const l = Math.min(1, s.t), r = l < 1 ? s.k * (.2 + l) : 0; this.m.makeScale(r, 1, r).setPosition(s.x, s.y, s.z); this.rings.setMatrixAt(i, this.m); this.rings.setColorAt(i, this.c.setRGB(.42, .5, .56).multiplyScalar((1 - l) * (1 - l))); });
     this.rings.instanceMatrix.needsUpdate = true; this.rings.instanceColor.needsUpdate = true;
-    const e = w * w * (3 - 2 * w); for (const m of this.clouds.children) { const u = m.userData; m.position.set(u.x + Math.sin(this.t * .12 + u.w) * 1.8 + this.slant * 5, u.y + (1 - e) * 13 + Math.sin(this.t * .4 + u.w) * .25, u.z); m.scale.setScalar(u.k * (.35 + .65 * e)); }
+    const e = w * w * (3 - 2 * w); for (const m of this.clouds.children) { const u = m.userData; m.position.set(u.x + Math.sin(this.t * .12 + u.w) * 1.8 + this.slant * 5, u.y + (1 - e) * 13 + Math.sin(this.t * .4 + u.w) * .25, u.z); const side = eye ? (u.x * eye.x + u.z * eye.z) / (Math.hypot(u.x, u.z) * Math.hypot(eye.x, eye.z) || 1) : -1, want = side < .1 ? 1 : side > .45 ? 0 : (.45 - side) / .35; u.s += (want - u.s) * Math.min(1, dt * 5); m.visible = u.s > .02; m.scale.setScalar(u.k * (.35 + .65 * e) * u.s); }
   }
 }
 
@@ -114,7 +114,7 @@ const LEAVES = [['#d8c7c4', '#a5938f'], ['#e8a860', '#c26f43'], ['#9fc27c', '#d9
 export class Wind {
   constructor(scene, ribbons = 15, leaves = 70) {
     this.gust = 0; this.t = 0; this.scroll = 0; const SEG = 84, pos = [], along = [], seed = [], index = [];
-    for (let i = 0; i < ribbons; i++) { const p = [Math.random() * 90, 1.2 + Math.random() * 14, Math.random() * 34 - 24], s = Math.random(), b = i * (SEG + 1) * 2; for (let k = 0; k <= SEG; k++) for (const e of [-1, 1]) { pos.push(...p); along.push(k / SEG, e); seed.push(s); } for (let k = 0; k < SEG; k++) { const a = b + k * 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    for (let i = 0; i < ribbons; i++) { const p = [Math.random() * 90, 1.2 + Math.random() * 14, Math.random() * 50 - 25], s = Math.random(), b = i * (SEG + 1) * 2; for (let k = 0; k <= SEG; k++) for (const e of [-1, 1]) { pos.push(...p); along.push(k / SEG, e); seed.push(s); } for (let k = 0; k < SEG; k++) { const a = b + k * 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('along', new T.Float32BufferAttribute(along, 2)); g.setAttribute('seed', new T.Float32BufferAttribute(seed, 1)); g.setIndex(index);
     this.u = { uT: { value: 0 }, uScroll: { value: 0 }, uGust: { value: 0 }, uDir: { value: 1 } };
     this.lines = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: this.u,
@@ -122,12 +122,12 @@ export class Wind {
         vec3 path(float s){ float len=9.+seed*9., head=mod(position.x+uT*(17.+seed*11.)-uScroll*uDir,90.)-45., x=head-s*len, a=6.283*smoothstep(.3,.62,s), r=(.5+seed*.9)*step(.45,seed);
           return vec3((x-sin(a)*r)*uDir, position.y+sin(x*.22+seed*40.)*.8+(1.-cos(a))*r, position.z+sin(x*.16+seed*20.)*1.1+a*.08*r); }
         void main(){ vec3 p=path(along.x), q=path(along.x+.012)-p; vec3 side=normalize(cross(q,cameraPosition-p)); p+=side*along.y*(.035+seed*.04)*sin(along.x*3.1416);
-          vA=uGust*sin(along.x*3.1416)*(.28+seed*.34)*smoothstep(45.,34.,abs(p.x)); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+          vA=uGust*sin(along.x*3.1416)*(.28+seed*.34)*smoothstep(45.,34.,abs(p.x))*smoothstep(5.,16.,distance(p,cameraPosition)); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
       fragmentShader: 'varying float vA; void main(){ if(vA<.01) discard; gl_FragColor=vec4(1.,.99,.95,vA);\n#include <colorspace_fragment>\n}' }));
     this.lines.frustumCulled = false; this.lines.renderOrder = 5;
     const leaf = new T.BufferGeometry(); leaf.setAttribute('position', new T.Float32BufferAttribute([-.24, 0, 0, 0, .03, .1, .24, 0, 0, -.24, 0, 0, .24, 0, 0, 0, .03, -.1], 3)); leaf.computeVertexNormals();
     this.leaves = new T.InstancedMesh(leaf, new T.MeshBasicMaterial({ side: T.DoubleSide }), leaves); this.leaves.frustumCulled = false; this.region = -1;
-    this.list = Array.from({ length: leaves }, () => ({ x: Math.random() * 60 - 30, y: Math.random() * 13 + .5, z: Math.random() * 32 - 20, v: 9 + Math.random() * 8, w: Math.random() * 6.3, s: .7 + Math.random() * .8 }));
+    this.list = Array.from({ length: leaves }, () => ({ x: Math.random() * 60 - 30, y: Math.random() * 13 + .5, z: Math.random() * 38 - 19, v: 9 + Math.random() * 8, w: Math.random() * 6.3, s: .7 + Math.random() * .8 }));
     this.m = new T.Matrix4(); this.q = new T.Quaternion(); this.e = new T.Euler(); this.p = new T.Vector3(); this.k = new T.Vector3(); this.c = new T.Color();
     this.root = new T.Group(); this.root.add(this.lines, this.leaves); this.root.visible = false; scene.add(this.root);
   }

@@ -38,7 +38,7 @@ export class Stage {
     this.garden = new T.Group(); this.pet.body.add(this.garden); this.items = GARDEN.map(() => []); this.blades = []; this.pops = [];
     this.keepers = []; this.stride = .3; this.t = 0; this.size = 1; this.dir = 1; this.swim = false; this.dip = 0;
     this.orbit = { a: .35, h: .17, d: 29, ta: .35, th: .17, td: 29, idle: 0 };
-    this.fx = []; this.motes = new Motes(this.scene, low ? 180 : 460); this.birds = new Birds(this.scene); this.prints = new Prints(this.scene); this.egg = new Egg(this.scene); this.shower = new Rain(this.scene, low || matchMedia('(prefers-reduced-motion: reduce)').matches ? 260 : 900, low ? 18 : 44); this.wind = new Wind(this.scene, low ? 6 : 15, low ? 22 : 70); this.swing = 0; this.bells = []; this.flying = []; this.pods = []; this.lifeT = 0; this.shotK = 6; this.makeFx(); this.makeSpirit(); this.controls(); this.shift = { x: 0, y: 0 }; this.resize();
+    this.fx = []; this.motes = new Motes(this.scene, low ? 180 : 460); this.birds = new Birds(this.scene); this.prints = new Prints(this.scene); this.egg = new Egg(this.scene); this.shower = new Rain(this.scene, low || matchMedia('(prefers-reduced-motion: reduce)').matches ? 320 : 1150, low ? 18 : 44); this.wind = new Wind(this.scene, low ? 8 : 20, low ? 24 : 80); this.swing = 0; this.bells = []; this.flying = []; this.pods = []; this.lifeT = 0; this.shotK = 6; this.makeFx(); this.makeSpirit(); this.controls(); this.shift = { x: 0, y: 0 }; this.resize();
     this.warm = new T.PointLight('#ffb765', 60, 16, 1.8); this.pet.lantern.add(this.warm); this.warm.position.y = -.7;
   }
   // ---- content ----
@@ -116,7 +116,7 @@ export class Stage {
     this.pods.forEach(p => { const k = (t * .13 + p.o) % 1.9; p.g.visible = k < 1; const j = Math.sin(k * Math.PI); p.g.position.set(p.x + k * 11, -2.6 + j * 7.5, p.z); p.g.rotation.set(0, Math.PI * 0, (0.5 - k) * 1.9); if ((k < .12 || (k > .82 && k < 1)) && Math.random() < .5) M.ring(p.x + k * 11, 0, p.z, 3, { speed: 2, up: 5, life: 1.2, size: .8, g: -6, color: '#ffffff', alpha: .7 }); });
     if (this.egg.update(dt)) { this.pet.root.visible = true; M.ring(0, 1.3, 0, 40, { speed: 4, up: 5, life: 1.7, size: .3, g: -4, color: '#ffe2a0' }); this.pet.happy = 2.5; setTimeout(() => this.onHatched?.(), 1500); }
     if (this.egg.root.visible && this.egg.open) { this.egg.root.position.x -= move; if (this.egg.root.position.x < -30) this.egg.root.visible = false; } else this.egg.root.position.set(0, 0, 0);
-    this.birds.mat.opacity = .75; this.birds.update(dt, t, this.dir); this.prints.update(dt, move); M.points.material.uniforms.px.value = this.h * this.ratio / (2 * Math.tan(this.camera.fov * Math.PI / 360)); M.update(dt, move, this.wind.gust * 5 * this.dir);
+    this.birds.mat.opacity = .75; this.birds.update(dt, t, this.dir, this.camera.position); this.prints.update(dt, move); M.points.material.uniforms.px.value = this.h * this.ratio / (2 * Math.tan(this.camera.fov * Math.PI / 360)); M.update(dt, move, this.wind.gust * 5 * this.dir);
   }
   /** Wind at her back: everything light goes with it. */
   blow(dt, move, on) {
@@ -125,7 +125,7 @@ export class Stage {
   }
   /** Rain over the garden: darker sky, drops that bounce on the shell. */
   pour(dt, move, on) {
-    const W = this.world, S = this.shower; S.update(dt, move, on ? 1 : 0, (x, z) => { const y = W.heightAt(x, z); return W.water.visible ? Math.max(y, W.level + .08) : y; }, this.wind.gust * this.dir);
+    const W = this.world, S = this.shower; S.update(dt, move, on ? 1 : 0, (x, z) => { const y = W.heightAt(x, z); return W.water.visible ? Math.max(y, W.level + .08) : y; }, this.wind.gust * this.dir, this.camera.position);
     const w = S.wet; if (w < .001) return; const u = W.sky.material.uniforms, grey = this.grey ??= new T.Color('#6d7394');
     for (const k of ['top', 'mid', 'low']) u[k].value.lerp(grey, w * .38); u.sunCol.value.multiplyScalar(1 - w * .45); u.stars.value *= 1 - w * .8; u.aurora.value *= 1 - w * .5;
     W.sun.intensity *= 1 - w * .34; W.back.intensity *= 1 - w * .3; this.scene.fog.color.lerp(grey, w * .3); this.scene.fog.near *= 1 - w * .2; this.scene.fog.far *= 1 - w * .14;
