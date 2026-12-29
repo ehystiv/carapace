@@ -30,6 +30,7 @@ export const regionAt = dist => {
   return r;
 };
 
+export const shellBonus = s => 1 + B.unitDew * s.own.reduce((a, b) => a + b, 0);
 /** All multipliers that follow from the current state. */
 export function derive(s) {
   const L = s.legacy, region = regionAt(s.dist);
@@ -45,7 +46,8 @@ export function derive(s) {
   const gardeners = 1 + B.gardener * s.roles.gardener * work;
   const guides = 1 + B.guide * s.roles.guide * work;
 
-  m.dew *= Math.pow(SONG.rain.step, s.songs.rain) * Math.pow(1.6, L.roots) * gardeners
+  const shell = shellBonus(s); // every thing on the shell helps all the others
+  m.dew *= shell * Math.pow(SONG.rain.step, s.songs.rain) * Math.pow(1.6, L.roots) * gardeners
     * (1 + B.memoryPassive * s.memTotal) * (1 + B.achievementDew * s.ach.length) * Math.pow(B.pearlDew, s.pearls);
   m.speed *= (1 + SONG.pace.step * s.songs.pace) * (1 + 0.14 * L.legs) * guides * Math.pow(B.pearlSpeed, s.pearls);
   if (L.trail && s.dist < s.record / 2) m.speed *= 1 + 0.75 * L.trail;
@@ -56,17 +58,18 @@ export function derive(s) {
   for (const b of s.buffs) { if (b.k === 'dew') buffDew *= b.m; else buffSpeed *= b.m; }
 
   const mile = B.milestoneMult + 0.1 * L.graft;
-  const rates = PRODUCERS.map((p, i) => {
+  const raw = PRODUCERS.map((p, i) => {
     let r = p.rate * s.own[i] * m.dew;
     for (const at of B.milestones) { if (s.own[i] >= at) r *= mile; else break; }
     for (let k = i * 3; k < i * 3 + 3; k++) if (s.upg[UPGRADES[k].id]) r *= UPGRADES[k].mult;
     return r;
   });
-  const base = rates.reduce((a, b) => a + b, 0);
+  const base = raw.reduce((a, b) => a + b, 0);
+  const rates = raw.map((r, i) => r / shell + base / shell * B.unitDew * s.own[i]); // a kind also gets credit for the bonus its things give
   const dps = base * buffDew;
   const handLvl = s.songs.hands;
   return {
-    region, mult: m, rates, dps, baseDps: base, buffDew, buffSpeed,
+    region, mult: m, raw, rates, shell, dps, baseDps: base, buffDew, buffSpeed,
     speed: s.sea ? 0 : B.speedBase * (1 + B.vigourStep * s.vigour) * m.speed * buffSpeed,
     storyRate: s.roles.teller * B.storyRate * m.story * work,
     tap: (B.tapBase + dps * (B.tapShare + 0.01 * handLvl)) * m.tap,
@@ -95,7 +98,7 @@ export function dewParts(s) {
   const L = s.legacy, found = foundParts(s, 'dew');
   return [
     ['memories', 1 + B.memoryPassive * s.memTotal], ['pearls', Math.pow(B.pearlDew, s.pearls)], ['roots', Math.pow(1.6, L.roots)],
-    ['feats', 1 + B.achievementDew * s.ach.length], ...found,
+    ['feats', 1 + B.achievementDew * s.ach.length], ['shell', shellBonus(s)], ...found,
     ['gardeners', 1 + B.gardener * s.roles.gardener * (1 + SONG.work.step * s.songs.work)], ['rain', Math.pow(SONG.rain.step, s.songs.rain)],
   ];
 }
@@ -246,14 +249,15 @@ function achieved(s, a, d) {
 export function bestBuy(s, garden = true, upgrades = true, d = derive(s)) {
   const g = B.growth, mile = B.milestoneMult + 0.1 * s.legacy.graft; let best = null;
   const offer = (cost, gain, buy) => { if (!(gain > 0)) return; const time = cost / gain + Math.max(0, cost - s.dew) / Math.max(d.dps, 1e-9); if (!best || time < best.time) best = { cost, buy, time }; };
+  const gain = (more, n) => { const k = B.unitDew * n / d.shell; return more * (1 + k) + d.baseDps * k; };
   if (garden) PRODUCERS.forEach((p, i) => {
     if (d.region < p.region) return;
     const own = s.own[i], first = p.cost * d.costMult * Math.pow(g, own), next = B.milestones.find(m => m > own);
-    let each = d.rates[i] / own; if (!own) { each = p.rate * d.mult.dew; for (let k = i * 3; k < i * 3 + 3; k++) if (s.upg[UPGRADES[k].id]) each *= UPGRADES[k].mult; }
-    if (next !== own + 1) offer(first, each, () => buyProducer(s, i, 1));
-    if (next) { const n = next - own; offer(first * (Math.pow(g, n) - 1) / (g - 1), each * (next * mile - own), () => buyProducer(s, i, n)); }
+    let each = d.raw[i] / own; if (!own) { each = p.rate * d.mult.dew; for (let k = i * 3; k < i * 3 + 3; k++) if (s.upg[UPGRADES[k].id]) each *= UPGRADES[k].mult; }
+    if (next !== own + 1) offer(first, gain(each, 1), () => buyProducer(s, i, 1));
+    if (next) { const n = next - own; offer(first * (Math.pow(g, n) - 1) / (g - 1), gain(each * (next * mile - own), n), () => buyProducer(s, i, n)); }
   });
-  if (upgrades) for (const u of UPGRADES) if (upgradeVisible(s, u)) offer(upgradeCost(s, u, d), d.rates[u.p] * (u.mult - 1), () => buyUpgrade(s, u.id));
+  if (upgrades) for (const u of UPGRADES) if (upgradeVisible(s, u)) offer(upgradeCost(s, u, d), d.raw[u.p] * (u.mult - 1), () => buyUpgrade(s, u.id));
   return best;
 }
 function automate(s) {

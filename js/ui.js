@@ -114,7 +114,7 @@ export class UI {
     if (turning(s)) return this.page_land(pg);
     const ups = UPGRADES.filter(u => E.upgradeVisible(s, u)).sort((a, b) => a.cost - b.cost);
     const seg = el(`<div class="head"><h3>${t('garden')}</h3><div class="seg" role="group" aria-label="${t('buyAmount')}">${[['1', '×1'], ['10', '×10'], ['next', t('next')], ['max', t('max')]].map(([k, n]) => `<button data-b="${k}" data-f="amt${k}" aria-pressed="${this.g.prefs.buy === k}">${n}</button>`).join('')}</div></div>`);
-    seg.onclick = e => { const k = e.target.dataset.b; if (k) { this.g.setPref('buy', k); this.refresh(true); } }; root.append(seg);
+    seg.onclick = e => { const k = e.target.dataset.b; if (k) { this.g.setPref('buy', k); this.refresh(true); } }; root.append(seg, el(`<p class="note">${t('gardenD')}</p>`));
     PRODUCERS.forEach((p, i) => {
       if (!this.visible(i)) return;
       if (!E.producerUnlocked(s, i)) { if (i && !E.producerUnlocked(s, i - 1)) return; root.append(el(`<div class="row locked"><img alt="" src="${this.g.icons[i] ?? ''}"><div><h4>${esc(pick(p.n))}</h4><p>${t('unlockAt', this.place(p.region))}</p></div></div>`)); return; }

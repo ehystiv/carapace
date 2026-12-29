@@ -20,6 +20,7 @@ test('content is consistent and bilingual', () => {
 
 test('texts quote the real numbers', () => {
   assert.match(TEXT.eggPassive[0], new RegExp(`\\+${B.memoryPassive * 100}%`));
+  assert.match(TEXT.gardenD[1], new RegExp(`\\+${B.unitDew * 100}%`));
   assert.match(TEXT.featsD[0], new RegExp(`\\+${B.achievementDew * 100}%`));
   assert.match(TEXT.eggPearl[1], new RegExp(`×${B.pearlDew} .*×${B.pearlSpeed}`));
 });
@@ -109,4 +110,10 @@ test('automatic buying helps: it never falls behind a careful hourly visit', () 
 test('the gain that automatic buying expects is the real one', () => {
   const s = E.newGame(0); Object.assign(s, { gen: 3, dist: 2500, record: 2500, dew: 1e9, own: [24, 30, 49, 12, 0, 0, 0, 0, 0, 0] }); s.legacy.graft = 2;
   for (let k = 0; k < 60; k++) { const d = E.derive(s), dew = s.dew, x = E.bestBuy(s); if (x.cost > s.dew) break; assert.ok(x.buy()); near(dew - s.dew, x.cost, 1e-6); near(x.time, x.cost / (E.derive(s).baseDps - d.baseDps), 1e-6); }
+});
+
+test('every kind keeps its worth: shares add up, and the first kinds still matter late', () => {
+  const s = E.newGame(0); Object.assign(s, { dist: 2500, record: 2500, own: [170, 150, 130, 120, 96, 81, 60, 30, 0, 0] }); const d = E.derive(s);
+  near(d.rates.reduce((a, b) => a + b, 0), d.baseDps, 1e-9);
+  d.rates.slice(0, 8).forEach((r, i) => assert.ok(r / d.baseDps > .05, `${i}: ${r / d.baseDps}`));
 });

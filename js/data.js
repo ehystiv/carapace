@@ -6,6 +6,7 @@ export const BALANCE = {
   tapShare: 0.02,        // plus this share of one second of production
   milestones: [25, 50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 800, 900, 1000],
   milestoneMult: 2,
+  unitDew: 0.005,        // dew bonus for the whole garden, per thing on the shell of any kind
   growth: 1.15,          // garden cost growth per unit
   speedBase: 0.0075,      // leagues per second at vigour 0
   vigourStep: 0.09,      // additive speed per vigour level

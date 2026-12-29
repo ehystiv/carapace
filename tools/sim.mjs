@@ -35,7 +35,7 @@ function spend(s) {
     const d = E.derive(s);
     let best = null;
     for (const u of UPGRADES) if (E.upgradeVisible(s, u)) {
-      const c = E.upgradeCost(s, u, d), g = d.rates[u.p] * (u.mult - 1);
+      const c = E.upgradeCost(s, u, d), g = d.raw[u.p] * (u.mult - 1);
       const pay = c / g; if (!best || pay < best.pay) best = { pay, c, go: () => E.buyUpgrade(s, u.id) };
     }
     PRODUCERS.forEach((p, i) => {
