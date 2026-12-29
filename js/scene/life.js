@@ -75,3 +75,36 @@ export class Egg {
     return burst;
   }
 }
+
+/** Rain: streaks that fall in the shader, rings where they land, clouds that gather above. `wet` goes from 0 to 1. */
+export class Rain {
+  constructor(scene, n = 900, rings = 44) {
+    this.wet = 0; this.t = 0; this.scroll = 0; this.due = 0;
+    const base = new Float32Array(n * 12), corner = new Float32Array(n * 8), seed = new Float32Array(n * 4), index = [];
+    for (let i = 0; i < n; i++) { const x = Math.random() * 64, y = Math.random() * 30, z = Math.random() * 46 - 28, s = Math.random(); for (let k = 0; k < 4; k++) { base.set([x, y, z], (i * 4 + k) * 3); corner.set([k % 2 ? 1 : -1, k < 2 ? 0 : 1], (i * 4 + k) * 2); seed[i * 4 + k] = s; } index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(base, 3)); g.setAttribute('corner', new T.BufferAttribute(corner, 2)); g.setAttribute('seed', new T.BufferAttribute(seed, 1)); g.setIndex(index);
+    this.u = { uT: { value: 0 }, uScroll: { value: 0 }, uWet: { value: 0 }, tint: { value: new T.Color('#d3efff') } };
+    this.drops = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: this.u,
+      vertexShader: `attribute vec2 corner; attribute float seed; uniform float uT, uScroll, uWet; varying float vA;
+        void main(){ float speed=23.+seed*9.; vec3 p; p.y=mod(position.y-uT*speed,30.); p.x=mod(position.x-uScroll-uT*2.5+p.y*.11,64.)-32.; p.z=position.z;
+        vec3 fall=normalize(vec3(-.11,-1.,0.)), side=normalize(cross(fall,cameraPosition-p)); float len=1.1+seed*1.1; p+=-fall*corner.y*len+side*corner.x*(.02+seed*.016);
+        vA=step(seed,uWet)*(1.-corner.y)*(.3+seed*.4)*smoothstep(0.,.35,p.y); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+      fragmentShader: 'uniform vec3 tint; varying float vA; void main(){ if(vA<.01) discard; gl_FragColor=vec4(tint,vA);\n#include <colorspace_fragment>\n}' }));
+    this.drops.frustumCulled = false; this.drops.renderOrder = 4;
+    const ring = new T.RingGeometry(.78, 1, 14); ring.rotateX(-Math.PI / 2);
+    this.rings = new T.InstancedMesh(ring, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }), rings); this.rings.frustumCulled = false; this.rings.renderOrder = 2;
+    this.spots = Array.from({ length: rings }, () => ({ t: 9, x: 0, y: 0, z: 0, k: 1 })); this.next = 0; this.m = new T.Matrix4(); this.c = new T.Color();
+    this.clouds = new T.Group(); const R = rng(12), dark = ['#8d8fae', '#9b9cba', '#7f82a3'];
+    for (let i = 0; i < 6; i++) { const parts = []; for (let k = 0; k < 6; k++) parts.push(part(ico(1.5 + R() * 1.5, 1), dark[k % 3], { p: [(k - 2.5) * 1.9, R() * 1.1, R() * 2 - 1], s: [1.25, .62, 1], jit: .02, top: '#c6c4d8' })); const m = new T.Mesh(merge(parts), MAT); m.userData = { x: (i - 2.5) * 11, y: 16.5 + R() * 2.6, z: -13 - R() * 11, w: R() * 6, k: .8 + R() * .5 }; this.clouds.add(m); }
+    this.root = new T.Group(); this.root.add(this.drops, this.rings, this.clouds); this.root.visible = false; scene.add(this.root);
+  }
+  /** `land(x, z)` gives the height where a drop lands. */
+  update(dt, move, on, land) {
+    this.wet += Math.sign(on - this.wet) * Math.min(Math.abs(on - this.wet), dt / (on ? 1.6 : 2.6)); const w = this.wet; this.root.visible = w > .001; if (!this.root.visible) return;
+    this.t += dt; this.scroll += move; this.u.uT.value = this.t; this.u.uScroll.value = this.scroll; this.u.uWet.value = w * w;
+    this.due += dt * 75 * w * w; while (this.due > 1) { this.due--; const x = Math.random() * 40 - 20, z = Math.random() * 28 - 15, s = this.spots[this.next]; this.next = (this.next + 1) % this.spots.length; Object.assign(s, { t: 0, x, z, y: land(x, z) + .1, k: .28 + Math.random() * .3 }); }
+    this.spots.forEach((s, i) => { s.t += dt * 1.9; s.x -= move; const l = Math.min(1, s.t), r = l < 1 ? s.k * (.2 + l) : 0; this.m.makeScale(r, 1, r).setPosition(s.x, s.y, s.z); this.rings.setMatrixAt(i, this.m); this.rings.setColorAt(i, this.c.setRGB(.42, .5, .56).multiplyScalar((1 - l) * (1 - l))); });
+    this.rings.instanceMatrix.needsUpdate = true; this.rings.instanceColor.needsUpdate = true;
+    const e = w * w * (3 - 2 * w); for (const m of this.clouds.children) { const u = m.userData; m.position.set(u.x + Math.sin(this.t * .12 + u.w) * 1.8, u.y + (1 - e) * 13 + Math.sin(this.t * .4 + u.w) * .25, u.z); m.scale.setScalar(u.k * (.35 + .65 * e)); }
+  }
+}

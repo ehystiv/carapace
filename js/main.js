@@ -211,7 +211,7 @@ function loop(now) {
     if (!$('#dialog').open) { if (queue.length) queue.shift()(); else if (homePending) { const v = homePending; homePending = 0; save(); homecoming(v); } else if (seaPending) { seaPending = false; save(); ending(); } }
   }
   const d = E.derive(s);
-  stage?.frame(dt, { pace: Math.min(1, Math.log10(1 + d.speed * 3600 / 27) / 2) * (d.buffSpeed > 1 ? 1.3 : 1), resting: s.sea && !awake }); if (document.visibilityState === 'visible' && ms < 500) stage?.adapt(ms);
+  stage?.frame(dt, { pace: Math.min(1, Math.log10(1 + d.speed * 3600 / 27) / 2) * (d.buffSpeed > 1 ? 1.3 : 1), resting: s.sea && !awake, rain: started && !fading && d.buffDew > 1 }); if (document.visibilityState === 'visible' && ms < 500) stage?.adapt(ms);
   ui.count();
   if ((uiClock += dt) > .2) { uiClock = 0; ui.refresh(); }
   if ((dressClock += dt) > 1) { dressClock = 0; dress(); }
