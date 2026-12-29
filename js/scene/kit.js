@@ -32,9 +32,9 @@ export function part(geo, color, { p = [0, 0, 0], r = [0, 0, 0], s = 1, glow = 0
   return g;
 }
 
-export function merge(parts) {
+export function merge(parts, more = []) {
   const out = new T.BufferGeometry();
-  for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['glow', 1], ['leaf', 1]]) {
+  for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['glow', 1], ['leaf', 1], ...more]) {
     for (const g of parts) if (!g.attributes[name]) g.setAttribute(name, new T.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
     const len = parts.reduce((a, g) => a + g.attributes[name].array.length, 0), arr = new Float32Array(len);
     let o = 0; for (const g of parts) { arr.set(g.attributes[name].array, o); o += g.attributes[name].array.length; }
@@ -67,3 +67,21 @@ export function toon(opts = {}) {
   return m;
 }
 export const MAT = toon();
+
+/**
+ * Things standing on the land. A tall one that comes between the camera and the tortoise turns to glass, all of it at once.
+ * `spot`: x, top, z and radius of the thing (radius < 0: too low to hide anything). `uSee`: her centre as the camera sees it, and her size; `uWide`: how wide she looks.
+ */
+export const seeUniform = { value: new T.Vector4(0, 0, -30, 1) }, wideUniform = { value: 8 };
+export const PROP = toon({ transparent: true }); {
+  const base = PROP.onBeforeCompile;
+  PROP.onBeforeCompile = sh => {
+    base(sh); sh.uniforms.uSee = seeUniform; sh.uniforms.uWide = wideUniform;
+    sh.vertexShader = 'attribute vec4 spot; uniform vec4 uSee; uniform float uWide; varying float vClear;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vClear = 1.; if (spot.w > 0.) { vec3 o = (modelViewMatrix * vec4(spot.xyz, 1.)).xyz; float far = -uSee.z, z = max(-o.z, .5), k = far / z;
+        float x = abs(o.x * k - uSee.x) - spot.w * k - uWide * uSee.w, y = o.y * k - uSee.y + 5. * uSee.w;
+        vClear = 1. - .8 * smoothstep(3., 0., x) * smoothstep(0., 2., y) * smoothstep(1., 5., far - z - uSee.w * 3.); }`);
+    sh.fragmentShader = 'varying float vClear;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a *= vClear;');
+  };
+  PROP.customProgramCacheKey = () => 'prop';
+}

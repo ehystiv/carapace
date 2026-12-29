@@ -1,6 +1,6 @@
 // Puts everything on stage: tortoise, garden, keepers, spirit, camera and effects.
 import * as T from '../../vendor/three.min.js';
-import { MAT, glowUniform, windUniform, gustUniform, part, merge, ico, cone, ball, oct, cyl, dome, toon, hash } from './kit.js';
+import { MAT, seeUniform, wideUniform, glowUniform, windUniform, gustUniform, part, merge, ico, cone, ball, oct, cyl, dome, toon, hash } from './kit.js';
 import { GARDEN, millBlades, bellBody, keeper } from './models.js';
 import { Tortoise, shellPoint, shellHeight, STEP } from './tortoise.js';
 import { World } from './world.js';
@@ -190,6 +190,8 @@ export class Stage {
     c.position.set(1 + Math.sin(o.a) * Math.cos(o.h) * d, Math.max(1.4, y + Math.sin(o.h) * d), Math.cos(o.a) * Math.cos(o.h) * d); c.position.x += this.dir < 0 ? -2 : 0; c.lookAt(this.dir < 0 ? -1 : 1, y, -5 * this.dip);
     // keep the tortoise centred in the part of the canvas the panel does not cover
     const { x, y: sy } = this.shift; if (x || sy) c.setViewOffset(this.w, this.h, x / 2, sy / 2, this.w, this.h); else if (c.view) c.clearViewOffset();
+    // what stands in front of her becomes see-through
+    c.updateMatrixWorld(); const m = seeUniform.value, v = this.seen ??= new T.Vector3(); v.set(this.dir * 1.8 * this.size, 5 * this.size, 0).add(this.pet.root.position).applyMatrix4(c.matrixWorldInverse); m.set(v.x, v.y, v.z, this.size); wideUniform.value = 5.5 + 4 * Math.abs(Math.cos(o.a));
   }
   /** Lower the resolution when frames are slow, raise it again when there is room. */
   adapt(ms) { if (ms > 30) { this.slow++; this.fast = 0; } else { this.slow = Math.max(0, this.slow - .5); if (ms < 18) this.fast++; }

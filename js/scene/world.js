@@ -1,6 +1,6 @@
 // The land that scrolls past: terrain strips, props per region, sky and weather.
 import * as T from '../../vendor/three.min.js';
-import { part, merge, MAT, box, cyl, cone, ico, oct, torus, dome, hash, rng } from './kit.js';
+import { part, merge, MAT, PROP, box, cyl, cone, ico, oct, torus, dome, hash, rng } from './kit.js';
 import { GARDEN } from './models.js';
 
 // top/mid/low: sky; g1/g2: ground; sun: colour, strength; fill: strength of soft light; ui: accent for the interface
@@ -139,6 +139,7 @@ function growth(R) {
 
 // ---- chunks ------------------------------------------------------------
 const CW = 26, ZN = -96, ZF = 34, REST = [126, 112, 98, 86, 75, 65, 56, 48, 41]; // rows of land behind the camera
+const SPOT = [['spot', 4]];
 function buildChunk(index, b, bloom = 0, planted = null) {
   const pal = paletteOf(b, bloom), kinds = planted ? planted.map((n, i) => (n ? i : -1)).filter(i => i >= 0) : [], nx = 13, nz = 44, nb = REST.length, pos = [], col = [], R = rng(index * 71 + b * 13 + 5);
   const g1 = new T.Color(pal.g1), g2 = new T.Color(pal.g2), pa = new T.Color(pal.path), c = new T.Color(), x0 = index * CW;
@@ -153,7 +154,8 @@ function buildChunk(index, b, bloom = 0, planted = null) {
   geo.setAttribute('glow', new T.Float32BufferAttribute(new Float32Array(pos.length / 3), 1)); geo.computeVertexNormals(); geo.computeBoundingSphere();
   const group = new T.Group(), land = new T.Mesh(geo, MAT); land.receiveShadow = true; group.add(land);
   const parts = [], m = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
-  const put = (list, x, z, s, sink = .15) => { const y = ground(b, x0 + x, z, bloom); m.compose(new T.Vector3(x, y - sink, z), q.setFromAxisAngle(up, R() * 6.28), new T.Vector3(s, s, s)); for (const g of list) parts.push(g.applyMatrix4(m)); };
+  const put = (list, x, z, s, sink = .15) => { const y = ground(b, x0 + x, z, bloom); m.compose(new T.Vector3(x, y - sink, z), q.setFromAxisAngle(up, R() * 6.28), new T.Vector3(s, s, s)); let top = -99, r = 0; for (const g of list) { parts.push(g.applyMatrix4(m)); g.computeBoundingBox(); const bb = g.boundingBox; top = Math.max(top, bb.max.y); r = Math.max(r, bb.max.x - x, x - bb.min.x, bb.max.z - z, z - bb.min.z); }
+    const low = top - y < 1.7; for (const g of list) { const a = new Float32Array(g.attributes.position.count * 4); for (let i = 0; i < a.length; i += 4) { a[i] = x; a[i + 1] = top; a[i + 2] = z; a[i + 3] = low ? -1 : r * .8; } g.setAttribute('spot', new T.BufferAttribute(a, 4)); } };
   const n = [15, 13, 22, 26, 15, 22, 24, 9, 9][b];
   for (let i = 0; i < n; i++) { const z = R() < .22 ? 14.5 + R() * 11 : -9.5 - Math.pow(R(), 1.4) * 62, x = R() * CW; const y = ground(b, x0 + x, z, bloom), near = z > 10, g = R() < bloom * .75; if (g && y < -.4) continue; put(g ? growth(R) : PROPS[b](R, y), x, z, near ? .5 : .8 + R() * .5); }
   if (bloom) for (let i = 0; i < 16 * bloom; i++) { const x = R() * CW, z = (R() < .25 ? 1 : -1) * (7.5 + R() * 16); if (ground(b, x0 + x, z, bloom) > -.3) put(growth(R), x, z, z > 0 ? .5 : .8); }
@@ -162,12 +164,12 @@ function buildChunk(index, b, bloom = 0, planted = null) {
   for (let i = 0; i < 30; i++) { const z = (R() < .55 ? -1 : 1) * (5.2 + R() * R() * 16), x = R() * CW; if (ground(b, x0 + x, z, bloom) > -.35) put(R() < bloom * .8 ? growth(R).slice(0, 8) : COVER[b](R), x, z, z > 0 ? .75 : 1, .03); }
   // small gravel along the path
   for (let i = 0; i < 16; i++) { const z = (R() < .5 ? -1 : 1) * (5.5 + R() * 5), x = R() * CW; put([part(ico(.08 + R() * .2), pal.g1, { jit: .03, top: pal.g2, seed: i })], x, z, 1, 0); }
-  if (parts.length) { const pm = new T.Mesh(merge(parts), MAT); pm.castShadow = true; pm.receiveShadow = true; group.add(pm); }
+  if (parts.length) { const pm = new T.Mesh(merge(parts, SPOT), PROP); pm.renderOrder = -.5; pm.castShadow = true; pm.receiveShadow = true; group.add(pm); }
   // the far side, seen when the camera goes round: no shadows out there
   parts.length = 0; const Q = rng(index * 53 + b * 29 + 11), tall = index % 4 === 2;
   for (let i = 0; i < n * .7; i++) { const z = 54 + Math.pow(Q(), 1.3) * 58, x = Q() * CW, y = ground(b, x0 + x, z, bloom), g = Q() < bloom * .75; if (g && y < -.4) continue; put(g ? growth(Q) : PROPS[b](Q, y), x, z, .9 + Q() * .6); }
   if (tall) put(landmark(b, Q), 6 + Q() * 12, 92, 1, 1);
-  if (parts.length) { const far = new T.Mesh(merge(parts), MAT); group.add(far); }
+  if (parts.length) { const far = new T.Mesh(merge(parts, SPOT), PROP); far.renderOrder = -.5; group.add(far); }
   group.userData = { index, b, bloom, born: 9 };
   return group;
 }
