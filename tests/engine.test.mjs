@@ -90,3 +90,9 @@ test('the dew bonus list adds up to the real multiplier', () => {
   Object.assign(s, { memTotal: 40, memories: 3, pearls: 2, relics: RELICS.map((_, i) => i), ach: [0, 1, 2] }); s.legacy.roots = 4; s.songs.rain = 5; s.songs.work = 2; s.roles.gardener = 3;
   for (const fork of [0, 1]) for (const r of REGIONS) for (const c of [undefined, 0, 1]) { s.legacy.fork = fork; s.dist = r.at; const i = REGIONS.indexOf(r); if (r.routes && c != null) s.routes[i] = c; else delete s.routes[i]; const a = E.dewParts(s).reduce((x, y) => x * y[1], 1), b = E.derive(s).mult.dew; assert.ok(Math.abs(a / b - 1) < 1e-9, `${r.n[0]} ${a} ${b}`); }
 });
+
+test('the pace bonus list adds up to the real pace', () => {
+  const s = E.newGame(0); near(B.speedBase * E.speedParts(s).reduce((a, x) => a * x[1], 1), E.derive(s).speed);
+  Object.assign(s, { vigour: 12, pearls: 2, record: 5000, relics: RELICS.map((_, i) => i), buffs: [{ k: 'speed', m: 3, t: 9 }, { k: 'dew', m: 3, t: 9 }] }); s.legacy.legs = 4; s.legacy.trail = 2; s.songs.pace = 5; s.songs.work = 2; s.roles.guide = 3;
+  for (const fork of [0, 1]) REGIONS.forEach((r, i) => { for (const c of [undefined, 0, 1]) { s.legacy.fork = fork; s.dist = r.at; if (r.routes && c != null) s.routes[i] = c; else delete s.routes[i]; near(B.speedBase * E.speedParts(s).reduce((a, x) => a * x[1], 1), E.derive(s).speed); } });
+});

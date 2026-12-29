@@ -77,12 +77,25 @@ export function derive(s) {
   };
 }
 
+function foundParts(s, key) {
+  const region = regionAt(s.dist), routes = REGIONS[region].routes, of = list => list.reduce((a, x) => a * (x?.fx[key] ?? 1), 1);
+  return [['relics', of(s.relics.map(i => RELICS[i]))], ['road', routes ? of(s.legacy.fork ? routes : [routes[s.routes[region]]]) : 1]];
+}
+/** The same for the pace, vigour and wind included. Times `speedBase`, their product is `derive(s).speed`. */
+export function speedParts(s) {
+  const L = s.legacy;
+  return [
+    ['vigour', 1 + B.vigourStep * s.vigour], ['pearls', Math.pow(B.pearlSpeed, s.pearls)], ['legs', 1 + 0.14 * L.legs], ['trail', L.trail && s.dist < s.record / 2 ? 1 + 0.75 * L.trail : 1],
+    ...foundParts(s, 'speed'), ['guides', 1 + B.guide * s.roles.guide * (1 + SONG.work.step * s.songs.work)], ['pace', 1 + SONG.pace.step * s.songs.pace],
+    ['wind', s.buffs.reduce((a, b) => a * (b.k === 'speed' ? b.m : 1), 1)],
+  ];
+}
 /** What the permanent dew multiplier is made of: [name, factor]. Their product is `derive(s).mult.dew`. */
 export function dewParts(s) {
-  const region = regionAt(s.dist), routes = REGIONS[region].routes, L = s.legacy, dewOf = list => list.reduce((a, x) => a * (x?.fx.dew ?? 1), 1);
+  const L = s.legacy, found = foundParts(s, 'dew');
   return [
     ['memories', 1 + B.memoryPassive * s.memTotal], ['pearls', Math.pow(B.pearlDew, s.pearls)], ['roots', Math.pow(1.6, L.roots)],
-    ['feats', 1 + B.achievementDew * s.ach.length], ['relics', dewOf(s.relics.map(i => RELICS[i]))], ['road', routes ? dewOf(L.fork ? routes : [routes[s.routes[region]]]) : 1],
+    ['feats', 1 + B.achievementDew * s.ach.length], ...found,
     ['gardeners', 1 + B.gardener * s.roles.gardener * (1 + SONG.work.step * s.songs.work)], ['rain', Math.pow(SONG.rain.step, s.songs.rain)],
   ];
 }

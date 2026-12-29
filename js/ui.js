@@ -135,8 +135,7 @@ export class UI {
     for (const u of ups) { const row = el(`<div class="row"><img alt="" src="${this.g.icons[u.p] ?? ''}"><div><h4>${esc(pick(u.n))}</h4><p>${esc(t('improvesBy', pick(PRODUCERS[u.p].n), u.mult))}</p></div></div>`), b = this.btn('', 'u' + u.id, () => E.buyUpgrade(this.s, u.id) && 'buy'); row.append(b); root.append(row);
       pg.live.push((s, d) => { const c = E.upgradeCost(s, u, d); this.setBtn(b, fmt(c, true), t('dew'), c <= s.dew); }); }
     if (s.legacy.hands) this.autoBox(root, ['garden', 'autoGarden'], ['upgrades', 'autoUpgrades']);
-    const card = el(`<div class="card sums"><h4>${t('bonusDew')}</h4>${E.dewParts(s).map(([k]) => `<p><span>${sub('parts', k)}</span><b></b></p>`).join('')}<p class="total"><span>${t('bonusAll')}</span><b></b></p></div>`), lines = card.querySelectorAll('p'); root.append(card);
-    pg.live.push((s, d) => { E.dewParts(s).forEach(([, x], i) => { lines[i].hidden = x < 1.0001 && x > .9999; put(lines[i].lastChild, times(x)); }); put(lines[lines.length - 1].lastChild, times(d.mult.dew)); card.hidden = d.mult.dew < 1.0001; });
+    this.sums(pg, 'bonusDew', E.dewParts);
   }
   page_land(pg) {
     const root = pg.root, r = this.s.turn.r, top = el(`<div class="card"><h4>${deep(['was'])}</h4><p class="tale">${esc(deep(['places', r, 'w']))}</p><div class="meter"><i></i></div></div>`); root.append(el(`<h3>${esc(this.place(r))}</h3>`), top); pg.live.push(s => wide(top.querySelector('i'), s.turn.p * 100));
@@ -147,6 +146,11 @@ export class UI {
     }
     const k = el(`<div class="row text"><div><h4>${deep(['settle'])}</h4><p></p></div></div>`), b = this.btn('story', 'settle', () => settle(this.s) && (this.g.drop(0, 1 + this.s.turn.crew % 3), 'find')); k.append(b); root.append(k);
     pg.live.push(s => { put(k.querySelector('p'), deep(['settleD'], s.turn.crew)); this.setBtn(b, deep(['stay']), `${s.turn.stay}/${DEEP_BALANCE.perRegion}`, s.turn.crew > 0 && s.turn.stay < DEEP_BALANCE.perRegion); });
+  }
+  /** A card that lists every factor above 1, and their product. */
+  sums(pg, title, parts) {
+    const card = el(`<div class="card sums"><h4>${t(title)}</h4>${parts(this.s).map(([k]) => `<p><span>${sub('parts', k)}</span><b></b></p>`).join('')}<p class="total"><span>${t('bonusAll')}</span><b></b></p></div>`), lines = card.querySelectorAll('p'); pg.root.append(card);
+    pg.live.push(s => { let all = 1; parts(s).forEach(([, x], i) => { all *= x; lines[i].hidden = Math.abs(x - 1) < 1e-4; put(lines[i].lastChild, times(x)); }); put(lines[lines.length - 1].lastChild, times(all)); card.hidden = Math.abs(all - 1) < 1e-4; });
   }
   amount(i, d = E.derive(this.s)) { const s = this.s, b = this.g.prefs.buy; return b === 'max' ? E.maxAffordable(s, i, d) : b === 'next' ? E.toNextMilestone(s, i) : +b; }
   autoBox(root, ...rows) { const c = el(`<div class="card"><h4>${t('auto')}</h4></div>`); for (const [k, n] of rows) { const l = el(`<label class="check"><input type="checkbox" data-f="auto${k}" ${this.s.auto[k] ? 'checked' : ''}> ${t(n)}</label>`); l.firstChild.onchange = e => { this.s.auto[k] = e.target.checked; }; c.append(l); } root.append(c); }
@@ -171,6 +175,7 @@ export class UI {
         pg.live.push((s, d) => { put(n, String(s.roles[r.id])); m.disabled = !s.roles[r.id]; a.disabled = E.freeKeepers(s, d) <= 0; const w = 1 + .12 * s.songs.work;
           put(row.querySelector('p'), i === 2 ? `${pick(r.e)} ${fmt(d.storyRate * 60)}/min` : `${pick(r.e)} +${Math.round((i ? B.guide : B.gardener) * w * s.roles[r.id] * 100)}%`); }); });
     }
+    if (!s.sea) this.sums(pg, 'bonusPace', E.speedParts);
   }
   // ---- songs ----
   sig_songs(d) { return [this.s.gen, d.storyRate > 0].join(); }
