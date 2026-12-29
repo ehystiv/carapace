@@ -65,3 +65,7 @@ Facoltativo. Usa Firebase: accesso con Google e un documento Firestore per gioca
 | `tools/`, `tests/` | Server locale, simulatore, test |
 
 Librerie, incluse in `vendor/`: three.js r188 (MIT) e Firebase 13.5.1 (Apache 2.0). Firebase si carica solo per il salvataggio online. Caratteri: Alegreya e Alegreya Sans (OFL). Tutti i modelli 3D sono generati dal codice.
+
+## Licenza
+
+Il gioco ha licenza [MIT](LICENSE). Le librerie in `vendor/` e i caratteri in `fonts/` mantengono la propria licenza.

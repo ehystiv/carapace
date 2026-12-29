@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Carapace, a slow idle game about a giant tortoise walking to the sea",
+  "license": "MIT",
   "homepage": "https://carapace.ehystiv.dev",
   "repository": {
     "type": "git",
