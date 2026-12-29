@@ -22,6 +22,7 @@ const TOTAL = {
 const times = x => x < 1000 ? mult(x) : '×' + fmt(x);
 const memBonus = n => plus(B.memoryPassive * n);
 const ICON = {
+  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   band: '<svg viewBox="0 0 24 24"><path d="M2.500 17a5.500 5 0 0 1 11 0zM13.500 17c0-2 2.500-2.500 3 0M12 11.500a4.500 4.300 0 0 1 7.500 3.500h-3M20 14c.500-1.600 2.300-1.300 2 .400"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.200"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/></svg>',
   on: '<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg>',
@@ -228,6 +229,8 @@ export class UI {
     setTimeout(() => { x.remove(); this.nextToast(); }, this.waiting.length > 2 ? 3000 : 6000); this.nextToast();
   }
   float(text, x, y) { const f = $('#floats'); if (f.children.length > 24) return; const b = el(`<b style="left:${x + Math.random() * 24 - 12}px;top:${y - 14}px">${esc(text)}</b>`); f.append(b); setTimeout(() => b.remove(), 1100); }
+  /** Title and close button of the long menus: both stay in view. */
+  top(title) { return `<header><h2>${title}</h2><button class="round" data-v="ok" aria-label="${t('close')}">${ICON.x}</button></header>`; }
   dialog(html, cls = '', { sticky = false } = {}) {
     const d = $('#dialog'); if (d.open) d.close(); d.className = cls; d.innerHTML = html; d.oncancel = e => { if (sticky) e.preventDefault(); }; d.onclick = e => { if (e.target === d && !sticky) d.close(); }; d.showModal();
     return new Promise(done => { d.onclose = () => { if (!d.open) done(d.returnValue); }; /* the event of a dialog just replaced arrives late: skip it */ d.returnValue = ''; d.querySelectorAll('[data-v]').forEach(b => { b.onclick = () => d.close(b.dataset.v); }); });

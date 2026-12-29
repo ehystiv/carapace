@@ -138,15 +138,19 @@ async function homecoming(total) {
 }
 function settings() {
   const low = stage ? stage.low : !!prefs.low;
-  ui.dialog(`<h2>${t('settings')}</h2>
-    <div class="field"><span>${t('lang')}</span><div class="seg"><button data-l="0" aria-pressed="${!getLang()}">Italiano</button><button data-l="1" aria-pressed="${!!getLang()}">English</button></div></div>
-    <label class="field">${t('music')}<input type="range" min="0" max="1" step=".05" value="${prefs.music}" data-p="music"></label>
-    <label class="field">${t('sfx')}<input type="range" min="0" max="1" step=".05" value="${prefs.sfx}" data-p="sfx"></label>
-    <div class="field"><span>${t('quality')}<br><small class="note">${t('qNote')}</small></span><div class="seg"><button data-q="0" aria-pressed="${!low}">${t('qHigh')}</button><button data-q="1" aria-pressed="${low}">${t('qLow')}</button></div></div>
-    <h3>${t('save')}</h3><p class="note">${t('saveD')}</p><textarea aria-label="${t('paste')}" placeholder="${t('paste')}" spellcheck="false"></textarea><p class="status" role="status"></p>
-    <div class="actions" style="justify-content:flex-start;margin-top:4px"><button class="buy" data-a="export">${t('exportB')}</button><button class="buy" data-a="import">${t('importB')}</button><button class="plain" data-a="reset">${t('reset')}</button></div>
-    <div id="online"></div>
-    <p class="note" style="margin-top:18px">${t('credits')}</p><div class="actions"><button class="buy" data-v="ok">${t('close')}</button></div>`);
+  ui.dialog(`${ui.top(t('settings'))}
+    <section class="group">
+      <div class="field"><span>${t('lang')}</span><div class="seg"><button data-l="0" aria-pressed="${!getLang()}">Italiano</button><button data-l="1" aria-pressed="${!!getLang()}">English</button></div></div>
+      <label class="field">${t('music')}<input type="range" min="0" max="1" step=".05" value="${prefs.music}" data-p="music"></label>
+      <label class="field">${t('sfx')}<input type="range" min="0" max="1" step=".05" value="${prefs.sfx}" data-p="sfx"></label>
+      <div class="field"><span>${t('quality')}<small>${t('qNote')}</small></span><div class="seg"><button data-q="0" aria-pressed="${!low}">${t('qHigh')}</button><button data-q="1" aria-pressed="${low}">${t('qLow')}</button></div></div>
+    </section>
+    <section class="group" id="online" hidden></section>
+    <details class="group"><summary>${t('backup')}</summary><p class="note">${t('saveD')}</p><button class="buy second" data-a="export">${t('exportB')}</button>
+      <textarea aria-label="${t('paste')}" placeholder="${t('paste')}" spellcheck="false"></textarea><button class="buy second" data-a="import">${t('importB')}</button><p class="status" role="status"></p></details>
+    <details class="group"><summary>${t('wipe')}</summary><div class="field"><span>${t('reset')}<small>${t('resetD')}</small></span><button class="buy danger" data-a="reset">${t('wipeDo')}</button></div>
+      <div class="field" id="erase" hidden><span>${t('onErase')}<small>${t('onEraseS')}</small></span><button class="buy danger" data-o="erase">${t('wipeDo')}</button></div></details>
+    <p class="note foot">${t('credits')} ${link()}</p>`, 'menu');
   const d = $('#dialog'), box = d.querySelector('textarea'), say = x => { d.querySelector('.status').textContent = x; };
   d.querySelectorAll('[data-l]').forEach(b => { b.onclick = () => { game.setPref('lang', +b.dataset.l); setLang(prefs.lang); ui.build(); settings(); }; });
   d.querySelectorAll('[data-p]').forEach(i => { i.oninput = () => { game.setPref(i.dataset.p, +i.value); audio.start(); audio.levels(); ui.mute(); }; });
@@ -200,11 +204,11 @@ const askCopy = s => ui.dialog(`<h2>${t('onAsk')}</h2><p>${t('onAskD')}</p><div 
 const link = () => `<a href="privacy.html" target="_blank" rel="noopener">${t('onPrivacy')}</a>`;
 /** Fill the online part of the settings, if they are open. */
 function online() {
-  const o = $('#online'); if (!o || !cloud.on) return; const u = cloud.user;
-  o.innerHTML = `<h3>${t('online')}</h3>` + (u ? `<p class="note"><b class="who"></b><br>${t('on_' + cloud.status, new Date(cloud.savedAt).toLocaleTimeString(getLang() ? 'en' : 'it', { timeStyle: 'short' }))}</p><div class="actions left"><button class="buy" data-o="now">${t('onNow')}</button><button class="plain" data-o="out">${t('onOut')}</button><button class="plain" data-o="erase">${t('onErase')}</button></div><p class="note">${link()}</p>`
-    : `<p class="note">${cloud.status === 'wait' ? t('on_wait') : t('onD')}</p><div class="actions left"><button class="buy" data-o="in">${t('onIn')}</button></div>`);
+  const o = $('#online'); if (!o || !cloud.on) return; const u = cloud.user; o.hidden = false; $('#erase').hidden = !u;
+  o.innerHTML = `<h3>${t('online')}</h3>` + (u ? `<p class="note"><b class="who"></b><br>${t('on_' + cloud.status, new Date(cloud.savedAt).toLocaleTimeString(getLang() ? 'en' : 'it', { timeStyle: 'short' }))}</p><div class="pair"><button class="buy second" data-o="now">${t('onNow')}</button><button class="buy second" data-o="out">${t('onOut')}</button></div>`
+    : `<p class="note">${cloud.status === 'wait' ? t('on_wait') : t('onD')}</p><button class="buy" data-o="in">${t('onIn')}</button>`);
   if (u) o.querySelector('.who').textContent = u.email || u.displayName || '';
-  const act = (k, f) => { const b = o.querySelector(`[data-o=${k}]`); if (b) b.onclick = f; };
+  const act = (k, f) => { const b = $(`#dialog [data-o=${k}]`); if (b) b.onclick = f; };
   act('in', signIn); act('now', () => cloud.push()); act('out', () => cloud.signOut().catch(() => online())); act('erase', eraseOnline);
 }
 /** Say what will be stored before contacting Google. */
