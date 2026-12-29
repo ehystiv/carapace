@@ -203,6 +203,7 @@ dialog.menu { padding: 0 20px 20px; }
 .mate > div { flex: 1 1 96px; min-width: 0; } .mate b { overflow-wrap: anywhere; } .mate p { margin: 0; font-size: 15.5px; color: var(--soft); line-height: 1.25; }
 .mate i { width: 34px; } .mate i:empty { display: none; } .mate svg { width: 34px; height: 24px; display: block; fill: currentColor; }
 .mate .buy { min-width: 0; min-height: 44px; padding: 6px 16px; } .mate .plain { min-height: 44px; min-width: 44px; padding: 6px 10px; }
+.pick .wide { grid-column: 1 / -1; } .road .sign { position: absolute; top: 3px; width: 3px; height: 9px; margin-left: -1px; border-radius: 1px; background: currentColor; }
 .pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .pick .buy { min-width: 0; padding: 8px 6px; }
 .ask { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 12px 0; } .ask label { flex: 1 1 190px; font-weight: 700; } .ask input { display: block; width: 100%; box-sizing: border-box; min-height: 50px; margin-top: 4px; padding: 6px 12px; border-radius: 11px; border: 2px solid var(--line); background: var(--card); cursor: text; }
 @media (max-width: 460px) { .mate .buy { padding: 6px 12px; } .mate .away { padding: 6px 0; min-width: 32px; } .mate { gap: 8px; } }

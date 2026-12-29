@@ -27,6 +27,9 @@ export const BALANCE = {
   spiritMin: 100, spiritMax: 220, spiritLife: 22,
   bandDew: 0.05, bandSpeed: 0.05, bandMost: 5, // bonus per active friend in the caravan
   giftTime: 600, giftStories: 3600, thanksTime: 900, // seconds of rain or wind, of stories, and of dew for the sender
+  traceDew: 600, traceStories: 1800, traceMost: 3, // seconds of dew for who finds a trace, of stories for who left it, traces per player
+  guestTime: 28800, guestMost: 1, lentStories: 7200, // a visiting keeper stays 8 hours; the owner gets 2 hours of stories
+  tripStages: 25, tripMemory: 0.05, tripMin: 3, // weekly journey: stages for each active person, share of memories as a prize
   autoShare: 0.5, autoFeedShare: 0.12,
 };
 

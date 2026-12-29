@@ -2,13 +2,13 @@
 import { BALANCE as B, REGIONS, RELICS, ACHIEVEMENTS } from './data.js';
 import * as E from './engine.js';
 import * as store from './store.js';
-import { t, pick, fmt, dur, setLang, getLang, deep } from './text.js';
+import { t, sub, pick, fmt, dur, setLang, getLang, deep } from './text.js';
 import { turning, turned, beginTurn, owed, pour, DEEP_BALANCE } from './deep.js';
 import { UI, $, petName, fxText } from './ui.js';
 import { Audio } from './audio.js';
 import { Cloud } from './cloud.js';
-import { Band, ACTIVE, cleanCode } from './friends.js';
-import { Caravan } from './caravan.js';
+import { Band, ACTIVE, cleanCode, weekOf, trip } from './friends.js';
+import { Caravan, tint } from './caravan.js';
 
 const prefs = store.prefs(); setLang(prefs.lang);
 const loaded = store.load(), found = loaded.fresh ? NaN : loaded.state.last;
@@ -62,7 +62,7 @@ function tide() { // what the land looks like, and how high the water stands
   if (T && !T.done) w.planted[T.r] = T.here.map(n => +(n > 0));
   w.wantLevel = s.sea && !turned(s) ? -.5 - Math.min(1, s.shore / 1800) * 1.1 : -.5;
 }
-function dress(animate = true) { if (!stage) return; if (!fading) tide(); stage.setGarden(game.state.own, animate); stage.setKeepers(game.state.roles); }
+function dress(animate = true) { if (!stage) return; if (!fading) tide(); stage.setGarden(game.state.own, animate); stage.setKeepers(game.state.roles, turning(game.state) ? 0 : game.state.band.guests.length); }
 const nextSpirit = () => { game.state.spiritIn = (B.spiritMin + Math.random() * (B.spiritMax - B.spiritMin)) / E.derive(game.state).mult.spirit; };
 
 // ---- what the rules report -----------------------------------------------
@@ -71,6 +71,7 @@ function on(k, v) {
   if (k === 'relic') { ui.toast(`${t('foundRelic')}: ${pick(RELICS[v].n)}`, `${pick(RELICS[v].d)} ${fxText(RELICS[v].fx)}`); audio.play('find'); }
   if (k === 'ach') ui.toast(`${t('feat')}: ${pick(ACHIEVEMENTS[v].n)}`, ui.featText(ACHIEVEMENTS[v]));
   if (k === 'healed' && v > 0) { look(); ui.banner(deep(['healed'], deep(['places', v, 'n'])), deep(['healedD'])); audio.play('find'); stage?.celebrate(); }
+  if (k === 'back') ui.toast(t('guestBack', v.name), gained(v));
   if (k === 'home') homePending = v;
   if (k === 'sea') { if (v) seaPending = true; else { look(); ui.banner(ui.place(8), pick(REGIONS[8].d)); }; }
 }
@@ -81,7 +82,7 @@ async function comeBack(sum) {
   look(true); dress(false); ui.refresh();
   if (!sum) return;
   if (sum.small) { for (const [k, v] of sum.events) on(k, v); return; }
-  for (const [k, v] of sum.events) { if (k === 'sea' && v) seaPending = true; if (k === 'home') homePending = v; }
+  for (const [k, v] of sum.events) { if (k === 'sea' && v) seaPending = true; if (k === 'home') homePending = v; if (k === 'back') on(k, v); }
   if (sum.back != null) { const live = sum.events.filter(e => e[0] === 'healed').map(e => deep(['places', e[1], 'n'])); if (!homePending) queue.push(() => ui.dialog(`<h2>${t('away')}</h2><p>${deep(['away'], dur(sum.away))}</p><p class="big">${deep(['back'], fmt(sum.back))}</p>${live.map(x => `<p><b>${deep(['healed'], x)}</b></p>`).join('')}<div class="actions"><button class="buy" data-v="ok">${t('ok')}</button></div>`)); return; }
   const rel = sum.events.filter(e => e[0] === 'relic').map(e => pick(RELICS[e[1]].n)), reg = sum.events.filter(e => e[0] === 'region').map(e => pick(REGIONS[e[1]].n)), found = [...reg, ...rel];
   queue.push(() => ui.dialog(`<h2>${t('away')}</h2><p>${t('awayD', dur(sum.away))}</p>${sum.away > sum.used + 60 ? `<p class="note">${t('awayCap', dur(sum.used))}</p>` : ''}
@@ -176,17 +177,29 @@ const cloud = new Cloud({
 let who; // whose caravan is loaded
 const company = n => { Object.assign(game.state.band, { n: Math.min(B.bandMost, n), at: Date.now() }); };
 /** Friends count for three days after the last time we heard from them. */
-function lonely() { const b = game.state.band; if (b.n && Date.now() - b.at > ACTIVE) b.n = 0; }
+function lonely() { const b = game.state.band, w = weekOf(band.now()); if (b.week !== w) { b.week = w; b.walk = 0; } if (b.n && Date.now() - b.at > ACTIVE) b.n = 0; }
+const gained = r => t(r.k === 'story' ? 'gainStory' : 'bandThanksD', fmt(r.v));
+/** Did we just walk past something a friend left? `d` is how far we had looked. */
+function lookAround() {
+  const s = game.state, b = s.band; if (turning(s)) { b.d = s.dist; return; } if (s.dist < b.d) b.d = 0; if (band.status !== 'ok') return;
+  for (const f of band.friends) for (const x of f.traces ?? []) {
+    const key = f.id + ':' + x.id; if (x.dist <= b.d || x.dist > s.dist || b.found.includes(key)) continue;
+    b.found = [...b.found, key].slice(-90); const v = E.traceFound(s); ui.toast(t('traceMet', f.name), t('traceGain', sub('phrase', x.phrase), fmt(v))); audio.play('find'); stage?.sign(tint(f.id)); band.tell(f.id); caravan.marks();
+  }
+  b.d = s.dist;
+}
 const band = new Band(cloud, {
+  found(names) { const s = game.state; for (const n of names) ui.toast(t('traceSeen', n), turning(s) ? deep(['gift'], fmt(pour(s, B.thanksTime, on))) : gained(E.tales(s, B.traceStories))); save(); },
+  trip() { const s = game.state, j = trip(s.band.walk, band.friends, s.band.week, band.now(), B.tripStages); if (!band.old && j.on && j.sum >= j.goal) { const n = E.takePrize(s, s.band.week); if (n) { ui.toast(t('trip'), t('tripWon', fmt(n, true))); audio.play('big'); stage?.celebrate(); save(); } } },
   band: () => game.state.band, count: company, changed: () => { caravan.changed(); },
-  place() { const s = game.state; return { dist: Math.floor(s.sea || turning(s) ? B.seaDistance : s.dist), gen: s.gen }; },
+  place() { const s = game.state; return { dist: Math.floor(s.sea || turning(s) ? B.seaDistance : s.dist), gen: s.gen, week: s.band.week, walk: Math.min(1e4, Math.floor(s.band.walk * 10)) }; },
   thanks(names) { const s = game.state; for (const n of names) ui.toast(t('bandThanks', n), turning(s) ? deep(['gift'], fmt(pour(s, B.thanksTime, on))) : t('bandThanksD', fmt(E.giftThanks(s, 1)))); save(); },
-  news(gifts, asks) { for (const x of asks) ui.toast(t('bandHello', x.name), t('bandGo')); for (const x of gifts) ui.toast(t('bandGift', x.name), t('bandGo')); if (gifts.length + asks.length) audio.play('find'); },
+  news(gifts, asks) { for (const x of asks) ui.toast(t('bandHello', x.name), t('bandGo')); for (const x of gifts) ui.toast(t(x.kind === 'helper' ? 'bandKeeper' : 'bandGift', x.name), t('bandGo')); if (gifts.length + asks.length) audio.play('find'); },
 });
 const caravan = new Caravan({
   cloud, band, ui, place: i => ui.place(i), invite: '',
   async signIn() { if (await signIn()) await settled(); caravan.open(); },
-  gift(x) { const s = game.state; let text; if (turning(s)) text = deep(['gift'], fmt(pour(s, DEEP_BALANCE.spiritSeconds, on))); else { const r = E.openGift(s, x.kind); text = t({ rain: 'gRain', wind: 'gWind', story: 'giftStory' }[r.k], r.k === 'story' ? fmt(r.v) : dur(r.v)); } audio.play('spirit'); save(); return text; },
+  gift(x) { const s = game.state; let text; if (x.kind === 'helper' && !turning(s)) { E.welcome(s, x.name); dress(); audio.play('find'); save(); return t('guestIn', x.name); } if (turning(s)) text = deep(['gift'], fmt(pour(s, DEEP_BALANCE.spiritSeconds, on))); else { const r = E.openGift(s, x.kind); text = t({ rain: 'gRain', wind: 'gWind', story: 'giftStory' }[r.k], r.k === 'story' ? fmt(r.v) : dur(r.v)); } audio.play('spirit'); save(); return text; },
 });
 if (cloud.on) game.caravan = caravan;
 /** Resolves when the online save is in step, any question about it included. */
@@ -246,7 +259,7 @@ function loop(now) {
   stage?.frame(dt, { pace: Math.min(1, Math.log10(1 + d.speed * 3600 / 27) / 2) * (d.buffSpeed > 1 ? 1.3 : 1), resting: s.sea && !awake, rain: started && !fading && d.buffDew > 1, wind: started && !fading && d.buffSpeed > 1 }); if (document.visibilityState === 'visible' && ms < 500) stage?.adapt(ms);
   ui.count();
   if ((uiClock += dt) > .2) { uiClock = 0; ui.refresh(); }
-  if ((dressClock += dt) > 1) { dressClock = 0; dress(); }
+  if ((dressClock += dt) > 1) { dressClock = 0; dress(); if (started && !fading) lookAround(); }
   if (started && (saveClock += dt) > 10) { saveClock = 0; lonely(); save(); }
   if (started && !fading) { cloud.tick(dt); band.tick(dt); }
 }

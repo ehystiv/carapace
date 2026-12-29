@@ -21,7 +21,7 @@ export function newGame(now = Date.now()) {
     stats: { taps: 0, spirits: 0, dew: 0, time: 0 },
     auto: { garden: true, upgrades: true, feed: true }, spiritIn: 60, autoT: 0,
     seen: {}, turn: null, shore: 0,
-    band: { n: 0, at: 0, sent: {}, got: {}, no: [] }, // caravan: active friends and when we knew, last gift sent to and opened from each, refused requests
+    band: { n: 0, at: 0, sent: {}, got: {}, no: [], d: 0, found: [], laid: 0, guests: [], lent: null, week: 0, walk: 0, prize: 0 }, // caravan: active friends and when we knew, last gift sent to and opened from each, refused requests
   };
 }
 
@@ -31,6 +31,10 @@ export const regionAt = dist => {
   return r;
 };
 
+/** Position on the road in stages: one stage from each place to the next. */
+export const stagesAt = dist => { const r = regionAt(dist), a = REGIONS[r].at, b = REGIONS[r + 1]?.at; return r + (b ? (dist - a) / (b - a) : 0); };
+/** Keepers at work in a role. A guest sent by a friend helps in all three. */
+export const crew = (s, role) => s.roles[role] + s.band.guests.length;
 export const shellBonus = s => 1 + B.unitDew * s.own.reduce((a, b) => a + b, 0);
 /** All multipliers that follow from the current state. */
 export function derive(s) {
@@ -44,8 +48,8 @@ export function derive(s) {
     else if (s.routes[region] != null) apply(routes[s.routes[region]].fx);
   }
   const work = 1 + SONG.work.step * s.songs.work;
-  const gardeners = 1 + B.gardener * s.roles.gardener * work;
-  const guides = 1 + B.guide * s.roles.guide * work;
+  const gardeners = 1 + B.gardener * crew(s, 'gardener') * work;
+  const guides = 1 + B.guide * crew(s, 'guide') * work;
 
   const shell = shellBonus(s); // every thing on the shell helps all the others
   m.dew *= shell * Math.pow(SONG.rain.step, s.songs.rain) * Math.pow(1.6, L.roots) * gardeners
@@ -73,7 +77,7 @@ export function derive(s) {
   return {
     region, mult: m, raw, rates, shell, dps, baseDps: base, buffDew, buffSpeed,
     speed: s.sea ? 0 : B.speedBase * (1 + B.vigourStep * s.vigour) * m.speed * buffSpeed,
-    storyRate: s.roles.teller * B.storyRate * m.story * work,
+    storyRate: crew(s, 'teller') * B.storyRate * m.story * work,
     tap: (B.tapBase + dps * (B.tapShare + 0.01 * handLvl)) * m.tap,
     gift: (1 + 0.2 * handLvl) * m.spirit,
     costMult: Math.pow(SONG.build.step, s.songs.build) * Math.pow(0.8, L.prune),
@@ -91,7 +95,7 @@ export function speedParts(s) {
   const L = s.legacy;
   return [
     ['vigour', 1 + B.vigourStep * s.vigour], ['pearls', Math.pow(B.pearlSpeed, s.pearls)], ['legs', 1 + 0.14 * L.legs], ['trail', L.trail && s.dist < s.record / 2 ? 1 + 0.75 * L.trail : 1],
-    ...foundParts(s, 'speed'), ['guides', 1 + B.guide * s.roles.guide * (1 + SONG.work.step * s.songs.work)], ['pace', 1 + SONG.pace.step * s.songs.pace],
+    ...foundParts(s, 'speed'), ['guides', 1 + B.guide * crew(s, 'guide') * (1 + SONG.work.step * s.songs.work)], ['pace', 1 + SONG.pace.step * s.songs.pace],
     ['band', 1 + B.bandSpeed * s.band.n], ['wind', s.buffs.reduce((a, b) => a * (b.k === 'speed' ? b.m : 1), 1)],
   ];
 }
@@ -101,7 +105,7 @@ export function dewParts(s) {
   return [
     ['memories', 1 + B.memoryPassive * s.memTotal], ['pearls', Math.pow(B.pearlDew, s.pearls)], ['roots', Math.pow(1.6, L.roots)],
     ['feats', 1 + B.achievementDew * s.ach.length], ['shell', shellBonus(s)], ['band', 1 + B.bandDew * s.band.n], ...found,
-    ['gardeners', 1 + B.gardener * s.roles.gardener * (1 + SONG.work.step * s.songs.work)], ['rain', Math.pow(SONG.rain.step, s.songs.rain)],
+    ['gardeners', 1 + B.gardener * crew(s, 'gardener') * (1 + SONG.work.step * s.songs.work)], ['rain', Math.pow(SONG.rain.step, s.songs.rain)],
   ];
 }
 
@@ -130,7 +134,7 @@ export const legacyCost = (s, id) => Math.ceil(NODE[id].cost * Math.pow(NODE[id]
 export const producerUnlocked = (s, i, region = regionAt(s.dist)) => region >= PRODUCERS[i].region;
 export const upgradeVisible = (s, u) => !s.upg[u.id] && s.own[u.p] >= u.owned;
 export const legacyOpen = (s, id) => { const r = NODE[id].req; return !r || s.legacy[r[0]] >= r[1]; };
-export const freeKeepers = (s, d = derive(s)) => d.keepers - s.roles.gardener - s.roles.guide - s.roles.teller;
+export const freeKeepers = (s, d = derive(s)) => d.keepers - s.roles.gardener - s.roles.guide - s.roles.teller - (s.band.lent?.gen === s.gen ? 1 : 0);
 export const canHatch = s => s.dist >= B.hatchDistance && !turning(s);
 export function memoriesFor(s, dist = s.dist, d = derive(s)) {
   if (dist < B.hatchDistance) return 0;
@@ -225,6 +229,17 @@ export function openGift(s, kind) {
 /** Friends opened `n` of our gifts. */
 export function giftThanks(s, n) { const v = Math.max(50, derive(s).baseDps * B.thanksTime) * n; gain(s, v); return v; }
 
+/** Stories for some seconds of telling, or dew when nobody tells stories yet. */
+export function tales(s, sec) { const d = derive(s); if (d.storyRate > 0) { const v = d.storyRate * sec; s.stories += v; return { k: 'story', v }; } const v = Math.max(50, d.baseDps * B.traceDew); gain(s, v); return { k: 'dew', v }; }
+/** A friend's trace was found on the road. */
+export function traceFound(s) { const v = Math.max(20, derive(s).baseDps * B.traceDew); gain(s, v); return v; }
+export function welcome(s, name) { if (s.band.guests.length >= B.guestMost) return false; s.band.guests.push({ name, t: B.guestTime }); return true; }
+export const canLend = s => !turning(s) && !s.band.lent && freeKeepers(s) > 0;
+export function lend(s, name) { if (!canLend(s)) return false; s.band.lent = { name, t: B.guestTime, gen: s.gen }; return true; }
+/** Prize of the weekly journey, in memories. */
+export const tripPrize = s => Math.max(B.tripMin, Math.ceil(s.memTotal * B.tripMemory));
+export function takePrize(s, week) { if (s.band.prize >= week) return 0; const n = tripPrize(s); s.band.prize = week; s.memories += n; s.memTotal += n; return n; }
+
 /** Lay the egg: the life resets, memories and legacy stay. */
 export function hatch(s) {
   if (!canHatch(s)) return false;
@@ -285,13 +300,15 @@ function automate(s) {
  * Region borders, relics, buffs ending and the sea are hit exactly by cutting the step.
  */
 export function tick(s, dt, on = () => {}) {
-  if (turning(s)) return turnTick(s, dt, on);
+  const T = s.turn;
+  if (turning(s)) { const q = T.p - T.r; turnTick(s, dt, on); s.band.walk += Math.max(0, T.p - T.r - q); return; }
   if (s.sea) s.shore += dt;
   let guard = 0;
   while (dt > 1e-9 && guard++ < 1000) {
     const d = derive(s);
     let step = dt;
     for (const b of s.buffs) step = Math.min(step, b.t);
+    for (const g of s.band.guests) step = Math.min(step, g.t);
     if (d.speed > 0) {
       const border = d.region < LAST_REGION ? REGIONS[d.region + 1].at : Infinity;
       step = Math.min(step, (border - s.dist) / d.speed);
@@ -302,10 +319,12 @@ export function tick(s, dt, on = () => {}) {
     step = Math.max(step, 1e-6);
     gain(s, d.dps * step);
     s.stories += d.storyRate * step;
-    s.dist += d.speed * step;
+    const from = stagesAt(s.dist); s.dist += d.speed * step; s.band.walk += stagesAt(s.dist) - from;
     s.time += step; s.stats.time += step;
     for (const b of s.buffs) b.t -= step;
     s.buffs = s.buffs.filter(b => b.t > 1e-6);
+    if (s.band.guests.length) { for (const g of s.band.guests) g.t -= step; s.band.guests = s.band.guests.filter(g => g.t > 1e-6); }
+    const L = s.band.lent; if (L && (L.t -= step) <= 1e-6) { s.band.lent = null; on('back', { name: L.name, ...tales(s, B.lentStories) }); }
     dt -= step;
 
     // floating point can leave us a hair before a border
@@ -372,7 +391,10 @@ export function deserialize(text, now = Date.now()) {
   for (const k in s.auto) if (typeof raw.auto?.[k] === 'boolean') s.auto[k] = raw.auto[k];
   if (raw.seen && typeof raw.seen === 'object') for (const k in raw.seen) s.seen[k] = 1;
   const g = raw.band ?? {}, days = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([, v]) => Number.isInteger(v) && v > 0).slice(-40));
-  s.band = { n: Math.min(B.bandMost, Math.floor(num(g.n, 0))), at: num(g.at, 0), sent: days(g.sent), got: days(g.got), no: Array.isArray(g.no) ? g.no.filter(x => typeof x === 'string').slice(-30) : [] };
+  s.band = { n: Math.min(B.bandMost, Math.floor(num(g.n, 0))), at: num(g.at, 0), sent: days(g.sent), got: days(g.got), no: Array.isArray(g.no) ? g.no.filter(x => typeof x === 'string').slice(-30) : [],
+    d: num(g.d, s.dist), found: Array.isArray(g.found) ? g.found.filter(x => typeof x === 'string').slice(-90) : [], laid: num(g.laid, 0), week: num(g.week, 0), walk: num(g.walk, 0), prize: num(g.prize, 0),
+    guests: Array.isArray(g.guests) ? g.guests.filter(x => x && num(x.t, 0) > 0).slice(0, B.guestMost).map(x => ({ name: String(x.name).slice(0, 32), t: Math.min(B.guestTime, x.t) })) : [],
+    lent: g.lent && num(g.lent.t, 0) > 0 ? { name: String(g.lent.name).slice(0, 32), t: Math.min(B.guestTime, g.lent.t), gen: num(g.lent.gen, 0) } : null };
   s.sea = s.dist >= B.seaDistance; s.ended = !!raw.ended || s.sea;
   readTurn(raw.turn, s);
   if (!turning(s) && freeKeepers(s) < 0) s.roles = { gardener: 0, guide: 0, teller: 0 };

@@ -21,11 +21,14 @@ service cloud.firestore {
     match /cards/{uid} {
       function mine() { return request.auth != null && request.auth.uid == uid; }
       function valid(d) {
-        return d.keys().hasOnly(['name', 'code', 'friends', 'dist', 'gen']) && d.keys().hasAll(['name', 'code', 'friends', 'dist', 'gen'])
+        return d.keys().hasOnly(['name', 'code', 'friends', 'dist', 'gen', 'week', 'walk', 'traces']) && d.keys().hasAll(['name', 'code', 'friends', 'dist', 'gen'])
           && named(d) && d.code is string && d.code.size() == 10
           && d.friends is list && d.friends.size() <= 10 && d.friends.join(',').size() < 1500
           && d.dist is int && d.dist >= 0 && d.dist <= 80000
-          && d.gen is int && d.gen >= 1 && d.gen < 1000000;
+          && d.gen is int && d.gen >= 1 && d.gen < 1000000
+          && (!('week' in d) || (d.week is int && d.week >= 0 && d.week < 1000000))
+          && (!('walk' in d) || (d.walk is int && d.walk >= 0 && d.walk <= 1000000))
+          && (!('traces' in d) || (d.traces is list && d.traces.size() <= 3 && d.traces.join(',').matches('^([0-9]{1,5}_[0-9]_[0-9]{1,6}(,|$)){0,3}$')));
       }
       allow get: if mine() || (request.auth != null && request.auth.uid in resource.data.friends);
       allow create, update: if mine() && valid(request.resource.data);
@@ -41,7 +44,7 @@ service cloud.firestore {
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
-    // Requests, gifts and thanks. At most one gift and one thank you a day from each friend: the day is in the name.
+    // Requests, gifts, visiting keepers and thanks. At most one of each kind a day from each friend: the day is in the name.
     match /inbox/{uid}/items/{id} {
       function me() { return request.auth.uid; }
       function today() { return string(int(request.time.toMillis() / 86400000)); }
@@ -50,10 +53,10 @@ service cloud.firestore {
         return d.keys().hasOnly(['from', 'name', 'kind']) && d.from == me() && me() != uid && named(d)
           && ((d.kind == 'hello' && id == 'hello_' + me() && exists(/databases/$(database)/documents/cards/$(uid)))
             || (d.kind in ['rain', 'wind', 'story'] && id == 'gift_' + me() + '_' + today() && friend())
-            || (d.kind == 'thanks' && id == 'thanks_' + me() + '_' + today() && friend()));
+            || (d.kind in ['thanks', 'found', 'helper'] && id == d.kind + '_' + me() + '_' + today() && friend()));
       }
       allow read: if request.auth != null && me() == uid;
-      allow delete: if request.auth != null && (me() == uid || resource.data.from == me());
+      allow delete: if request.auth != null && (me() == uid || resource == null || resource.data.from == me());
       allow create, update: if request.auth != null && valid(request.resource.data);
     }
   }

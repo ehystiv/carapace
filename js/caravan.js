@@ -1,12 +1,13 @@
 // The caravan window: friends, requests and gifts. The data comes from friends.js.
 import { BALANCE as B, REGIONS } from './data.js';
-import { regionAt, LAST_REGION } from './engine.js';
-import { t, sub, fmt, getLang } from './text.js';
+import { regionAt, stagesAt, LAST_REGION, canLend, lend, tripPrize } from './engine.js';
+import { turning } from './deep.js';
+import { t, sub, fmt, dur, getLang } from './text.js';
 import { $, el } from './ui.js';
-import { MOST, KINDS, cleanName, cleanCode, activeCount, DAY } from './friends.js';
+import { MOST, KINDS, cleanName, cleanCode, activeCount, trip, PHRASES, DAY } from './friends.js';
 const PAL = '<svg viewBox="0 0 34 24"><path d="M5 16a10 9 0 0 1 20 0z"/><path d="M4 16h22l-1.500 2.500h-19z" fill="#6b5a4c"/><path d="M7 18h4v4.500H7zM19 18h4v4.500h-4zM24 15c1-5 7-5.500 7.500-2.500.300 2.500-3 3.500-6 4.500z" fill="#c9b98a"/></svg>';
-const tint = id => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-const spot = d => { const r = regionAt(d), a = REGIONS[r].at, b = REGIONS[r + 1]?.at; return (r + (b ? (d - a) / (b - a) : 0)) / LAST_REGION * 100; };
+export const tint = id => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+const spot = d => stagesAt(d) / LAST_REGION * 100;
 
 export class Caravan {
   /** app: { cloud, band, ui, signIn(), gift(x) -> text, invite, place(i), calm() } */
@@ -14,15 +15,17 @@ export class Caravan {
   get list() { return this.app.band.friends.filter(f => !f.waiting); }
   get news() { const b = this.app.band; return b.gifts.length + b.asks.length + (this.app.invite ? 1 : 0); }
 
+  get band() { return this.app.ui.s.band; }
+  found(f, x) { return this.band.found.includes(f.id + ':' + x.id); }
   /** The friends' tortoises on the road, and the dot on the button. */
   marks() {
     const road = $('.road'); if (!road) return; $('.band')?.classList.toggle('dot', this.news > 0);
-    const key = this.list.map(f => [f.id, f.name, f.dist]).join() + getLang(); if (road._k === key) return; road._k = key; road.querySelectorAll('.pal').forEach(x => x.remove());
-    for (const f of this.list) { const p = el(`<span class="pal" style="left:${spot(f.dist).toFixed(1)}%;color:hsl(${tint(f.id)} 55% 68%)">${PAL}</span>`); p.title = `${f.name}, ${fmt(f.dist, true)} ${t('leagues')}`; road.prepend(p); }
+    const key = this.list.map(f => [f.id, f.name, f.dist, f.traces.filter(x => !this.found(f, x)).map(x => x.id)]).join() + getLang(); if (road._k === key) return; road._k = key; road.querySelectorAll('.pal, .sign').forEach(x => x.remove());
+    for (const f of this.list) { const p = el(`<span class="pal" style="left:${spot(f.dist).toFixed(1)}%;color:hsl(${tint(f.id)} 55% 68%)">${PAL}</span>`); for (const x of f.traces) if (!this.found(f, x)) road.prepend(el(`<span class="sign" style="left:${spot(x.dist).toFixed(1)}%;color:hsl(${tint(f.id)} 55% 68%)"></span>`)); p.title = `${f.name}, ${fmt(f.dist, true)} ${t('leagues')}`; road.prepend(p); }
   }
   changed() { this.marks(); this.fill(); }
 
-  open() { this.note = ''; this.naming = this.adding = false; this.picked = null; this.key = null; const done = this.app.ui.dialog(`${this.app.ui.top(t('band'))}<div id="band"></div><p class="status" role="status"></p>`, 'menu caravan'); if (this.app.cloud.user && !this.app.band.running) this.app.band.refresh(); this.fill(); return done; }
+  open() { this.note = ''; this.naming = this.adding = this.laying = false; this.picked = null; this.key = null; const done = this.app.ui.dialog(`${this.app.ui.top(t('band'))}<div id="band"></div><p class="status" role="status"></p>`, 'menu caravan'); if (this.app.cloud.user && !this.app.band.running) this.app.band.refresh(); this.fill(); return done; }
   say(x) { this.note = x; const n = $('dialog.caravan .status'); if (n) n.textContent = x; }
   /** Run an online action once, and say if it failed. */
   async run(f, ok = '') {
@@ -35,7 +38,8 @@ export class Caravan {
   /** Write the window again when something changed, but never under the fingers of someone who is typing. */
   fill() {
     const o = $('#band'); if (!o || this.busy) return; const { cloud, band, invite } = this.app, b = band;
-    const key = JSON.stringify([!!cloud.user, cloud.linked, b.status, b.card?.name, b.friends, b.gifts, b.asks, b.today(), invite, this.naming, this.adding, this.picked, this.host, getLang()]);
+    const s = this.app.ui.s, g = s.band;
+    const key = JSON.stringify([!!cloud.user, cloud.linked, b.status, b.card?.name, b.friends, b.gifts, b.asks, b.today(), invite, this.naming, this.adding, this.picked, this.host, getLang(), this.laying, b.old, b.traces, g.guests.map(x => [x.name, Math.ceil(x.t / 60)]), g.lent && Math.ceil(g.lent.t / 60), g.week, Math.floor(g.walk), g.prize, g.laid, canLend(s), s.sea, s.gen]);
     if (key === this.key || (this.key && o.contains(document.activeElement) && document.activeElement.value)) return; this.key = key;
     o.replaceChildren(); let box; const group = title => { box = el(`<section class="group">${title ? `<h3>${title}</h3>` : ''}</section>`); o.append(box); }; group();
     const add = html => { const n = el(html); box.append(n); return n; }, p = (x, c = '') => add(`<p class="${c}">${x}</p>`);
@@ -60,18 +64,34 @@ export class Caravan {
       if (!why) button(a, t('bandJoinDo'), () => this.run(async () => { await b.join(h.uid); off(); }, t('bandAsked', h.name))); button(a, t(why ? 'ok' : 'bandNo'), () => { off(); this.changed(); }, why ? 'buy' : 'buy second'); return;
     }
     const k = Math.min(B.bandMost, activeCount(b.friends, b.now())); add(`<p class="big">${t('bandNow', Math.round(k * B.bandDew * 100))}</p>`); p(t('bandRule', B.bandDew * 100, B.bandMost), 'note');
+    if (g.guests.length) p(t('guestHere', g.guests.map(x => `<b class="n"></b> (${dur(Math.ceil(x.t / 60) * 60)})`).join(', '))).querySelectorAll('.n').forEach((n, i) => { n.textContent = g.guests[i].name; });
+    if (g.lent) p(t('guestAway', '<b class="n"></b>', dur(Math.ceil(g.lent.t / 60) * 60))).querySelector('.n').textContent = g.lent.name;
+    if (b.old) p(t('bandLater'), 'note');
     if (b.asks.length) group(t('bandAsks'));
     for (const x of b.asks) { const r = this.row(box, x.name, t('bandWants')); button(r, t('bandYes'), () => this.run(() => b.accept(x))); button(r, t('bandNo'), () => this.run(() => b.refuse(x)), 'plain'); }
     if (b.gifts.length) group(t('gifts'));
-    for (const x of b.gifts) button(this.row(box, x.name, t('giftFrom', sub('giftK', x.kind))), t('giftOpen'), () => this.run(async () => (await b.take(x) ? this.app.gift(x) : t('giftGone'))));
+    for (const x of b.gifts) button(this.row(box, x.name, x.kind === 'helper' ? t('guestD', B.guestTime / 3600) : t('giftFrom', sub('giftK', x.kind))), t('giftOpen'), () => this.run(async () => (x.kind === 'helper' && !turning(s) && g.guests.length >= B.guestMost ? t('guestFull') : await b.take(x) ? this.app.gift(x) : t('giftGone'))));
+    if (!b.old && b.friends.length) {
+      const j = trip(g.walk, this.list, g.week, b.now(), B.tripStages), done = g.prize >= g.week; group(t('trip'));
+      if (!j.on && !done) p(t('tripAlone'), 'note'); else { add(`<p><b>${t('tripNow', fmt(j.sum, true), j.goal)}</b></p>`); add(`<div class="meter"><i style="width:${done ? 100 : Math.min(100, j.sum / j.goal * 100)}%"></i></div>`); const who = p('', 'note'); who.textContent = [[t('tripYou'), g.walk], ...j.parts.map(x => [x.name, x.n])].map(([n, v]) => `${n} ${fmt(v, true)}`).join(', '); }
+      p(done ? t('tripDone') : t('tripPrize', fmt(tripPrize(s), true))); if (!done) p(t('tripD', B.tripStages), 'note');
+    }
     group(`${t('bandFriends')} ${b.friends.length}/${MOST}`); if (!b.friends.length) p(t('bandEmpty'), 'note');
     for (const f of [...b.friends].sort((x, y) => (y.dist ?? -1) - (x.dist ?? -1))) {
       const r = this.row(box, f.waiting ? t('bandPending') : f.name, f.waiting ? t('bandPendingD') : `${t('bandAt', fmt(f.dist, true), this.app.place(regionAt(f.dist)))}. ${this.seen(f.at, b.now())}`, f.waiting ? null : tint(f.id));
-      if (b.canSend(f)) button(r, t('giftSend'), () => { this.picked = this.picked === f.id ? null : f.id; this.fill(); }); else if (!f.waiting) r.append(el(`<span class="done">${t('giftSent')}</span>`));
-      if (this.picked === f.id && b.canSend(f)) { const c = add('<div class="pick"></div>'); for (const g of KINDS) button(c, `${sub('giftK', g)}<small>${sub('giftD', g, B.giftTime / 60)}</small>`, () => this.run(async () => { await b.send(f, g); this.picked = null; }, t('giftDone', f.name))); }
+      const can = b.canSend(f), help = !b.old && !f.waiting && canLend(s);
+      if (can || help) button(r, t('giftSend'), () => { this.picked = this.picked === f.id ? null : f.id; this.fill(); }); else if (!f.waiting) r.append(el(`<span class="done">${t('giftSent')}</span>`));
+      if (this.picked === f.id && (can || help)) { const c = add('<div class="pick"></div>'); if (can) for (const k of KINDS) button(c, `${sub('giftK', k)}<small>${sub('giftD', k, B.giftTime / 60)}</small>`, () => this.run(async () => { await b.send(f, k); this.picked = null; }, t('giftDone', f.name)));
+        if (help) button(c, `${t('guestSend', B.guestTime / 3600)}<small>${t('guestSendD', B.lentStories / 3600)}</small>`, () => this.run(async () => { await b.lend(f); lend(s, f.name); this.picked = null; }, t('guestGone', f.name)), 'buy second wide'); else if (!b.old && !g.lent && !turning(s)) c.append(el(`<p class="note wide">${t('guestNone')}</p>`)); }
       button(r, '×', async () => { if (r.dataset.sure) return this.run(() => b.remove(f.id)); r.dataset.sure = 1; const x = r.querySelector('.away'); x.textContent = t('bandAway'); }, 'plain away').setAttribute('aria-label', t('bandAway'));
     }
     if (b.friends.some(f => !f.waiting)) p(t('giftRule', B.thanksTime / 60), 'note');
+    if (!b.old && b.friends.length) {
+      group(t('trace')); p(t('traceD', B.traceDew / 60, B.traceStories / 60), 'note'); const old = b.traces; if (old.length) p(t('traceYours', old.map(x => t('traceAt', fmt(x.dist, true))).join(', ')));
+      if (g.laid >= b.today()) p(t('traceToday')); else if (turning(s) || s.sea || s.dist < 1) p(t('traceRest'));
+      else if (!this.laying) button(box, t('traceDo'), () => { this.laying = true; this.fill(); }, 'buy second');
+      else for (let i = 0; i < PHRASES; i++) button(box, sub('phrase', i), () => this.run(async () => { await b.lay(Math.floor(s.dist), i, B.traceMost); this.laying = false; }, t('traceDone')), 'buy second');
+    }
     group(t('bandInvite')); p(t('bandInviteD'), 'note'); const link = `${location.origin}${location.pathname}#c=${b.card.code}`;
     button(box, t(navigator.share ? 'bandShare' : 'bandCopy'), async () => { try { if (navigator.share) await navigator.share({ title: 'Carapace', text: t('bandText'), url: link }); else { await navigator.clipboard.writeText(link); this.say(t('bandCopied')); } } catch (e) { if (e.name !== 'AbortError') this.say(link); } });
     p(t('bandMine', `<b>${b.card.code}</b>`), 'note');

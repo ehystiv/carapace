@@ -172,11 +172,12 @@ export class UI {
     if (!s.sea) { root.append(el(`<h3>${t('feed')}</h3>`)); const row = el(`<div class="row text"><div><h4></h4><p>${t('feedD')}</p></div></div>`), b = this.btn('', 'feed', () => E.feed(this.s) && 'buy'); row.append(b); root.append(row); const h = row.querySelector('h4');
       pg.live.push(s => { const c = E.feedCost(s); put(h, t('vigour', s.vigour)); this.setBtn(b, fmt(c, true), t('dew'), c <= s.dew); }); if (s.legacy.feeder) this.autoBox(root, ['feed', 'autoFeed']); }
     if (d.region > 0 || s.gen > 1 || s.time > 240) {
-      const hd = el(`<div class="head"><h3>${t('keepers')}</h3><b></b></div>`); root.append(hd, el(`<p class="note">${t('keepersD')}</p>`)); pg.live.push((s, d) => put(hd.lastChild, t('freeK', E.freeKeepers(s, d))));
+      const hd = el(`<div class="head"><h3>${t('keepers')}</h3><b></b></div>`); root.append(hd, el(`<p class="note">${t('keepersD')}</p>`)); pg.live.push((s, d) => put(hd.lastChild, t('freeK', Math.max(0, E.freeKeepers(s, d)))));
+      const away = el('<p class="note"></p>'); root.append(away); pg.live.push(s => { const g = s.band, x = [g.lent && t('guestAway', g.lent.name, dur(Math.ceil(g.lent.t / 60) * 60)), g.guests.length && t('guestHere', g.guests.map(k => k.name).join(', '))].filter(Boolean).join(' '); away.hidden = !x; put(away, x); });
       ROLES.forEach((r, i) => { const row = el(`<div class="row"><img alt="" src="${this.g.icons[10 + i] ?? ''}"><div><h4>${pick(r.n)}</h4><p></p></div><div class="stepper"><button data-f="m${i}" aria-label="${t('remove', pick(r.n))}">−</button><b></b><button data-f="a${i}" aria-label="${t('add', pick(r.n))}">+</button></div></div>`), [m, n, a] = row.lastChild.children;
         m.onclick = () => this.g.act(() => E.assign(this.s, r.id, -1) && 'tap', m); a.onclick = () => this.g.act(() => E.assign(this.s, r.id, 1) && 'tap', a); root.append(row);
         pg.live.push((s, d) => { put(n, String(s.roles[r.id])); m.disabled = !s.roles[r.id]; a.disabled = E.freeKeepers(s, d) <= 0; const w = 1 + .12 * s.songs.work;
-          put(row.querySelector('p'), i === 2 ? `${pick(r.e)} ${fmt(d.storyRate * 60)}/min` : `${pick(r.e)} +${Math.round((i ? B.guide : B.gardener) * w * s.roles[r.id] * 100)}%`); }); });
+          put(row.querySelector('p'), i === 2 ? `${pick(r.e)} ${fmt(d.storyRate * 60)}/min` : `${pick(r.e)} +${Math.round((i ? B.guide : B.gardener) * w * E.crew(s, r.id) * 100)}%`); }); });
     }
     if (!s.sea) this.sums(pg, 'bonusPace', E.speedParts);
   }

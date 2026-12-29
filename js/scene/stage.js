@@ -21,7 +21,7 @@ const SLOTS = [
   [[.215, 50], [.215, 140], [.215, 310], [.215, 225]],
 ];
 const SCALE = [.75, .8, .82, .82, .85, 1.0, .85, 1.12, .9, 1.0];
-const ROLE_COL = ['#5f9f6a', '#d98a3d', '#8a6bc2'];
+const ROLE_COL = ['#5f9f6a', '#d98a3d', '#8a6bc2'], GUEST = '#4fb0c6';
 const COPIES = [12, 7, 5, 5, 5, 4, 4, 4, 5, 4];
 const copiesFor = (i, own) => { if (!own) return 0; if (i > 1) return Math.min(COPIES[i], COUNTS.filter(c => own >= c).length); return Math.min(COPIES[i], 1 + Math.floor(Math.log2(own) * (i ? .9 : 1.6))); };
 
@@ -57,11 +57,11 @@ export class Stage {
       }
     });
   }
-  setKeepers(roles) {
-    const list = [...Array(Math.min(7, roles.gardener)).fill(0), ...Array(Math.min(7, roles.guide)).fill(1), ...Array(Math.min(7, roles.teller)).fill(2)], key = list.join('');
+  setKeepers(roles, guests = 0) {
+    const list = [...Array(Math.min(7, roles.gardener)).fill(0), ...Array(Math.min(7, roles.guide)).fill(1), ...Array(Math.min(7, roles.teller)).fill(2), ...Array(guests).fill(3)], key = list.join('');
     if (key === this.kkey) return; this.kkey = key;
     this.keepers.forEach(k => this.garden.remove(k.m));
-    this.keepers = list.map((r, i) => { const m = new T.Mesh(keeper(ROLE_COL[r], r), MAT); m.castShadow = true; m.scale.setScalar(1.25); this.garden.add(m);
+    this.keepers = list.map((r, i) => { const m = new T.Mesh(keeper(ROLE_COL[r] ?? GUEST, r), MAT); m.castShadow = true; m.scale.setScalar(1.25); this.garden.add(m);
       return { m, r, a: (r === 1 ? -20 + i * 14 : 60 + i * 47) * D, ring: r === 2 ? .3 * .85 : r === 1 ? .885 : [.7, .885, .6][i % 3], dir: i % 2 ? 1 : -1, w: hash(i, 3) * 9 }; });
   }
   // ---- effects ----
@@ -87,6 +87,12 @@ export class Stage {
     const list = this.items[kind] ?? [], from = who ? shellPoint(.88, Math.PI / 2) : (list[list.length - 1]?.position.clone() ?? shellPoint(.5, 1.5)); this.pet.root.localToWorld(from); const back = Math.random() < .55;
     const m = new T.Mesh(who ? keeper(ROLE_COL[who - 1], who - 1) : GARDEN[kind](), MAT); if (kind === 5 && !who) { const b = new T.Mesh(millBlades(), MAT); b.position.set(0, 1.42, .68); m.add(b); } if (kind === 8 && !who) { const b = new T.Mesh(bellBody(), MAT); b.position.set(0, 1.76, 0); m.add(b); }
     m.castShadow = true; m.scale.setScalar(who ? 1.4 : 1.15); m.rotation.y = Math.random() * .8 - .4; this.scene.add(m); const x = (Math.random() * 13 - 4) * this.dir, z = who || !back ? 7.6 + Math.random() * 2.4 : -(9 + Math.random() * 4); this.flying.push({ m, from, x, z, t: 0, who });
+  }
+  /** What a friend left: stones with a flag, beside the road. */
+  sign(hue) {
+    const c = '#' + new T.Color().setHSL(hue / 360, .6, .6).getHexString(), stone = (r, y, k) => part(ico(r, 0), k, { p: [0, y, 0], s: [1.15, .62, 1], jit: .06, seed: y * 10 + 1 });
+    const m = new T.Mesh(merge([stone(.75, .3, '#a39a94'), stone(.55, .95, '#8f8680'), stone(.36, 1.42, '#b3aaa2'), part(cyl(.05, .06, 2.6, 5), '#6b4f3a', { p: [.62, 1.3, 0] }), part(cone(.42, 1.1, 3), c, { p: [1.15, 2.25, 0], r: [0, 0, -Math.PI / 2], s: [1, 1, .16] }), part(oct(.16), '#ffd98a', { p: [.62, 2.7, 0], glow: 1.4 })]), MAT);
+    const x = 10.5 * this.dir, z = 6.4; m.position.set(x, this.world.landAt(x, z) - .05, z); m.rotation.y = .25; m.scale.setScalar(1.15); m.castShadow = true; this.scene.add(m); this.splash(new T.Vector3(x, m.position.y + 2.4, z), 12, true); this.world.leave(m); this.pet.happy = 2;
   }
   /** Drops thrown wide, that wet the ground. */
   rain(n = 10) { for (let i = 0; i < n; i++) { const p = shellPoint(.9, Math.random() * 6.28), a = Math.atan2(p.z, p.x); this.pet.root.localToWorld(p); const d = this.dir; this.motes.add(p.x, p.y, p.z, { v: [Math.cos(a) * 5 * d, 3 + Math.random() * 2, Math.sin(a) * 5 * d], g: -9, life: 1.5, size: .26, color: '#8fe9ff', drag: .4 }); } }
