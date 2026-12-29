@@ -221,7 +221,7 @@ function loop(now) {
 
 document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (h && started) { save(); if (!frozen) cloud.hide(); } else if (started && !frozen) cloud.show(game.state.last); audio.sleep(h); });
 addEventListener('pagehide', () => { if (started) save(); });
-addEventListener('pointerdown', () => audio.start(), { once: true });
+for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => audio.wake(), { capture: true, passive: true });
 // A pinch by mistake must not zoom the page. If it is already zoomed, let the person zoom back out.
 const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
 addEventListener('wheel', e => { if (e.ctrlKey && !zoomed()) e.preventDefault(); }, { passive: false });

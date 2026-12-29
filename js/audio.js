@@ -7,7 +7,7 @@ const hz = m => 440 * Math.pow(2, (m - 69) / 12);
 export class Audio {
   constructor(p) { this.p = p; this.region = 0; this.bar = 0; this.stepSide = 0; }
   start() {
-    if (this.ctx) { this.ctx.resume?.(); return; }
+    if (this.ctx) { this.ctx.resume()?.catch(() => {}); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     const c = this.ctx = new C(), out = c.createDynamicsCompressor(); out.connect(c.destination);
     this.music = c.createGain(); this.sfx = c.createGain(); this.levels();
@@ -19,10 +19,21 @@ export class Audio {
     const w = c.createBufferSource(); w.buffer = nb; w.loop = true; w.loopEnd = (d.length - 4000) / c.sampleRate; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = .6; const g = c.createGain(); g.gain.value = .05; const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = .07; lg.gain.value = .03; lfo.connect(lg); lg.connect(g.gain); lfo.start(); w.connect(f); f.connect(g); g.connect(this.music); w.start();
     this.next = c.currentTime + .3; this.timer = setInterval(() => this.schedule(), 400);
   }
+  /**
+   * Called on every touch: phones let sound begin only from one, and may stop it whenever the game goes to the background.
+   * A context that does not come back, or says it runs while its clock stands still, is thrown away and made again.
+   */
+  wake() {
+    if (this.off || !(this.p.music || this.p.sfx)) return;
+    const c = this.ctx, now = performance.now();
+    if (c && c.state === 'running' && !this.stuck) { this.asked = 0; return; }
+    if (c && (this.stuck || (this.asked && now - this.asked > 700))) { clearInterval(this.timer); c.close().catch(() => {}); this.ctx = null; this.stuck = false; this.asked = 0; } else this.asked ||= now;
+    this.start();
+  }
   levels() { if (!this.ctx) return; this.music.gain.setTargetAtTime(this.hushed ? 0 : this.p.music * .9, this.ctx.currentTime, this.hushed ? .8 : .1); this.sfx.gain.setTargetAtTime(this.p.sfx * .8, this.ctx.currentTime, .1); }
-  sleep(hidden) { if (!this.ctx) return; hidden ? this.ctx.suspend() : (this.next = this.ctx.currentTime + .5, this.ctx.resume()); }
+  sleep(hidden) { this.off = hidden; this.asked = 0; if (!this.ctx) return; if (!hidden) this.next = this.ctx.currentTime + .5; (hidden ? this.ctx.suspend() : this.ctx.resume())?.catch(() => {}); }
   schedule() {
-    const c = this.ctx; if (c.state !== 'running') return; if (this.next < c.currentTime) this.next = c.currentTime + .1;
+    const c = this.ctx; if (c.state !== 'running') return; this.still = c.currentTime === this.clock ? (this.still ?? 0) + 1 : 0; this.clock = c.currentTime; this.stuck = this.still > 1; if (this.next < c.currentTime) this.next = c.currentTime + .1;
     while (this.next < c.currentTime + 1.2) { const [root, scale, chords] = MOOD[this.region], n = d => root + scale[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5), t = this.next, len = 7.2, deg = chords[this.back ? 3 - this.bar % 4 : this.bar % 4];
       for (const [k, v] of [[0, .05], [2, .035], [4, .03], [7, .018]]) this.pad(hz(n(deg + k)), t, len, v); this.pad(hz(n(deg) - 12), t, len, .06);
       let last = deg + 7; for (let i = 0; i < 8; i++) if (Math.random() < (this.bar % 4 === 3 ? .28 : .5)) { last += Math.floor(Math.random() * 5) - 2; last = Math.min(15, Math.max(5, last)); this.pluck(hz(n(last) + 12), t + i * .9 + Math.random() * .04, .05 + Math.random() * .03, this.music); }
