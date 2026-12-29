@@ -131,7 +131,7 @@ export const SONGS = [
   { id: 'rain',  cost: 20, growth: 2.2,  step: 1.35, n: ['Canto della pioggia', 'Rain song'],    e: ['Rugiada ×1,35 per livello', 'Dew ×1.35 per level'] },
   { id: 'pace',  cost: 40, growth: 2.4,  step: 0.07, n: ['Canto del passo', 'Walking song'],     e: ['Passo +7% per livello', 'Pace +7% per level'] },
   { id: 'work',  cost: 60, growth: 2.6,  step: 0.12, n: ['Canto del lavoro', 'Working song'],    e: ['Lavoro dei custodi +12% per livello', 'Keepers\' work +12% per level'] },
-  { id: 'hands', cost: 25, growth: 2.1,  step: 1,    n: ['Canto delle mani', 'Hand song'],       e: ['Tocco e doni degli spiriti: +1% di produzione e +20%', 'Taps and spirit gifts: +1% of production and +20%'] },
+  { id: 'hands', cost: 25, growth: 2.1,  step: 1,    n: ['Canto delle mani', 'Hand song'],       e: ['Per livello: ogni tocco +1% della rugiada al secondo, doni degli spiriti +20%', 'Per level: each tap +1% of your dew per second, spirit gifts +20%'] },
   { id: 'build', cost: 90, growth: 2.7,  step: 0.92, n: ['Canto dei costruttori', 'Builders\' song'], e: ['Costi del giardino −8% per livello', 'Garden costs −8% per level'] },
 ];
 
