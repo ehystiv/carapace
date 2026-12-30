@@ -3,6 +3,7 @@ import * as T from '../../vendor/three.min.js';
 import { MAT, seeUniform, wideUniform, glowUniform, windUniform, gustUniform, part, merge, ico, cone, ball, oct, cyl, dome, toon, hash } from './kit.js';
 import { GARDEN, millBlades, bellBody, keeper } from './models.js';
 import { Tortoise, shellPoint, shellHeight, STEP } from './tortoise.js';
+import { openGround, share } from './paths.js';
 import { World } from './world.js';
 import { Motes, Birds, Prints, Egg, Rain, Wind, Butterflies } from './life.js';
 
@@ -72,10 +73,19 @@ export class Stage {
   wear(look, party = false) { this.pet.mood = look.mood; this.warm.color.set(look.lamp).lerp(World.white, .25); if (this.pet.wear(look) && party) { this.pet.happy = 1.5; for (let i = 0; i < 6; i++) this.splash(this.pet.root.localToWorld(shellPoint(.95, i * 1.05).add(new T.Vector3(0, 1, 0))), 1, true); } }
   setKeepers(roles, guests = 0) {
     const list = [...Array(Math.min(7, roles.gardener)).fill(0), ...Array(Math.min(7, roles.guide)).fill(1), ...Array(Math.min(7, roles.teller)).fill(2), ...Array(guests).fill(3)], key = list.join('');
-    if (key === this.kkey) return; this.kkey = key;
-    this.keepers.forEach(k => this.garden.remove(k.m));
-    this.keepers = list.map((r, i) => { const m = new T.Mesh(keeper(ROLE_COL[r] ?? GUEST, r), MAT); m.castShadow = true; m.scale.setScalar(1.25); this.garden.add(m);
-      return { m, r, a: (r === 1 ? -20 + i * 14 : 60 + i * 47) * D, ring: r === 2 ? .3 * .85 : r === 1 ? .885 : [.7, .885, .6][i % 3], dir: i % 2 ? 1 : -1, w: hash(i, 3) * 9 }; });
+    const shape = this.beds + '|' + this.items.map(l => l.length); if (key === this.kkey && shape === this.kshape) return;
+    if (key !== this.kkey) { this.keepers.forEach(k => this.garden.remove(k.m));
+      this.keepers = list.map((r, i) => { const m = new T.Mesh(keeper(ROLE_COL[r] ?? GUEST, r), MAT); m.castShadow = true; m.scale.setScalar(1.25); this.garden.add(m); return { m, r, dir: i % 2 ? 1 : -1, w: hash(i, 3) * 9 }; }); }
+    if (shape !== this.kshape) this.ground = openGround(this.items.flat()); this.kkey = key; this.kshape = shape;
+    share(this.ground, list).forEach((way, i) => { const k = this.keepers[i]; k.way = way; k.m.visible = !!way; if (way) { k.a = way.from + (way.to - way.from) * hash(i, 8); k.yaw = null; } });
+  }
+  /** Keepers go back and forth on their own stretch, with pauses. */
+  walk(dt, t) {
+    for (const k of this.keepers) { if (!k.way) continue; const { ring, from, to } = k.way, act = Math.sin(t * .35 + k.w) > -.1 && to > from;
+      if (act) { k.a += dt * .07 * k.dir; if (k.a >= to) { k.a = to; k.dir = -1; } else if (k.a <= from) { k.a = from; k.dir = 1; } }
+      k.m.position.copy(shellPoint(ring, k.a)); k.m.position.y += act ? Math.abs(Math.sin(t * 5 + k.w)) * .1 : Math.sin(t * 2 + k.w) * .015;
+      const yaw = act ? Math.atan2(-Math.sin(k.a) * k.dir * 6.6, Math.cos(k.a) * k.dir * 5.2) : Math.atan2(Math.cos(k.a), Math.sin(k.a)); k.yaw ??= yaw; k.yaw += Math.atan2(Math.sin(yaw - k.yaw), Math.cos(yaw - k.yaw)) * Math.min(1, dt * 5);
+      k.m.rotation.y = k.yaw; k.m.rotation.z = act ? Math.sin(t * 5 + k.w) * .06 : 0; }
   }
   // ---- effects ----
   makeFx() {
@@ -214,7 +224,7 @@ export class Stage {
     this.blades.forEach((b, i) => { b.rotation.z -= dt * (.8 + this.stride * 2.4 + i * .1 + this.wind.gust * 6); });
     this.items[9].forEach((m, i) => { m.rotation.z = Math.sin(t * .6 + i * 2) * .09 - this.wind.gust * (.24 + Math.sin(this.swing * 2.3 + i) * .06); m.rotation.x = Math.cos(t * .5 + i) * .05; });
     this.pops = this.pops.filter(p => { p.t += dt * 1.6; const x = Math.min(1, Math.max(.001, p.t)), e = 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2); p.m.scale.set(p.k * (2 - e) * Math.min(1, x * 3), p.k * e, p.k * (2 - e) * Math.min(1, x * 3)); if (p.fall) { const f = Math.max(0, 1 - Math.max(0, p.t) * 1.7); p.m.position.y = p.m.userData.y + f * f * p.fall; if (f === 0 && !p.hit) { p.hit = true; const v = new T.Vector3(0, .1, 0); p.m.localToWorld(v); this.motes.ring(v.x, v.y, v.z, 12, { speed: 1.8, up: 1.6, life: .9, size: .2, g: -2, color: '#c6e58a' }); } } if (x >= 1) { p.m.scale.setScalar(p.k); p.m.position.y = p.m.userData.y; } return x < 1; });
-    for (const k of this.keepers) { const act = Math.sin(t * .35 + k.w) > -.1 && k.r !== 2; if (act) k.a += dt * .07 * k.dir; const p = shellPoint(k.ring, k.a); k.m.position.copy(p); k.m.position.y += (act ? Math.abs(Math.sin(t * 5 + k.w)) * .1 : Math.sin(t * 2 + k.w) * .015); const tan = Math.atan2(-Math.sin(k.a) * k.dir * 6.6, Math.cos(k.a) * k.dir * 5.2); k.m.rotation.y = act ? tan : Math.atan2(Math.cos(k.a), Math.sin(k.a)); k.m.rotation.z = act ? Math.sin(t * 5 + k.w) * .06 : 0; }
+    this.walk(dt, t);
     this.fx = this.fx.filter(f => { f.t += dt; f.v.y += f.g * dt; f.m.position.addScaledVector(f.v, dt); f.m.rotation.y += dt * 4; const l = f.t / f.life; f.m.scale.setScalar(f.grow ? (.5 + l * 1.3) * (1 - l * l) + .001 : 1 - l * l + .001); if (l >= 1) { this.scene.remove(f.m); return false; } return true; });
     if (this.spirit.visible) { this.spiritT += dt; const p = this.spiritT / this.spiritLife, x = (p - .5) * 2, e = Math.sign(x) * Math.pow(Math.abs(x), 1.6), s = this.spiritSide, o = this.orbit.a;
       const along = e * 15 * s, y = 12 + Math.sin(t * .8) * .9 - (1 - x * x) * 1.2; this.spirit.position.set(Math.cos(o) * along + Math.sin(o) * 5, y, -Math.sin(o) * along + Math.cos(o) * 5);
