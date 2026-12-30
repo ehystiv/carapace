@@ -5,6 +5,38 @@ export const NEWS = [
     ['Da oggi le modifiche al gioco si leggono qui, nelle impostazioni.', 'From today you can read about changes to the game here, in the settings.'],
     ['Un punto sull\'ingranaggio segnala le novità che non hai ancora letto.', 'A dot on the gear marks the news that you have not read yet.'],
   ] },
+  { id: 'iphone-screen', date: '2026-12-30', n: ['App su iPhone a tutto schermo', 'Full screen app on iPhone'], d: [
+    ['L\'app installata su iPhone ora chiede tutto lo schermo, per togliere la fascia vuota in basso.', 'The installed iPhone app now asks for the whole screen, to remove the empty strip at the bottom.'],
+  ] },
+  { id: 'day-night', date: '2026-12-30', n: ['Giorno e notte', 'Day and night'], d: [
+    ['Il gioco segue l\'ora del tuo dispositivo, con alba, tramonto, luna e stelle.', 'The game follows the clock of your device, with sunrise, sunset, moon and stars.'],
+    ['Dalle 7 alle 19 il passo è +4%. Dalle 19 alle 7 la rugiada è +20%.', 'From 7 to 19 the pace is +4%. From 19 to 7 the dew is +20%.'],
+    ['Quattro nuovi potenziamenti in Eredità rafforzano i due bonus.', 'Four new upgrades in Legacy strengthen the two bonuses.'],
+  ] },
+  { id: 'fold', date: '2026-12-30', n: ['Il pannello si chiude', 'The panel closes'], d: [
+    ['Sul telefono una freccia chiude il pannello e lascia più spazio alla tartaruga.', 'On a phone, an arrow closes the panel and leaves more room for the tortoise.'],
+    ['Per riaprirlo, tocca la freccia o una scheda.', 'To open it again, tap the arrow or a tab.'],
+  ] },
+  { id: 'keepers-walk', date: '2026-12-30', n: ['Custodi più attenti', 'More careful keepers'], d: [
+    ['I custodi camminano intorno a piante ed edifici, senza attraversarli.', 'Keepers walk around plants and buildings, not through them.'],
+  ] },
+  { id: 'legacy-five', date: '2026-12-30', n: ['Cinque potenziamenti in Eredità', 'Five upgrades in Legacy'], d: [
+    ['Rafforzano le coppie di aiuole, il meteo, il carattere e la carovana.', 'They strengthen bed pairs, weather, character and caravan.'],
+  ] },
+  { id: 'pairs-hint', date: '2026-12-30', n: ['Mappa delle aiuole più chiara', 'A clearer map of the beds'], d: [
+    ['Le piante che non hai ancora sono sbiadite. La mappa dice quali servono per attivare una coppia.', 'Plants that you do not have yet look faded. The map says which ones a pair needs.'],
+  ] },
+  { id: 'no-overlap', date: '2026-12-30', n: ['Più ordine sul guscio', 'A tidier shell'], d: [
+    ['Serre, alberi, mulini e altre cose grandi non si sovrappongono più.', 'Glasshouses, trees, mills and other big things no longer overlap.'],
+  ] },
+  { id: 'menu-marks', date: '2026-12-30', n: ['Menu più chiari', 'Clearer menus'], d: [
+    ['Un punto azzurro segnala una scelta da fare. Un punto grigio segnala un acquisto possibile o una novità nel Diario.', 'A blue dot marks a choice to make. A grey dot marks a possible purchase or something new in the Diary.'],
+    ['La quantità per acquisto resta visibile quando scorri. Un bivio aperto sta in cima al Cammino.', 'The amount per purchase stays in view when you scroll. An open fork is at the top of the Path.'],
+  ] },
+  { id: 'spare-copies', date: '2026-12-30', n: ['Salvataggio online senza domande', 'Online save without questions'], d: [
+    ['Se accedi da un altro browser, il gioco carica da solo la partita online.', 'If you sign in from another browser, the game loads the online save by itself.'],
+    ['Se anche la partita di quel browser è andata avanti, diventa una copia. La recuperi dalle impostazioni.', 'If the game in that browser also went on, it becomes a spare copy. You can bring it back from the settings.'],
+  ] },
 ];
 export const latest = (list = NEWS) => list[0]?.id;
 /** How many entries came after the last one read. All of them, when that one is not known. */
