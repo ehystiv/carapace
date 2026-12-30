@@ -28,6 +28,7 @@ const TOTAL = {
 const times = x => x < 1000 ? mult(x) : '×' + fmt(x);
 const memBonus = n => plus(B.memoryPassive * n);
 const ICON = {
+  fold: '<svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   band: '<svg viewBox="0 0 24 24"><path d="M2.500 17a5.500 5 0 0 1 11 0zM13.500 17c0-2 2.500-2.500 3 0M12 11.500a4.500 4.300 0 0 1 7.500 3.500h-3M20 14c.500-1.600 2.300-1.300 2 .400"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.200"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/></svg>',
@@ -41,8 +42,15 @@ const SKY_ICON = Object.fromEntries(Object.entries({
   breeze: '<path d="M3 9h11a2.500 2.500 0 1 0-2.500-2.500M3 13h15a2.500 2.500 0 1 1-2.500 2.500M3 17h7"/>', stars: '<path d="M12 3.500l1.800 5.700 5.700 1.800-5.700 1.800L12 18.500l-1.800-5.700L4.500 11l5.700-1.800zM19 17v4M17 19h4"/>', seeds: '<path d="M12 21v-9M12 12 7 6M12 12l5-6M12 12V4M12 12 5.500 10M12 12l6.500-2"/>',
 }).map(([k, v]) => [k, `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">${v}</svg>`]));
 
+/** Where the panel can be closed: phones and small tablets. The same words are in style.css. */
+const FOLDS = matchMedia('(max-width: 900px) and (orientation: portrait), (max-height: 560px) and (orientation: landscape)');
+
 export class UI {
-  constructor(game) { this.g = game; this.tab = 'garden'; this.pages = {}; this.build(); }
+  constructor(game) { this.g = game; this.tab = 'garden'; this.pages = {}; this.build(); FOLDS.addEventListener('change', () => this.refresh(true)); }
+  /** The panel is closed: only the hint and the tabs show. */
+  get folded() { return !!this.g.prefs.fold && FOLDS.matches; }
+  fold(on) { this.g.setPref('fold', on); this.folding(); this.refresh(true); }
+  folding() { const on = !!this.g.prefs.fold, b = $('#fold'), n = t(on ? 'unfold' : 'fold'); document.body.classList.toggle('folded', on); b.setAttribute('aria-expanded', !on); b.setAttribute('aria-label', n); b.title = n; }
   get s() { return this.g.state; }
   place(i) { return turned(this.s) && DEEP.places[i] ? deep(['places', i, 'n']) : pick(REGIONS[i].n); }
 
@@ -56,9 +64,9 @@ export class UI {
     $('#route').innerHTML = `<div class="where"><b></b><span></span></div><div class="road"><i></i>${REGIONS.map((r, i) => `<u style="left:${i / E.LAST_REGION * 100}%" title="${esc(this.place(i))}"></u>`).join('')}<em>${ICON.pet}</em></div>`;
     this.dots = [...document.querySelectorAll('.road u')]; this.fillBar = $('.road i'); this.pet = $('.road svg');
     $('#tabs').innerHTML = ['garden', 'path', 'songs', 'legacy', 'diary'].map(k => `<button role="tab" id="tab-${k}" data-k="${k}">${t(k)}</button>`).join('');
-    $('#tabs').onclick = e => { const k = e.target.dataset.k; if (k) this.show(k); };
+    $('#tabs').onclick = e => { const k = e.target.dataset.k; if (!k) return; this.show(k); if (this.folded) this.fold(false); };
     $('#tabs').onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; const l = [...$('#tabs').children].filter(b => !b.hidden), n = l[(l.findIndex(b => b.dataset.k === this.tab) + d + l.length) % l.length]; this.show(n.dataset.k); n.focus(); };
-    $('#body').innerHTML = '';
+    $('#body').innerHTML = ''; $('#fold').innerHTML = ICON.fold; $('#fold').onclick = () => this.fold(!this.g.prefs.fold); this.folding();
     for (const k of ['garden', 'path', 'songs', 'legacy', 'diary']) { const p = el(`<section class="page" role="tabpanel" aria-labelledby="tab-${k}"></section>`); $('#body').append(p); this.pages[k] = { root: p, sig: null }; }
     this.show(this.tab); this.refresh(true); g.caravan?.marks();
   }
@@ -92,10 +100,11 @@ export class UI {
     if (back) dot.garden = !s.turn.here.some(Boolean);
     // full mark: a choice waits for the player; faint mark: something to buy or to read
     const waits = back ? 'garden' : 'path';
-    for (const x of $('#tabs').children) { const k = x.dataset.k, on = !!dot[k] && k !== this.tab; x.hidden = !open[k]; x.classList.toggle('dot', on); x.classList.toggle('faint', on && k !== waits); }
+    for (const x of $('#tabs').children) { const k = x.dataset.k, on = !!dot[k] && (k !== this.tab || this.folded); x.hidden = !open[k]; x.classList.toggle('dot', on); x.classList.toggle('faint', on && k !== waits); }
     if (!open[this.tab]) return this.show('garden');
     put($('#hint'), this.hint(d, dot, free, open));
 
+    if (this.folded) return; // nobody sees the page, and finds in the diary must stay new
     const page = this.pages[this.tab], sig = this['sig_' + this.tab](d);
     if (force || page.sig !== sig) { page.sig = sig; const y = page.root.scrollTop, key = page.root.contains(document.activeElement) ? document.activeElement.dataset.f : null; page.live = []; page.root.innerHTML = ''; this['page_' + this.tab](page, d); page.root.scrollTop = y; if (key) page.root.querySelector(`[data-f="${key}"]`)?.focus({ preventScroll: true }); }
     for (const f of page.live) f(s, d);
