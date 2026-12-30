@@ -1,6 +1,11 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'pets', date: '2026-12-30', n: ['Arrivano i pet', 'Pets are here'], d: [
+    ['Nel Diario scegli un animale che cammina sul guscio e dà un piccolo bonus. Sono 18, uno alla volta.', 'In the Diary you choose an animal that walks on the shell and gives a small bonus. There are 18, one at a time.'],
+    ['Otto arrivano con le imprese. Gli altri dieci arrivano quando hai 100 unità di una pianta, e aiutano quella pianta.', 'Eight come with feats. The other ten come when you have 100 units of a plant, and they help that plant.'],
+    ['Puoi cambiare pet una volta ogni 24 ore.', 'You can change your pet once every 24 hours.'],
+  ] },
   { id: 'news', date: '2026-12-30', n: ['Le novità del gioco', 'What is new in the game'], d: [
     ['Da oggi le modifiche al gioco si leggono qui, nelle impostazioni.', 'From today you can read about changes to the game here, in the settings.'],
     ['Un punto sull\'ingranaggio segnala le novità che non hai ancora letto.', 'A dot on the gear marks the news that you have not read yet.'],

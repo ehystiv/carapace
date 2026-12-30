@@ -9,8 +9,8 @@ const N = 180, STEP = Math.PI * 2 / N;
 /** Rings on each level, away from the walls of rock between them: top, step, rim. */
 const RINGS = [[0, .06, .12, .17, .21, .25], [.41, .45, .49, .53, .57], [.725, .76, .79, .82, .85, .885]];
 const FLOOR = RINGS.map(r => shellPoint(r[1], 0).y);
-/** Level each job likes best: gardeners and guests (null) go anywhere. */
-const HOME = [null, 2, 0, null], WALKS = [4, 2.5, 1.5, .8, 0];
+/** Level each job likes best: gardeners and guests (null) go anywhere. The pet too, but low and on the side we look at. */
+const HOME = [null, 2, 0, null, null], WALKS = [4, 2.5, 1.5, .8, 0];
 
 /** Outline (flat stones on the ground are left out: a keeper may step on them), seen from above, of the triangles that reach between two heights. */
 function outline(tris, lo, hi) {
@@ -36,14 +36,14 @@ export function openGround(things) {
   return RINGS.flatMap((rings, level) => rings.map(ring => { const at = Array.from({ length: N }, (_, i) => shellPoint(ring, i * STEP)); return { level, ring, at, free: at.map(p => !walls[level].some(w => near(w, p.x, p.z))) }; }));
 }
 
-/** A stretch of ring for each keeper (0 gardener, 1 guide, 2 teller, 3 guest), away from things and from each other: { ring, from, to }, or null when the shell is full. */
+/** A stretch of ring for each keeper (0 gardener, 1 guide, 2 teller, 3 guest, 4 pet), away from things and from each other: { ring, from, to }, or null when the shell is full. */
 export function share(ground, roles) {
   let best = null;
   for (const most of WALKS) {
     const open = ground.map(g => ({ ...g, free: [...g.free] })), got = roles.map((role, n) => {
       const want = role === 2 ? 0 : most; let pick = null;
       open.forEach((g, gi) => { for (let i = 0; i < N; i++) { if (!g.free[i]) continue; let len = 0, j = i; while (len < want && j - i < N / 3 && g.free[(j + 1) % N]) { len += g.at[j % N].distanceTo(g.at[(j + 1) % N]); j++; }
-        const score = len + (g.level === HOME[role] ? 9 : 0) + hash(i + n * 31, gi + 5) * .5; if (!pick || score > pick.score) pick = { score, g, i, j }; } });
+        const score = len + (g.level === HOME[role] ? 9 : 0) + (role === 4 ? 2 * g.level + 4 * Math.max(0, Math.sin((i + j) / 2 * STEP)) : 0) + hash(i + n * 31, gi + 5) * .5; if (!pick || score > pick.score) pick = { score, g, i, j }; } });
       if (!pick) return null; const { g, i, j } = pick, taken = []; for (let k = i; k <= j; k++) taken.push(g.at[k % N]);
       for (const o of open) if (o.level === g.level) o.at.forEach((p, k) => { if (o.free[k] && taken.some(q => Math.hypot(p.x - q.x, p.z - q.z) < ROOM * 2)) o.free[k] = false; });
       return { ring: g.ring, from: i * STEP, to: j * STEP };

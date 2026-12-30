@@ -1,5 +1,5 @@
 // Pure game rules: no DOM, no 3D. Used by the browser, the tests and the simulator.
-import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, ACHIEVEMENTS, SKIES, TRAITS, BEDS, FIRST_BEDS, PAIRS, DECOR } from './data.js';
+import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, ACHIEVEMENTS, SKIES, TRAITS, BEDS, FIRST_BEDS, PAIRS, DECOR, PETS } from './data.js';
 import { turning, turnTick, readTurn, DEEP_BALANCE } from './deep.js';
 
 export const SAVE_VERSION = 3;
@@ -27,6 +27,7 @@ export function darkness(ms) {
   return 1 - up(B.dayHour) + up(B.nightHour);
 }
 const NEAR = PRODUCERS.map(() => []); for (const [a, b] of BEDS) { NEAR[a][b] = true; NEAR[b][a] = true; }
+const PET = Object.fromEntries(PETS.map(x => [x.id, x]));
 const TRAIT = Object.fromEntries(TRAITS.map(x => [x.id, x]));
 export const LAST_REGION = REGIONS.length - 1;
 
@@ -44,6 +45,7 @@ export function newGame(now = Date.now()) {
     stats: { taps: 0, spirits: 0, dew: 0, time: 0 },
     auto: { garden: true, upgrades: true, feed: true }, spiritIn: 60, autoT: 0,
     seen: {}, turn: null, shore: 0, sky: -1, phase: null, // weather of the day, and day or night: set from the clock
+    pet: null, petAt: 0, pets: [], // the pet on the shell, when it was chosen, and which animals of the garden have come
     trait: null, beds: [...FIRST_BEDS], deco: Object.fromEntries(DECOR.map(x => [x.id, 0])),
     band: { n: 0, at: 0, sent: {}, got: {}, no: [], d: 0, found: [], laid: 0, guests: [], lent: null, week: 0, walk: 0, prize: 0 }, // caravan: active friends and when we knew, last gift sent to and opened from each, refused requests
   };
@@ -59,7 +61,10 @@ export const regionAt = dist => {
 export const stagesAt = dist => { const r = regionAt(dist), a = REGIONS[r].at, b = REGIONS[r + 1]?.at; return r + (b ? (dist - a) / (b - a) : 0); };
 /** Keepers at work in a role. A guest sent by a friend helps in all three. */
 export const crew = (s, role) => s.roles[role] + s.band.guests.length;
-export const shellBonus = s => 1 + B.unitDew * s.own.reduce((a, b) => a + b, 0);
+/** How much each thing of a kind counts for the whole garden: more with the pet that looks after it. */
+const unitWeight = (s, i) => (PET[s.pet]?.k === i ? 1 + B.petUnit : 1);
+const kindBonus = (s, i) => (PET[s.pet]?.k === i ? B.petKind : 1);
+export const shellBonus = s => 1 + B.unitDew * s.own.reduce((a, n, i) => a + n * unitWeight(s, i), 0);
 /** Which pairs of kinds stand side by side, with something growing in both beds. */
 export const helping = s => PAIRS.filter(p => s.own[p.k[0]] > 0 && s.own[p.k[1]] > 0 && NEAR[s.beds.indexOf(p.k[0])][s.beds.indexOf(p.k[1])]);
 /** Effects with the distance from 1 made larger or smaller: `up` for the good ones, `down` for the bad ones. */
@@ -74,6 +79,16 @@ export function phaseFx(s, phase = s.phase) {
   return { ...(speed && { speed: 1 + speed }), ...(dew && { dew: 1 + dew }) };
 }
 export const traitFx = (s, x = TRAIT[s.trait]) => scaled(x?.fx ?? {}, 1 + B.temperStep * s.legacy.temper, 1 - B.mildStep * s.legacy.mild);
+// ---- pets: one at a time, kept from life to life ----
+export const petOpen = (s, x) => (x.a != null ? s.ach.includes(x.a) : s.pets.includes(x.id));
+/** General effects of the pet. One that looks after a kind works through `kindBonus` and `unitWeight` instead. */
+export const petFx = s => { const x = PET[s.pet]; return !x?.fx || (x.night && s.phase !== 'night') ? {} : x.fx; };
+/** Seconds before the pet can change. The first choice is free. */
+export const petWait = (s, now = Date.now()) => (s.pet ? Math.max(0, Math.min(B.petHours * 3600, s.petAt / 1000 + B.petHours * 3600 - now / 1000)) : 0);
+export function choosePet(s, id, now = Date.now()) {
+  if (!PET[id] || s.pet === id || !petOpen(s, PET[id]) || petWait(s, now) > 0) return false;
+  s.pet = id; s.petAt = now; return true;
+}
 /** Bonus of each active friend in the caravan. */
 export const bandDew = s => B.bandDew + B.bandStep * s.legacy.band;
 export const bandSpeed = s => B.bandSpeed + B.bandStep * s.legacy.band;
@@ -95,10 +110,10 @@ export function decorate(s, id, i) { const k = DECOR.find(x => x.id === id); if 
 /** All multipliers that follow from the current state. */
 export function derive(s) {
   const L = s.legacy, region = regionAt(s.dist);
-  const m = { dew: 1, speed: 1, story: 1, spirit: 1, memory: 1, tap: 1 };
+  const m = { dew: 1, speed: 1, story: 1, spirit: 1, memory: 1, tap: 1, cost: 1 };
   const apply = fx => { for (const k in fx) m[k] *= fx[k]; };
   for (const i of s.relics) apply(RELICS[i].fx);
-  apply(skyFx(s)); apply(phaseFx(s)); apply(traitFx(s));
+  apply(skyFx(s)); apply(phaseFx(s)); apply(traitFx(s)); apply(petFx(s));
   for (const p of helping(s)) apply(pairFx(s, p));
   const routes = REGIONS[region].routes;
   if (routes) {
@@ -123,13 +138,13 @@ export function derive(s) {
 
   const mile = B.milestoneMult + 0.1 * L.graft;
   const raw = PRODUCERS.map((p, i) => {
-    let r = p.rate * s.own[i] * m.dew;
+    let r = p.rate * s.own[i] * m.dew * kindBonus(s, i);
     for (const at of B.milestones) { if (s.own[i] >= at) r *= mile; else break; }
     for (let k = i * 3; k < i * 3 + 3; k++) if (s.upg[UPGRADES[k].id]) r *= UPGRADES[k].mult;
     return r;
   });
   const base = raw.reduce((a, b) => a + b, 0);
-  const rates = raw.map((r, i) => r / shell + base / shell * B.unitDew * s.own[i]); // a kind also gets credit for the bonus its things give
+  const rates = raw.map((r, i) => r / shell + base / shell * B.unitDew * s.own[i] * unitWeight(s, i)); // a kind also gets credit for the bonus its things give
   const dps = base * buffDew;
   const handLvl = s.songs.hands;
   return {
@@ -138,13 +153,13 @@ export function derive(s) {
     storyRate: crew(s, 'teller') * B.storyRate * m.story * work,
     tap: (B.tapBase + dps * (B.tapShare + 0.01 * handLvl)) * m.tap,
     gift: (1 + 0.2 * handLvl) * m.spirit,
-    costMult: Math.pow(SONG.build.step, s.songs.build) * Math.pow(0.8, L.prune),
+    costMult: Math.pow(SONG.build.step, s.songs.build) * Math.pow(0.8, L.prune) * m.cost,
     keepers: 1 + region + L.fire,
     offlineCap: (turning(s) ? DEEP_BALANCE.awayHours : B.offlineHours + 4 * L.sleep) * 3600,
   };
 }
 
-const dayParts = (s, key) => [['trait', traitFx(s)[key] ?? 1], ['beds', helping(s).reduce((a, p) => a * (pairFx(s, p)[key] ?? 1), 1)], ['sky', skyFx(s)[key] ?? 1], ['phase', phaseFx(s)[key] ?? 1]];
+const dayParts = (s, key) => [['trait', traitFx(s)[key] ?? 1], ['beds', helping(s).reduce((a, p) => a * (pairFx(s, p)[key] ?? 1), 1)], ['sky', skyFx(s)[key] ?? 1], ['phase', phaseFx(s)[key] ?? 1], ['pet', petFx(s)[key] ?? 1]];
 function foundParts(s, key) {
   const region = regionAt(s.dist), routes = REGIONS[region].routes, of = list => list.reduce((a, x) => a * (x?.fx[key] ?? 1), 1);
   return [['relics', of(s.relics.map(i => RELICS[i]))], ['road', routes ? of(s.legacy.fork ? routes : [routes[s.routes[region]]]) : 1]];
@@ -336,13 +351,13 @@ function achieved(s, a, d) {
 export function bestBuy(s, garden = true, upgrades = true, d = derive(s)) {
   const g = B.growth, mile = B.milestoneMult + 0.1 * s.legacy.graft; let best = null;
   const offer = (cost, gain, buy) => { if (!(gain > 0)) return; const time = cost / gain + Math.max(0, cost - s.dew) / Math.max(d.dps, 1e-9); if (!best || time < best.time) best = { cost, buy, time }; };
-  const gain = (more, n) => { const k = B.unitDew * n / d.shell; return more * (1 + k) + d.baseDps * k; };
+  const gain = (more, n, i) => { const k = B.unitDew * n * unitWeight(s, i) / d.shell; return more * (1 + k) + d.baseDps * k; };
   if (garden) PRODUCERS.forEach((p, i) => {
     if (d.region < p.region) return;
     const own = s.own[i], first = p.cost * d.costMult * Math.pow(g, own), next = B.milestones.find(m => m > own);
-    let each = d.raw[i] / own; if (!own) { each = p.rate * d.mult.dew; for (let k = i * 3; k < i * 3 + 3; k++) if (s.upg[UPGRADES[k].id]) each *= UPGRADES[k].mult; }
-    if (next !== own + 1) offer(first, gain(each, 1), () => buyProducer(s, i, 1));
-    if (next) { const n = next - own; offer(first * (Math.pow(g, n) - 1) / (g - 1), gain(each * (next * mile - own), n), () => buyProducer(s, i, n)); }
+    let each = d.raw[i] / own; if (!own) { each = p.rate * d.mult.dew * kindBonus(s, i); for (let k = i * 3; k < i * 3 + 3; k++) if (s.upg[UPGRADES[k].id]) each *= UPGRADES[k].mult; }
+    if (next !== own + 1) offer(first, gain(each, 1, i), () => buyProducer(s, i, 1));
+    if (next) { const n = next - own; offer(first * (Math.pow(g, n) - 1) / (g - 1), gain(each * (next * mile - own), n, i), () => buyProducer(s, i, n)); }
   });
   if (upgrades) for (const u of UPGRADES) if (upgradeVisible(s, u)) offer(upgradeCost(s, u, d), d.raw[u.p] * (u.mult - 1), () => buyUpgrade(s, u.id));
   return best;
@@ -396,6 +411,7 @@ export function tick(s, dt, on = () => {}) {
   }
   const d = derive(s);
   ACHIEVEMENTS.forEach((a, i) => { if (!s.ach.includes(i) && achieved(s, a, d)) { s.ach.push(i); on('ach', i); } });
+  for (const x of PETS) if (x.k != null && s.own[x.k] >= B.petOwn && !s.pets.includes(x.id)) { s.pets.push(x.id); on('pet', x.id); }
 }
 
 /** One play step with automation, in slices of at most one second. */
@@ -455,6 +471,8 @@ export function deserialize(text, now = Date.now()) {
   s.ancestors = Array.isArray(raw.ancestors) ? raw.ancestors.filter(a => a && typeof a === 'object').slice(-60)
     .map(a => ({ gen: num(a.gen, 1), dist: num(a.dist, 0), time: num(a.time, 0), mem: num(a.mem, 0), sea: !!a.sea, trait: TRAIT[a.trait] ? a.trait : null })) : [];
   s.trait = TRAIT[raw.trait] ? raw.trait : null;
+  s.pets = PETS.filter(x => x.k != null && Array.isArray(raw.pets) && raw.pets.includes(x.id)).map(x => x.id);
+  if (Object.hasOwn(PET, raw.pet) && petOpen(s, PET[raw.pet])) { s.pet = raw.pet; s.petAt = Math.min(now, num(raw.petAt, 0)); }
   if (Array.isArray(raw.beds) && raw.beds.length === s.beds.length && idx(raw.beds, s.beds.length).length === s.beds.length) s.beds = [...raw.beds];
   for (const x of DECOR) { const i = raw.deco?.[x.id]; if (x.items[i] && decorOpen(s, x.items[i])) s.deco[x.id] = i; }
   for (const k in s.auto) if (typeof raw.auto?.[k] === 'boolean') s.auto[k] = raw.auto[k];
