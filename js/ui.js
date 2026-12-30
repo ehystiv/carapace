@@ -35,7 +35,7 @@ const ICON = {
 const SKY_ICON = Object.fromEntries(Object.entries({
   clear: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400"/>', mist: '<path d="M4 8h12M8 12h12M4 16h13"/>',
   breeze: '<path d="M3 9h11a2.500 2.500 0 1 0-2.500-2.500M3 13h15a2.500 2.500 0 1 1-2.500 2.500M3 17h7"/>', stars: '<path d="M12 3.500l1.800 5.700 5.700 1.800-5.700 1.800L12 18.500l-1.800-5.700L4.500 11l5.700-1.800zM19 17v4M17 19h4"/>', seeds: '<path d="M12 21v-9M12 12 7 6M12 12l5-6M12 12V4M12 12 5.500 10M12 12l6.500-2"/>',
-}).map(([k, v]) => [k, `<svg viewBox="0 0 24 24">${v}</svg>`]));
+}).map(([k, v]) => [k, `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">${v}</svg>`]));
 
 export class UI {
   constructor(game) { this.g = game; this.tab = 'garden'; this.pages = {}; this.build(); }

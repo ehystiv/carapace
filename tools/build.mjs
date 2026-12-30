@@ -12,6 +12,9 @@ const edit = (file, f) => { const a = readFileSync(file, 'utf8'), b = f(a); if (
 const stamp = x => x.replace(/(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.\.?\/(?!.*vendor\/)[^'"]+\.js)\2/g, `$1$2$3?v=${version}$2`);
 for (const f of readdirSync(join(out, 'js'), { recursive: true })) if (f.endsWith('.js')) edit(join(out, 'js', f), stamp);
 if (!edit(join(out, 'index.html'), x => x.replace(/(["'])((?:css|js)\/[\w/]+\.(?:css|js))\1/g, `$1$2?v=${version}$1`))) throw new Error('index.html has no files to stamp');
+// Each file also says inside which version it is: the page and the offline copy use it to refuse a mixed set.
+if (!edit(join(out, 'js/main.js'), x => x.replace("BUILD = 'dev'", `BUILD = '${version}'`))) throw new Error('main.js has no version to fill');
+for (const d of ['css', 'js']) for (const f of readdirSync(join(out, d), { recursive: true })) if (/\.(css|js)$/.test(f)) edit(join(out, d, f), x => x + (d === 'css' ? `\n:root { --build: "${version}"; }\n` : `\n// build ${version}\n`));
 // The offline copy holds every file under the address the page asks for.
 const files = readdirSync(out, { recursive: true, withFileTypes: true }).filter(f => f.isFile() && !/^(sw\.js|index\.html|preview\.jpg|.*\.(txt|LICENSE))$/.test(f.name)).map(f => join(f.parentPath, f.name).slice(join(out).length + 1).split(sep).join('/'));
 const list = ['./', ...files.map(f => './' + f + (/^(css|js)\//.test(f) ? '?v=' + version : ''))].sort();

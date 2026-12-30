@@ -10,6 +10,15 @@ import { Cloud } from './cloud.js';
 import { Band, ACTIVE, cleanCode, weekOf, trip } from './friends.js';
 import { Caravan, tint } from './caravan.js';
 
+// The host ignores ?v=, so an old page kept by the browser can receive this newer code. Get the matching page and style.
+const BUILD = 'dev', styled = () => getComputedStyle(document.documentElement).getPropertyValue('--build').includes(BUILD);
+if (BUILD !== 'dev') {
+  const link = document.querySelector('link[rel=stylesheet]'), old = !link.href.endsWith('?v=' + BUILD); let again = false;
+  if (old) try { again = sessionStorage.getItem('carapace-build') !== BUILD; sessionStorage.setItem('carapace-build', BUILD); } catch { /* no storage: only the style is replaced */ }
+  if (again) { location.reload(); await new Promise(() => {}); }
+  if (old || !styled()) await new Promise(r => { const l = link.cloneNode(); l.href = `css/style.css?v=${BUILD}&r=${Date.now()}`; l.onload = () => { link.remove(); r(); }; l.onerror = r; link.after(l); });
+}
+
 const prefs = store.prefs(); setLang(prefs.lang);
 const loaded = store.load(), found = loaded.fresh ? NaN : loaded.state.last;
 const audio = new Audio(prefs);
