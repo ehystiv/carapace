@@ -7,6 +7,7 @@ import { turning, turned, beginTurn, owed, pour, DEEP_BALANCE } from './deep.js'
 import { UI, $, petName, fxText, skyText, traitHtml } from './ui.js';
 import { Audio } from './audio.js';
 import { Cloud } from './cloud.js';
+import { Copies } from './copies.js';
 import { Band, ACTIVE, cleanCode, weekOf, trip } from './friends.js';
 import { Caravan, tint } from './caravan.js';
 
@@ -30,10 +31,10 @@ const game = {
   setPref(k, v) { prefs[k] = v; store.savePrefs(prefs); },
   muted: () => !prefs.music && !prefs.sfx,
   toggleMute() { if (this.muted()) { prefs.music = prefs.oldMusic ?? .5; prefs.sfx = prefs.oldSfx ?? .6; } else { prefs.oldMusic = prefs.music; prefs.oldSfx = prefs.sfx; prefs.music = prefs.sfx = 0; } store.savePrefs(prefs); audio.start(); audio.levels(); },
-  act(f, b) { const vig = this.state.vigour, r = f(); if (r && this.state.vigour > vig) stage?.feed(); if (r && b) ui.flash(b); audio.play(r || 'no'); if (r) dress(); ui.refresh(); },
-  tap(x, y) { const back = turning(this.state), v = back ? pour(this.state, undefined, on) : E.tap(this.state); if (back) this.state.stats.taps++; audio.play('tap'); if (back) stage?.rain(); if (x == null) { const p = stage?.tapAnywhere(); const r = $('.gather').getBoundingClientRect(); x = p?.x ?? r.left + r.width / 2; y = p?.y ?? r.top; } ui.float((back ? '−' : '+') + fmt(v), x, y); ui.refresh(); },
+  act(f, b) { const vig = this.state.vigour, r = f(); if (r && this.state.vigour > vig) stage?.feed(); if (r && b) ui.flash(b); audio.play(r || 'no'); if (r) { cloud.touch(); dress(); } ui.refresh(); },
+  tap(x, y) { cloud.touch(); const back = turning(this.state), v = back ? pour(this.state, undefined, on) : E.tap(this.state); if (back) this.state.stats.taps++; audio.play('tap'); if (back) stage?.rain(); if (x == null) { const p = stage?.tapAnywhere(); const r = $('.gather').getBoundingClientRect(); x = p?.x ?? r.left + r.width / 2; y = p?.y ?? r.top; } ui.float((back ? '−' : '+') + fmt(v), x, y); ui.refresh(); },
   catchSpirit(x, y) {
-    if (!this.spiritHere) return; this.spiritHere = false; const back = turning(this.state), r = back ? { k: 'pour', v: pour(this.state, DEEP_BALANCE.spiritSeconds, on) } : E.catchSpirit(this.state, Math.random()); if (back) this.state.stats.spirits++; nextSpirit();
+    if (!this.spiritHere) return; cloud.touch(); this.spiritHere = false; const back = turning(this.state), r = back ? { k: 'pour', v: pour(this.state, DEEP_BALANCE.spiritSeconds, on) } : E.catchSpirit(this.state, Math.random()); if (back) this.state.stats.spirits++; nextSpirit();
     if (stage && x == null) ({ x, y } = stage.project(stage.spirit.position)); stage?.hideSpirit(true); audio.play('spirit');
     const n = r.k === 'rain' || r.k === 'wind' ? dur(r.v) : fmt(r.v); const text = back ? deep(['gift'], n) : t({ dew: 'gDew', rain: 'gRain', wind: 'gWind', story: 'gStory' }[r.k], n); ui.toast(text, ''); ui.refresh();
   },
@@ -92,10 +93,10 @@ async function comeBack(sum) {
   if (!sum) return;
   if (sum.small) { for (const [k, v] of sum.events) on(k, v); return; }
   for (const [k, v] of sum.events) { if (k === 'sea' && v) seaPending = true; if (k === 'home') homePending = v; if (k === 'back') on(k, v); }
-  if (sum.back != null) { const live = sum.events.filter(e => e[0] === 'healed').map(e => deep(['places', e[1], 'n'])); if (!homePending) queue.push(() => ui.dialog(`<h2>${t('away')}</h2><p>${deep(['away'], dur(sum.away))}</p><p class="big">${deep(['back'], fmt(sum.back))}</p>${live.map(x => `<p><b>${deep(['healed'], x)}</b></p>`).join('')}<div class="actions"><button class="buy" data-v="ok">${t('ok')}</button></div>`)); return; }
+  // A message that goes away by itself: what she gained, how far she walked, what she found.
+  if (sum.back != null) { const live = sum.events.filter(e => e[0] === 'healed').map(e => deep(['healed'], deep(['places', e[1], 'n']))); if (!homePending) ui.toast(t('away'), [deep(['away'], dur(sum.away)), deep(['back'], fmt(sum.back)), ...live].join(' ')); return; }
   const rel = sum.events.filter(e => e[0] === 'relic').map(e => pick(RELICS[e[1]].n)), reg = sum.events.filter(e => e[0] === 'region').map(e => pick(REGIONS[e[1]].n)), found = [...reg, ...rel];
-  queue.push(() => ui.dialog(`<h2>${t('away')}</h2><p>${t('awayD', dur(sum.away))}</p>${sum.away > sum.used + 60 ? `<p class="note">${t('awayCap', dur(sum.used))}</p>` : ''}
-    <p class="big">+${fmt(sum.dew)} ${t('dew')}</p>${sum.stories >= .1 ? `<p><b>+${fmt(sum.stories)} ${t('stories')}</b></p>` : ''}<p><b>${t('awayWalk', fmt(sum.dist))}</b></p>${found.length ? `<p>${t('awayFound', found.join(', '))}</p>` : ''}<div class="actions"><button class="buy" data-v="ok">${t('ok')}</button></div>`));
+  ui.toast(t('away'), [t('awayD', dur(sum.away)), sum.away > sum.used + 60 && t('awayCap', dur(sum.used)), `+${fmt(sum.dew)} ${t('dew')}.`, sum.stories >= .1 && `+${fmt(sum.stories)} ${t('stories')}.`, `${t('awayWalk', fmt(sum.dist))}.`, found.length && `${t('awayFound', found.join(', '))}.`].filter(Boolean).join(' '));
 }
 
 // ---- dialogs ---------------------------------------------------------------
@@ -117,7 +118,7 @@ async function askHatch() {
   const s = game.state, m = E.memoriesFor(s), advise = Math.ceil(Math.max(8, s.memTotal * .5));
   const v = await ui.dialog(`<h2>${t('egg')}</h2><p>${t('eggD')}</p><p class="big">${t('eggGain', fmt(m, true))}</p>${s.sea ? `<p>${t('eggPearl')}</p>` : m < advise ? `<p><b>${t('eggTip', fmt(advise, true))}</b></p>` : ''}<div class="actions"><button class="plain" data-v="">${t('cancel')}</button><button class="buy memory" data-v="yes">${t('eggDo')}</button></div>`);
   if (v !== 'yes' || fading || !E.canHatch(game.state)) return;
-  fading = true; const old = petName(s.gen); audio.play('big');
+  fading = true; cloud.touch(); const old = petName(s.gen); audio.play('big');
   $('#veil').innerHTML = `<div><h2>${t('hatchT')}</h2>${t('hatch', old, petName(s.gen + 1)).map(x => `<p>${x}</p>`).join('')}</div>`; $('#veil').classList.add('on');
   if (s.sea && !s.turn) return tale(s, old);
   await wait(2600); E.hatch(s); save(); game.spiritHere = false; stage?.hideSpirit(false); nextSpirit(); stage?.pod(false); look(true); dress(false); ui.show('legacy'); ui.refresh(true); document.body.classList.add('intro');
@@ -127,7 +128,7 @@ async function askHatch() {
 /** An heir shows her character: the player picks one of three. */
 async function askTrait() {
   const s = game.state, v = await ui.dialog(`<h2>${t('traitT', petName(s.gen))}</h2><p class="note">${t('traitD')}</p><div class="traits">${E.traitsFor(s).map(x => `<button class="card" data-v="${x.id}">${traitHtml(x)}</button>`).join('')}</div>`, '', { sticky: true });
-  if (game.state !== s || !E.chooseTrait(s, v)) return; audio.play('find'); dress(); if (stage) stage.pet.happy = 2; save(); ui.refresh(true);
+  if (game.state !== s || !E.chooseTrait(s, v)) return; cloud.touch(); audio.play('find'); dress(); if (stage) stage.pet.happy = 2; save(); ui.refresh(true);
 }
 /** One caption at a time, over the bare scene. */
 function caption(html, button) { $('#caption')?.remove(); const c = document.createElement('div'); c.id = 'caption'; c.setAttribute('aria-live', 'polite'); c.innerHTML = `<p>${html}</p><button class="buy">${button}</button>`; document.body.append(c); return new Promise(r => { const b = c.querySelector('button'); b.onclick = () => { c.remove(); r(); }; b.focus({ preventScroll: true }); }); }
@@ -161,6 +162,7 @@ function settings() {
       <div class="field"><span>${t('quality')}<small>${t('qNote')}</small></span><div class="seg"><button data-q="0" aria-pressed="${!low}">${t('qHigh')}</button><button data-q="1" aria-pressed="${low}">${t('qLow')}</button></div></div>
     </section>
     <section class="group" id="online" hidden></section>
+    <section class="group" id="copies" hidden></section>
     <section class="group" id="app-install" hidden></section>
     <details class="group"><summary>${t('backup')}</summary><p class="note">${t('saveD')}</p><button class="buy second" data-a="export">${t('exportB')}</button>
       <textarea aria-label="${t('paste')}" placeholder="${t('paste')}" spellcheck="false"></textarea><button class="buy second" data-a="import">${t('importB')}</button><p class="status" role="status"></p></details>
@@ -171,23 +173,30 @@ function settings() {
   d.querySelectorAll('[data-l]').forEach(b => { b.onclick = () => { game.setPref('lang', +b.dataset.l); setLang(prefs.lang); ui.build(); settings(); }; });
   d.querySelectorAll('[data-p]').forEach(i => { i.oninput = () => { game.setPref(i.dataset.p, +i.value); audio.start(); audio.levels(); ui.mute(); }; });
   d.querySelectorAll('[data-q]').forEach(b => { b.onclick = () => { game.setPref('low', b.dataset.q === '1'); save(); location.reload(); }; });
-  online(); offerApp();
+  online(); spare(); if (cloud.user) copies.sync(); offerApp();
   d.querySelector('[data-a=export]').onclick = async () => { save(); const x = store.encode(game.state); box.value = x; try { await navigator.clipboard.writeText(x); say(t('copied')); } catch { box.select(); say(t('copyFail')); } };
-  d.querySelector('[data-a=import]').onclick = () => { try { swap(store.decode(box.value)); say(t('imported')); } catch { say(t('importBad')); } };
-  d.querySelector('[data-a=reset]').onclick = async () => { const v = await ui.dialog(`<h2>${t('reset')}</h2><p>${t('resetQ')}</p>${cloud.user ? `<p>${t('resetOnline')}</p>` : ''}<div class="actions"><button class="plain" data-v="">${t('cancel')}</button><button class="buy" data-v="yes">${t('resetYes')}</button></div>`); if (v === 'yes') { store.wipe(); swap(E.newGame()); await intro(); } };
+  d.querySelector('[data-a=import]').onclick = () => { try { swap(store.decode(box.value)); cloud.touch(); say(t('imported')); } catch { say(t('importBad')); } };
+  d.querySelector('[data-a=reset]').onclick = async () => { const v = await ui.dialog(`<h2>${t('reset')}</h2><p>${t('resetQ')}</p>${cloud.user ? `<p>${t('resetOnline')}</p>` : ''}<div class="actions"><button class="plain" data-v="">${t('cancel')}</button><button class="buy" data-v="yes">${t('resetYes')}</button></div>`); if (v === 'yes') { store.wipe(); swap(E.newGame()); cloud.touch(); await intro(); } };
 }
 function swap(s) { queue = []; homePending = 0; seaPending = false; game.state = s; game.spiritHere = false; stage?.hideSpirit(false); comeBack(catchUp(s, Date.now())); ui.tab = 'garden'; ui.show('garden'); ui.refresh(true); band.wake(); save(); }
 
 // ---- online save -----------------------------------------------------------
 const cloud = new Cloud({
   save() { save(); return E.serialize(game.state); }, last: () => game.state.last,
-  blank: () => game.state.gen === 1 && game.state.stats.dew < 100,
+  blank: () => game.state.gen === 1 && !game.state.turn && game.state.stats.dew < 100,
   check: x => { try { E.deserialize(x); return true; } catch { return false; } },
-  async ask(x) { if ($('#online, #band')) $('#dialog').close(); await calm(); return askCopy(E.deserialize(x)); },
-  async pull(x) { if ($('#band')) $('#dialog').close(); await calm(); swap(E.deserialize(x)); ui.toast(t('online'), t('onTaken')); },
-  gone() { ui.toast(t('online'), t('onGone')); online(); }, changed() { online(); if (who !== cloud.user?.uid) { who = cloud.user?.uid; band.reset(); if (!who) company(0); } if (cloud.linked && band.status === 'wait' && !band.running && band.clock === Infinity) band.refresh(); caravan.changed(); },
-  leaving: () => band.close(),
+  /** Take the online game. If ours went on by itself, first keep it as a spare copy; if that fails, change nothing. */
+  async pull(x, fork, still) {
+    if ($(fork ? '#online, #band' : '#band')) $('#dialog').close(); await calm(); if (!still()) return false;
+    const keep = (fork || cloud.touched) && !cloud.game.blank();
+    if (keep && !copies.add(cloud.game.save(), cloud.owner ?? cloud.user.uid) && !await copies.sync()) return false;
+    if (!still()) return false;
+    ui.untoast(t('away')); swap(E.deserialize(x)); ui.toast(t('online'), t(keep ? 'onForked' : 'onTaken')); if (keep) copies.sync(); return true;
+  },
+  gone() { ui.toast(t('online'), t('onGone')); online(); }, changed() { online(); if (who !== cloud.user?.uid) { who = cloud.user?.uid; copies.reset(); band.reset(); if (!who) company(0); } if (cloud.linked && band.status === 'wait' && !band.running && band.clock === Infinity) band.refresh(); caravan.changed(); },
+  async leaving() { await band.close(); await copies.erase(); },
 });
+const copies = new Copies(cloud, () => spare());
 // ---- the caravan -------------------------------------------------------------
 let who; // whose caravan is loaded
 const company = n => { Object.assign(game.state.band, { n: Math.min(B.bandMost, n), at: Date.now() }); };
@@ -214,10 +223,10 @@ const band = new Band(cloud, {
 const caravan = new Caravan({
   cloud, band, ui, place: i => ui.place(i), invite: '',
   async signIn() { if (await signIn()) await settled(); caravan.open(); },
-  gift(x) { const s = game.state; let text; if (x.kind === 'helper' && !turning(s)) { E.welcome(s, x.name); dress(); audio.play('find'); save(); return t('guestIn', x.name); } if (turning(s)) text = deep(['gift'], fmt(pour(s, DEEP_BALANCE.spiritSeconds, on))); else { const r = E.openGift(s, x.kind); text = t({ rain: 'gRain', wind: 'gWind', story: 'giftStory' }[r.k], r.k === 'story' ? fmt(r.v) : dur(r.v)); } audio.play('spirit'); save(); return text; },
+  gift(x) { cloud.touch(); const s = game.state; let text; if (x.kind === 'helper' && !turning(s)) { E.welcome(s, x.name); dress(); audio.play('find'); save(); return t('guestIn', x.name); } if (turning(s)) text = deep(['gift'], fmt(pour(s, DEEP_BALANCE.spiritSeconds, on))); else { const r = E.openGift(s, x.kind); text = t({ rain: 'gRain', wind: 'gWind', story: 'giftStory' }[r.k], r.k === 'story' ? fmt(r.v) : dur(r.v)); } audio.play('spirit'); save(); return text; },
 });
 if (cloud.on) game.caravan = caravan;
-/** Resolves when the online save is in step, any question about it included. */
+/** Resolves when the online save is in step. */
 async function settled() { while (!cloud.linked && !['error', 'newer', 'off'].includes(cloud.status) || cloud.busy) await wait(200); await calm(); }
 /** An invitation link: remember the code, clean the address, and ask when the game is ready. */
 async function invited() {
@@ -227,8 +236,19 @@ async function invited() {
 addEventListener('hashchange', invited);
 /** Resolves when no scene, dialog or change of tortoise is under way. */
 async function calm() { while (!started || fading || frozen || homePending || seaPending || queue.length || $('#dialog').open || document.body.classList.contains('intro')) await wait(300); }
-const card = (s, title) => `<div class="copy"><b>${title}</b><span>${petName(s.gen)}, ${t('onGen', s.gen)}</span><span>${t('onDew', fmt(s.stats.dew))}</span><span>${t('onLast', new Date(s.last).toLocaleString(getLang() ? 'en' : 'it', { dateStyle: 'medium', timeStyle: 'short' }))}</span></div>`;
-const askCopy = s => ui.dialog(`<h2>${t('onAsk')}</h2><p>${t('onAskD')}</p><div class="copies">${card(game.state, t('onHere'))}${card(s, t('onThere'))}</div><div class="actions"><button class="buy" data-v="local">${t('onKeepHere')}</button><button class="buy" data-v="online">${t('onKeepThere')}</button></div>`, '', { sticky: true });
+const card = (s, note) => `<div class="copy"><b>${petName(s.gen)}, ${t('onGen', s.gen)}</b><span>${t('onDew', fmt(s.stats.dew))}</span><span>${t('onLast', new Date(s.last).toLocaleString(getLang() ? 'en' : 'it', { dateStyle: 'medium', timeStyle: 'short' }))}</span><span>${note}</span><button class="buy second">${t('copyBack')}</button></div>`;
+/** Fill the spare copies in the settings, if they are open and there are any. */
+function spare() {
+  const o = $('#copies'); if (!o) return; const list = copies.all().flatMap(x => { try { return [{ ...x, s: E.deserialize(x.save) }]; } catch { return []; } }); o.hidden = !list.length;
+  o.innerHTML = `<h3>${t('copies')}</h3><p class="note">${t('copiesD')}</p><div class="copies">${list.map(x => card(x.s, t(x.up ? 'copyUp' : 'copyHere'))).join('')}</div>`;
+  o.querySelectorAll('.copy button').forEach((b, i) => { b.onclick = () => restore(list[i]); });
+}
+/** Swap the game with a spare copy: the present game takes its place among the copies. */
+async function restore(x) {
+  const mine = cloud.game.blank() ? null : cloud.game.save();
+  if (mine && !copies.add(mine, cloud.owner ?? cloud.user?.uid ?? '?') && !await copies.sync()) return ui.toast(t('copies'), t('onFail'));
+  copies.remove(x.id); $('#dialog').close(); swap(E.deserialize(x.save)); cloud.touch(); ui.toast(t('copies'), t('copyDone')); cloud.push(); copies.sync();
+}
 const link = () => `<a href="privacy.html" target="_blank" rel="noopener">${t('onPrivacy')}</a>`;
 /** Fill the online part of the settings, if they are open. */
 function online() {
@@ -237,10 +257,11 @@ function online() {
     : `<p class="note">${cloud.status === 'wait' ? t('on_wait') : t('onD')}</p><button class="buy" data-o="in">${t('onIn')}</button>`);
   if (u) o.querySelector('.who').textContent = u.email || u.displayName || '';
   const act = (k, f) => { const b = $(`#dialog [data-o=${k}]`); if (b) b.onclick = f; };
-  act('in', signIn); act('now', () => cloud.push()); act('out', () => cloud.signOut().catch(() => online())); act('erase', eraseOnline);
+  act('in', signIn); act('now', () => cloud.push(true)); act('out', () => cloud.signOut().catch(() => online())); act('erase', eraseOnline);
 }
-/** Say what will be stored before contacting Google. */
-function signIn() {
+/** Say what will be stored before contacting Google. Who comes back to an account has already read it. */
+async function signIn() {
+  if (cloud.meta.was && cloud.auth) try { await cloud.signIn(); if ($('#online, #band')) $('#dialog').close(); ui.toast(t('online'), t('onHello')); return true; } catch (e) { console.warn(e.code || e.message); if (/closed|cancelled/.test(e.code)) { ui.toast(t('online'), t('onClosed')); return false; } }
   let done = false; const closed = ui.dialog(`<h2>${t('onIn')}</h2><p>${t('onWhat')}</p><p>${link()}</p><p class="status" role="status"></p><div class="actions"><button class="plain" data-v="">${t('cancel')}</button><button class="buy go" disabled>${t('onGo')}</button></div>`);
   const d = $('#dialog'), b = d.querySelector('.go'), say = x => { const n = d.querySelector('.status'); if (n) n.textContent = x; };
   cloud.load().then(() => { b.disabled = false; }, () => say(t('on_error')));
@@ -276,7 +297,7 @@ function loop(now) {
   if ((uiClock += dt) > .2) { uiClock = 0; ui.refresh(); }
   if ((dressClock += dt) > 1) { dressClock = 0; dress(); if (started && !fading) lookAround(); }
   if (started && (saveClock += dt) > 10) { saveClock = 0; lonely(); save(); }
-  if (started && !fading) { cloud.tick(dt); band.tick(dt); }
+  if (started && !fading) { cloud.tick(dt); copies.tick(dt); band.tick(dt); }
 }
 
 // ---- the installed app -----------------------------------------------------
@@ -299,6 +320,8 @@ function offerApp() {
   if (ask) o.querySelector('button').onclick = async () => { save(); ask.prompt(); const r = await ask.userChoice; window.installer = null; if (r.outcome === 'accepted') o.hidden = true; else o.querySelector('button').disabled = true; };
 }
 document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (!h && renewed && started && !frozen && !fading && !$('#dialog').open) { save(); return location.reload(); } if (h && started) { save(); if (!frozen) cloud.hide(); } else if (started && !frozen) { cloud.show(game.state.last); band.wake(); } audio.sleep(h); });
+// Another window may be the next place to play: let it find what was done here.
+addEventListener('blur', () => { if (started && !frozen && cloud.touched) { save(); cloud.hide(); } });
 addEventListener('pagehide', () => { if (started) save(); });
 for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => audio.wake(), { capture: true, passive: true });
 // A pinch by mistake must not zoom the page. If it is already zoomed, let the person zoom back out.

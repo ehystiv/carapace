@@ -263,6 +263,8 @@ export class UI {
   banner(h, p) { $('#banner').replaceChildren(el(`<div><h2>${esc(h)}</h2><p>${esc(p)}</p></div>`)); clearTimeout(this.bt); this.bt = setTimeout(() => $('#banner').replaceChildren(), 9000); }
   /** Messages wait their turn: one at a time on phones, two on wide screens. */
   toast(h, p) { (this.waiting ??= []).push([h, p]); if (this.waiting.length > 8) this.waiting.splice(1, 1); this.nextToast(); }
+  /** Take back the messages with this title. */
+  untoast(h) { this.waiting = (this.waiting ?? []).filter(x => x[0] !== h); for (const x of [...$('#toasts').children]) if (x.firstChild.textContent === h) x.remove(); }
   nextToast() {
     const box = $('#toasts'), room = innerWidth > 900 ? 2 : 1; if (box.children.length >= room || !this.waiting.length) return;
     const [h, p] = this.waiting.shift(), x = el(`<div class="toast"><b>${esc(h)}</b><small>${esc(p)}</small></div>`); box.append(x);
