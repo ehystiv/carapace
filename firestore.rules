@@ -14,6 +14,13 @@ service cloud.firestore {
       allow create, update: if owner() && valid(request.resource.data);
     }
 
+    // Spare copies: games that gave way to another one. Only their owner can read, write or delete them.
+    match /copies/{uid} {
+      function owner() { return request.auth != null && request.auth.uid == uid; }
+      allow get, delete: if owner();
+      allow create, update: if owner() && request.resource.data.keys().hasOnly(['list']) && request.resource.data.list is string && request.resource.data.list.size() < 900000;
+    }
+
     // ---- the caravan: nothing here is public, and nothing can be listed by others ----
     function named(d) { return d.name is string && d.name.size() > 0 && d.name.size() <= 24; }
 

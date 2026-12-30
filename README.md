@@ -44,6 +44,8 @@ Tutti i numeri stanno in `js/data.js`. `npm test` controlla regole, salvataggi e
 
 Facoltativo. Usa Firebase: accesso con Google e un documento Firestore per giocatore.
 
+Se due browser vanno avanti ognuno per conto suo, vale la partita online. L'altra diventa una copia (`js/copies.js`), nel browser e online, e si recupera dalle impostazioni. Restano le ultime 5.
+
 La carovana (`js/friends.js`, `js/caravan.js`) usa lo stesso accesso. Gli amici attivi danno un bonus, si mandano doni e custodi, lasciano tracce e fanno insieme il viaggio della settimana.
 
 1. Incolla `firebaseConfig` in `js/cloud-config.js`. Finché vale `null`, la funzione resta nascosta.
