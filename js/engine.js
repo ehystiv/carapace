@@ -2,7 +2,9 @@
 import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, ACHIEVEMENTS, SKIES, TRAITS, BEDS, FIRST_BEDS, PAIRS, DECOR } from './data.js';
 import { turning, turnTick, readTurn, DEEP_BALANCE } from './deep.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
+/** Legacy that version 1 of the save does not know. A game of that version would drop the levels and keep the memories spent. */
+const SINCE_2 = ['hedge', 'skies', 'temper', 'mild', 'band'];
 const SONG = Object.fromEntries(SONGS.map(s => [s.id, s]));
 const NODE = Object.fromEntries(LEGACY.map(s => [s.id, s]));
 /** Weather for a moment in time (UTC days). Every five days all five come up once, never the same twice in a row. */
@@ -46,6 +48,15 @@ export const crew = (s, role) => s.roles[role] + s.band.guests.length;
 export const shellBonus = s => 1 + B.unitDew * s.own.reduce((a, b) => a + b, 0);
 /** Which pairs of kinds stand side by side, with something growing in both beds. */
 export const helping = s => PAIRS.filter(p => s.own[p.k[0]] > 0 && s.own[p.k[1]] > 0 && NEAR[s.beds.indexOf(p.k[0])][s.beds.indexOf(p.k[1])]);
+/** Effects with the distance from 1 made larger or smaller: `up` for the good ones, `down` for the bad ones. */
+const scaled = (fx, up, down = 1) => Object.fromEntries(Object.entries(fx).map(([k, v]) => [k, 1 + (v - 1) * (v > 1 ? up : down)]));
+/** Effects of a pair of beds, of a weather and of a character, with the legacy that changes them. */
+export const pairFx = (s, p) => scaled(p.fx, 1 + B.hedgeStep * s.legacy.hedge);
+export const skyFx = (s, i = s.sky) => scaled(SKIES[i]?.fx ?? {}, 1 + B.skiesStep * s.legacy.skies);
+export const traitFx = (s, x = TRAIT[s.trait]) => scaled(x?.fx ?? {}, 1 + B.temperStep * s.legacy.temper, 1 - B.mildStep * s.legacy.mild);
+/** Bonus of each active friend in the caravan. */
+export const bandDew = s => B.bandDew + B.bandStep * s.legacy.band;
+export const bandSpeed = s => B.bandSpeed + B.bandStep * s.legacy.band;
 export function swapBeds(s, a, b) { if (a === b || !(a in s.beds) || !(b in s.beds)) return false; [s.beds[a], s.beds[b]] = [s.beds[b], s.beds[a]]; return true; }
 /** An heir without a character picks one of these three. The same three come back until she has chosen. */
 export const needsTrait = s => s.gen > 1 && !s.trait && !s.sea && !turning(s);
@@ -67,9 +78,8 @@ export function derive(s) {
   const m = { dew: 1, speed: 1, story: 1, spirit: 1, memory: 1, tap: 1 };
   const apply = fx => { for (const k in fx) m[k] *= fx[k]; };
   for (const i of s.relics) apply(RELICS[i].fx);
-  if (SKIES[s.sky]) apply(SKIES[s.sky].fx);
-  if (TRAIT[s.trait]) apply(TRAIT[s.trait].fx);
-  for (const p of helping(s)) apply(p.fx);
+  apply(skyFx(s)); apply(traitFx(s));
+  for (const p of helping(s)) apply(pairFx(s, p));
   const routes = REGIONS[region].routes;
   if (routes) {
     if (L.fork) routes.forEach(r => apply(r.fx));
@@ -82,7 +92,7 @@ export function derive(s) {
   const shell = shellBonus(s); // every thing on the shell helps all the others
   m.dew *= shell * Math.pow(SONG.rain.step, s.songs.rain) * Math.pow(1.6, L.roots) * gardeners
     * (1 + B.memoryPassive * s.memTotal) * (1 + B.achievementDew * s.ach.length) * Math.pow(B.pearlDew, s.pearls);
-  m.dew *= 1 + B.bandDew * s.band.n; m.speed *= 1 + B.bandSpeed * s.band.n;
+  m.dew *= 1 + bandDew(s) * s.band.n; m.speed *= 1 + bandSpeed(s) * s.band.n;
   m.speed *= (1 + SONG.pace.step * s.songs.pace) * (1 + 0.14 * L.legs) * guides * Math.pow(B.pearlSpeed, s.pearls);
   if (L.trail && s.dist < s.record / 2) m.speed *= 1 + 0.75 * L.trail;
   m.story *= Math.pow(1.5, L.voice);
@@ -114,7 +124,7 @@ export function derive(s) {
   };
 }
 
-const dayParts = (s, key) => [['trait', TRAIT[s.trait]?.fx[key] ?? 1], ['beds', helping(s).reduce((a, p) => a * (p.fx[key] ?? 1), 1)], ['sky', SKIES[s.sky]?.fx[key] ?? 1]];
+const dayParts = (s, key) => [['trait', traitFx(s)[key] ?? 1], ['beds', helping(s).reduce((a, p) => a * (pairFx(s, p)[key] ?? 1), 1)], ['sky', skyFx(s)[key] ?? 1]];
 function foundParts(s, key) {
   const region = regionAt(s.dist), routes = REGIONS[region].routes, of = list => list.reduce((a, x) => a * (x?.fx[key] ?? 1), 1);
   return [['relics', of(s.relics.map(i => RELICS[i]))], ['road', routes ? of(s.legacy.fork ? routes : [routes[s.routes[region]]]) : 1]];
@@ -125,7 +135,7 @@ export function speedParts(s) {
   return [
     ['vigour', 1 + B.vigourStep * s.vigour], ['pearls', Math.pow(B.pearlSpeed, s.pearls)], ['legs', 1 + 0.14 * L.legs], ['trail', L.trail && s.dist < s.record / 2 ? 1 + 0.75 * L.trail : 1],
     ...foundParts(s, 'speed'), ['guides', 1 + B.guide * crew(s, 'guide') * (1 + SONG.work.step * s.songs.work)], ['pace', 1 + SONG.pace.step * s.songs.pace],
-    ...dayParts(s, 'speed'), ['band', 1 + B.bandSpeed * s.band.n], ['wind', s.buffs.reduce((a, b) => a * (b.k === 'speed' ? b.m : 1), 1)],
+    ...dayParts(s, 'speed'), ['band', 1 + bandSpeed(s) * s.band.n], ['wind', s.buffs.reduce((a, b) => a * (b.k === 'speed' ? b.m : 1), 1)],
   ];
 }
 /** What the permanent dew multiplier is made of: [name, factor]. Their product is `derive(s).mult.dew`. */
@@ -133,7 +143,7 @@ export function dewParts(s) {
   const L = s.legacy, found = foundParts(s, 'dew');
   return [
     ['memories', 1 + B.memoryPassive * s.memTotal], ['pearls', Math.pow(B.pearlDew, s.pearls)], ['roots', Math.pow(1.6, L.roots)],
-    ['feats', 1 + B.achievementDew * s.ach.length], ['shell', shellBonus(s)], ...dayParts(s, 'dew'), ['band', 1 + B.bandDew * s.band.n], ...found,
+    ['feats', 1 + B.achievementDew * s.ach.length], ['shell', shellBonus(s)], ...dayParts(s, 'dew'), ['band', 1 + bandDew(s) * s.band.n], ...found,
     ['gardeners', 1 + B.gardener * crew(s, 'gardener') * (1 + SONG.work.step * s.songs.work)], ['rain', Math.pow(SONG.rain.step, s.songs.rain)],
   ];
 }
@@ -396,7 +406,8 @@ export function offline(s, now) {
 }
 
 // ---- saves -------------------------------------------------------------
-export const serialize = s => JSON.stringify(s);
+/** Marked as version 2 only once it holds something version 1 would lose, so older games refuse it instead of damaging it. */
+export const serialize = s => JSON.stringify({ ...s, v: SINCE_2.some(id => s.legacy[id] > 0) ? 2 : 1 });
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : d);
 /** Parse a save. Unknown or broken fields fall back to defaults; throws if it is not a save. */
 export function deserialize(text, now = Date.now()) {

@@ -12,15 +12,16 @@ const wide = (n, p) => { const v = p.toFixed(1) + '%'; if (n._w !== v) { n._w = 
 export const petName = gen => pick(TORTOISES[(gen - 1) % TORTOISES.length]);
 export const fxText = fx => Object.entries(fx).map(([k, v]) => `${sub('fx', k)} ${mult(v)}`).join(', ');
 /** Effects as percentages: Dew +5%, Pace −3%. */
-const pct = ([k, v]) => `${sub('fx', k)} ${v < 1 ? '−' : '+'}${Math.round(Math.abs(v - 1) * 100)}%`;
-export const traitHtml = x => { const [a, b] = Object.entries(x.fx); return `<h4>${esc(pick(x.n))}</h4><p>${esc(pick(x.d))}</p><p class="effect">${pct(a)}</p><p class="price">${pct(b)}</p>`; };
+const pct = ([k, v]) => `${sub('fx', k)} ${v < 1 ? '−' : '+'}${fmt(Math.round(Math.abs(v - 1) * 1000) / 10)}%`;
+export const traitHtml = (s, x) => { const [a, b] = Object.entries(E.traitFx(s, x)); return `<h4>${esc(pick(x.n))}</h4><p>${esc(pick(x.d))}</p><p class="effect">${pct(a)}</p><p class="price">${pct(b)}</p>`; };
 /** A small effect in words. */
-export const skyText = i => Object.entries(SKIES[i].fx).map(pct).join(', ');
+export const skyText = (s, i) => Object.entries(E.skyFx(s, i)).map(pct).join(', ');
 const plus = x => `+${fmt(x * 100, true)}%`, less = x => `−${Math.round((1 - x) * 100)}%`;
 /** Total effect of `n` levels, in words. */
 const TOTAL = {
   roots: n => mult(1.6 ** n), seeds: n => t('nowSeeds', n), graft: n => mult(B.milestoneMult + .1 * n), prune: n => less(.8 ** n), legs: n => plus(.14 * n), fodder: n => less(.4 ** n), trail: n => plus(.75 * n),
   fire: n => `+${n}`, voice: n => mult(1.5 ** n), sleep: n => t('nowHours', B.offlineHours + 4 * n), kin: n => plus(.25 * n), recall: n => plus(.1 * n),
+  hedge: n => plus(B.hedgeStep * n), skies: n => plus(B.skiesStep * n), temper: n => plus(B.temperStep * n), mild: n => less(1 - B.mildStep * n), band: n => t('nowBand', Math.round((B.bandDew + B.bandStep * n) * 100)),
   rain: n => mult(1.35 ** n), pace: n => plus(.07 * n), work: n => plus(.12 * n), hands: n => t('nowHands', n, 20 * n), build: n => less(.92 ** n),
 };
 /** ×1,35 for small numbers, ×12,3 K for large ones. */
@@ -71,7 +72,7 @@ export class UI {
     put($('.dew b'), fmt(s.dew, s.dew >= 100)); put($('.dew span'), `${t('dew')}, ${fmt(d.dps)}${t('perSec')}`);
     const st = $('.st'), me = $('.me'); st.hidden = !(s.stories > 0 || d.storyRate > 0); put(st.children[0], fmt(s.stories)); put(st.children[1], t('stories')); me.hidden = !s.memTotal; put(me.children[0], fmt(s.memories, true)); put(me.children[1], t('memories'));
     put($('.gather span'), `+${fmt(d.tap)}`);
-    const sky = $('.sky'), k = back || !SKIES[s.sky] ? -1 : s.sky; if (sky._k !== k) { sky._k = k; sky.hidden = k < 0; if (k >= 0) { sky.innerHTML = `${SKY_ICON[SKIES[k].id]}<b>${esc(pick(SKIES[k].n))}</b> <span>${skyText(k)}</span>`; } }
+    const sky = $('.sky'), k = back || !SKIES[s.sky] ? -1 : s.sky, key = k + '.' + s.legacy.skies; if (sky._k !== key) { sky._k = key; sky.hidden = k < 0; if (k >= 0) { sky.innerHTML = `${SKY_ICON[SKIES[k].id]}<b>${esc(pick(SKIES[k].n))}</b> <span>${skyText(s, k)}</span>`; } }
     if (this.wasBack !== back) { this.wasBack = back; $('.gather').firstChild.textContent = back ? deep(['pour']) : t('collect'); $('#tab-garden').textContent = back ? deep(['tab']) : t('garden'); $('.road').classList.toggle('back', back); force = true; }
     // road: equal steps between regions, because distances grow quickly
     const r = d.region, last = E.LAST_REGION, a = REGIONS[r].at, b = REGIONS[r + 1]?.at, p = (r + (b ? (s.dist - a) / (b - a) : 0)) / last * 100;
@@ -122,7 +123,7 @@ export class UI {
   setBtn(b, main, small, ok) { put(b.children[0], main); put(b.children[1], small); if (b._ok !== ok) { b._ok = ok; b.classList.toggle('wait', !ok); b.setAttribute('aria-disabled', !ok); } }
 
   // ---- garden ----
-  sig_garden(d) { const s = this.s; if (turning(s)) return 'back' + s.turn.r; return [s.gen, d.region, PRODUCERS.map((_, i) => +this.visible(i)), UPGRADES.filter(u => E.upgradeVisible(s, u)).map(u => u.id), this.g.prefs.buy, s.legacy.hands, s.own[0] >= 10, this.canCompose(), this.compose, this.held, s.beds, s.own.map(n => +(n > 0))].join(); }
+  sig_garden(d) { const s = this.s; if (turning(s)) return 'back' + s.turn.r; return [s.gen, d.region, PRODUCERS.map((_, i) => +this.visible(i)), UPGRADES.filter(u => E.upgradeVisible(s, u)).map(u => u.id), this.g.prefs.buy, s.legacy.hands, s.own[0] >= 10, this.canCompose(), this.compose, this.held, s.beds, s.legacy.hedge, s.own.map(n => +(n > 0))].join(); }
   canCompose() { const s = this.s; return s.gen > 1 || s.own.filter(Boolean).length > 2; }
   visible(i) { const s = this.s; return i === 0 || s.own[i] > 0 || s.own[i - 1] > 0 || s.record >= REGIONS[PRODUCERS[i].region].at && s.gen > 1 && E.producerUnlocked(s, i); }
   page_garden(pg, d) {
@@ -165,10 +166,10 @@ export class UI {
     s.beds.forEach((k, b) => { const [x, y] = at(b), n = el(`<button data-f="bed${b}" class="${known(k) ? '' : 'dim'} ${friends.includes(k) ? 'friend' : ''}" aria-pressed="${held === b}" aria-label="${esc(name(k))}" title="${esc(name(k))}" style="left:${x / 3.5}%;top:${y / 3}%">${this.g.icons[k] ? `<img alt="" src="${this.g.icons[k]}">` : esc(name(k).slice(0, 3))}</button>`);
       n.onclick = () => { if (held == null || held === b) { this.held = held === b ? null : b; return this.refresh(true); } const had = E.helping(s).length; this.held = null; this.g.act(() => E.swapBeds(this.s, held, b) && (E.helping(s).length > had ? 'find' : 'tap')); }; map.append(n); });
     say.textContent = held == null ? t('bedsD') : friends.length ? t('bedsLikes', name(s.beds[held]), friends.map(name).join(', ')) : name(s.beds[held]);
-    const sum = {}; for (const p of on) for (const k in p.fx) sum[k] = (sum[k] ?? 1) * p.fx[k];
+    const sum = {}; for (const p of on) for (const [k, v] of Object.entries(E.pairFx(s, p))) sum[k] = (sum[k] ?? 1) * v;
     root.append(el(`<div class="card"><h4>${t('bedsOn', on.length, PAIRS.length)}</h4><p class="effect">${Object.entries(sum).map(pct).join(', ') || t('bedsNone')}</p></div>`));
     const list = PAIRS.filter(p => p.k.every(known)); root.append(el(`<h3>${t('bedsPairs')}</h3>`)); if (list.length < PAIRS.length) root.append(el(`<p class="note">${t('bedsMore', PAIRS.length - list.length)}</p>`));
-    root.append(el(`<div class="card list">${list.map(p => `<div class="item ${on.includes(p) ? '' : 'off'}"><span>${on.includes(p) ? '✓ ' : ''}${Object.entries(p.fx).map(pct).join(', ')}</span><b>${esc(p.k.map(name).join(' + '))}</b><p>${esc(pick(p.d))}</p></div>`).join('')}</div>`));
+    root.append(el(`<div class="card list">${list.map(p => `<div class="item ${on.includes(p) ? '' : 'off'}"><span>${on.includes(p) ? '✓ ' : ''}${Object.entries(E.pairFx(s, p)).map(pct).join(', ')}</span><b>${esc(p.k.map(name).join(' + '))}</b><p>${esc(pick(p.d))}</p></div>`).join('')}</div>`));
   }
   page_land(pg) {
     const root = pg.root, r = this.s.turn.r, top = el(`<div class="card"><h4>${deep(['was'])}</h4><p class="tale">${esc(deep(['places', r, 'w']))}</p><div class="meter"><i></i></div></div>`); root.append(el(`<h3>${esc(this.place(r))}</h3>`), top); pg.live.push(s => wide(top.querySelector('i'), s.turn.p * 100));
@@ -189,7 +190,7 @@ export class UI {
   autoBox(root, ...rows) { const c = el(`<div class="card"><h4>${t('auto')}</h4>${rows[0][0] === 'garden' ? `<p>${t('autoD')}</p>` : ''}</div>`); for (const [k, n] of rows) { const l = el(`<label class="check"><input type="checkbox" data-f="auto${k}" ${this.s.auto[k] ? 'checked' : ''}> ${t(n)}</label>`); l.firstChild.onchange = e => { this.s.auto[k] = e.target.checked; }; c.append(l); } root.append(c); }
 
   // ---- path ----
-  sig_path(d) { const s = this.s; return [s.gen, d.region, s.routes[d.region], s.legacy.fork, s.legacy.feeder, s.sea, d.keepers, s.sky, s.trait].join(); }
+  sig_path(d) { const s = this.s; return [s.gen, d.region, s.routes[d.region], s.legacy.fork, s.legacy.feeder, s.sea, d.keepers, s.sky, s.trait, s.legacy.skies, s.legacy.temper, s.legacy.mild].join(); }
   page_path(pg, d) {
     const s = this.s, root = pg.root, routes = REGIONS[d.region].routes;
     const top = el(`<div class="card"><h4>${esc(t('gen', petName(s.gen), s.gen))}</h4><div class="big"></div><div class="counts">${['walked', 'record', 'toSea'].map(k => `<div><b></b><span>${t(k)}</span></div>`).join('')}</div></div>`), way = top.querySelectorAll('.counts b'), who = TRAITS.find(x => x.id === s.trait), choose = routes && !s.legacy.fork && s.routes[d.region] == null;
@@ -199,10 +200,10 @@ export class UI {
         if (choose) { const b = this.btn('', 'r' + i, () => E.chooseRoute(this.s, i) && 'song'); this.setBtn(b, t('choose'), '', true); c.append(b); } else if (!on) c.classList.add('locked'); two.append(c); });
     };
     if (choose) fork(); // a choice that waits comes first
-    root.append(top); if (who) top.append(el(`<p class="trait"><b>${esc(pick(who.n))}</b> ${Object.entries(who.fx).map(pct).join(', ')}</p>`));
+    root.append(top); if (who) top.append(el(`<p class="trait"><b>${esc(pick(who.n))}</b> ${Object.entries(E.traitFx(s, who)).map(pct).join(', ')}</p>`));
     pg.live.push(s => { const n = x => Math.floor(x).toLocaleString(getLang() ? 'en' : 'it'); put(way[0], n(s.dist)); put(way[1], n(Math.max(s.record, s.dist))); put(way[2], n(Math.ceil(B.seaDistance - s.dist))); });
     pg.live.push((s, d) => put(top.children[1], s.sea ? t('resting') : `${fmt(d.speed * 3600)} ${t('perHour')}`));
-    if (SKIES[s.sky]) { const n = E.skyOf(Date.now() + 864e5), now = new Date(); now.setUTCHours(24, 0, 0, 0); root.append(el(`<div class="card today"><h4>${t('sky')}: ${esc(pick(SKIES[s.sky].n))}</h4><p>${esc(pick(SKIES[s.sky].d))}</p><p class="effect">${skyText(s.sky)}</p><p>${t('skyNext', now.toLocaleTimeString(getLang() ? 'en' : 'it', { timeStyle: 'short' }), `${esc(pick(SKIES[n].n))}, ${skyText(n)}`)}</p></div>`)); }
+    if (SKIES[s.sky]) { const n = E.skyOf(Date.now() + 864e5), now = new Date(); now.setUTCHours(24, 0, 0, 0); root.append(el(`<div class="card today"><h4>${t('sky')}: ${esc(pick(SKIES[s.sky].n))}</h4><p>${esc(pick(SKIES[s.sky].d))}</p><p class="effect">${skyText(s, s.sky)}</p><p>${t('skyNext', now.toLocaleTimeString(getLang() ? 'en' : 'it', { timeStyle: 'short' }), `${esc(pick(SKIES[n].n))}, ${skyText(s, n)}`)}</p></div>`)); }
     if (routes && !choose) fork();
     if (!s.sea) { root.append(el(`<h3>${t('feed')}</h3>`)); const row = el(`<div class="row text"><div><h4></h4><p>${t('feedD')}</p></div></div>`), b = this.btn('', 'feed', () => E.feed(this.s) && 'buy'); row.append(b); root.append(row); const h = row.querySelector('h4');
       pg.live.push(s => { const c = E.feedCost(s); put(h, t('vigour', s.vigour)); this.setBtn(b, fmt(c, true), t('dew'), c <= s.dew); }); if (s.legacy.feeder) this.autoBox(root, ['feed', 'autoFeed']); }
