@@ -37,7 +37,7 @@ const game = {
     if (stage && x == null) ({ x, y } = stage.project(stage.spirit.position)); stage?.hideSpirit(true); audio.play('spirit');
     const n = r.k === 'rain' || r.k === 'wind' ? dur(r.v) : fmt(r.v); const text = back ? deep(['gift'], n) : t({ dew: 'gDew', rain: 'gRain', wind: 'gWind', story: 'gStory' }[r.k], n); ui.toast(text, ''); ui.refresh();
   },
-  settings, askHatch, drop: (i, who) => stage?.drop(i, who),
+  settings, askHatch, seen: () => band.soon(), drop: (i, who) => stage?.drop(i, who),
 };
 const ui = new UI(game);
 Object.defineProperty(window, 'carapace', { value: { game, engine: E, get stage() { return stage; } } }); // handy in the console
@@ -57,7 +57,7 @@ async function openScene() {
   look(true); dress(false); ui.refresh(true);
 }
 /** What she looks like: by birth each generation has its own shade. */
-const outfit = s => { const o = Object.fromEntries(DECOR.map(k => [k.id, k.items[s.deco[k.id]] ?? k.items[0]])); return { color: o.shell.c ?? [(.08 + (s.gen - 1) * .137) % 1], rim: s.deco.rim, head: s.deco.head, neck: s.deco.neck, lamp: o.lamp.c, mood: s.trait }; };
+const outfit = s => { const o = Object.fromEntries(DECOR.map(k => [k.id, k.items[s.deco[k.id]] ?? k.items[0]])); return { color: o.shell.c ?? [E.birthHue(s.gen)], rim: s.deco.rim, head: s.deco.head, neck: s.deco.neck, lamp: o.lamp.c, mood: s.trait }; };
 const ACCENT = { 6: '#bda9ff' }, SKY = { 5: '#24406e', 7: '#4a4a78', 8: '#1f5a78' };
 function look(now = false) {
   const r = E.regionAt(game.state.dist); audio.region = r; tide(); stage?.world.setRegion(r, now);
@@ -199,7 +199,7 @@ function lookAround() {
   const s = game.state, b = s.band; if (turning(s)) { b.d = s.dist; return; } if (s.dist < b.d) b.d = 0; if (band.status !== 'ok') return;
   for (const f of band.friends) for (const x of f.traces ?? []) {
     const key = f.id + ':' + x.id; if (x.dist <= b.d || x.dist > s.dist || b.found.includes(key)) continue;
-    b.found = [...b.found, key].slice(-90); const v = E.traceFound(s); ui.toast(t('traceMet', f.name), t('traceGain', sub('phrase', x.phrase), fmt(v))); audio.play('find'); stage?.sign(tint(f.id)); band.tell(f.id); caravan.marks();
+    b.found = [...b.found, key].slice(-90); const v = E.traceFound(s); ui.toast(t('traceMet', f.name), t('traceGain', sub('phrase', x.phrase), fmt(v))); audio.play('find'); stage?.sign(tint(f)); band.tell(f.id); caravan.marks();
   }
   b.d = s.dist;
 }
@@ -207,7 +207,7 @@ const band = new Band(cloud, {
   found(names) { const s = game.state; for (const n of names) ui.toast(t('traceSeen', n), turning(s) ? deep(['gift'], fmt(pour(s, B.thanksTime, on))) : gained(E.tales(s, B.traceStories))); save(); },
   trip() { const s = game.state, j = trip(s.band.walk, band.friends, s.band.week, band.now(), B.tripStages); if (!band.old && j.on && j.sum >= j.goal) { const n = E.takePrize(s, s.band.week); if (n) { ui.toast(t('trip'), t('tripWon', fmt(n, true))); audio.play('big'); stage?.celebrate(); save(); } } },
   band: () => game.state.band, count: company, changed: () => { caravan.changed(); },
-  place() { const s = game.state; return { dist: Math.floor(s.sea || turning(s) ? B.seaDistance : s.dist), gen: s.gen, week: s.band.week, walk: Math.min(1e4, Math.floor(s.band.walk * 10)) }; },
+  place() { const s = game.state; return { dist: Math.floor(s.sea || turning(s) ? B.seaDistance : s.dist), gen: s.gen, week: s.band.week, walk: Math.min(1e4, Math.floor(s.band.walk * 10)), shell: s.deco.shell }; },
   thanks(names) { const s = game.state; for (const n of names) ui.toast(t('bandThanks', n), turning(s) ? deep(['gift'], fmt(pour(s, B.thanksTime, on))) : t('bandThanksD', fmt(E.giftThanks(s, 1)))); save(); },
   news(gifts, asks) { for (const x of asks) ui.toast(t('bandHello', x.name), t('bandGo')); for (const x of gifts) ui.toast(t(x.kind === 'helper' ? 'bandKeeper' : 'bandGift', x.name), t('bandGo')); if (gifts.length + asks.length) audio.play('find'); },
 });

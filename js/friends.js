@@ -1,6 +1,6 @@
 // The caravan: friends who walk together, and the gifts they send. Needs the Google sign-in of cloud.js.
 // Online there are three kinds of documents (see firestore.rules):
-//   cards/{uid}            nickname, distance, generation, invitation code and list of friends. Only those friends can read it.
+//   cards/{uid}            nickname, distance, generation, shell colour, invitation code and list of friends. Only those friends can read it.
 //   codes/{code}           whose invitation it is.
 //   inbox/{uid}/items/...  requests, gifts and thanks waiting for a player.
 import config from './cloud-config.js';
@@ -33,7 +33,7 @@ export class Band {
   /** `old`: the published rules do not know the later systems yet (traces, keepers, weekly journey).
    *  game: { found(names), trip(), band() -> save part, place() -> { dist, gen }, count(n), thanks(names), news(gifts, requests), changed() } */
   constructor(cloud, game) { this.cloud = cloud; this.game = game; this.reset(); }
-  reset() { this.status = 'wait'; this.card = null; this.friends = []; this.gifts = []; this.asks = []; this.old = false; this.clock = Infinity; this.skew = 0; this.turn = (this.turn ?? 0) + 1; }
+  reset() { this.status = 'wait'; this.card = null; this.friends = []; this.gifts = []; this.asks = []; this.old = this.plain = false; this.clock = Infinity; this.skew = 0; this.turn = (this.turn ?? 0) + 1; }
   get me() { return this.cloud.user?.uid; }
   now() { return Date.now() + this.skew; }
   today() { return dayOf(this.now()); }
@@ -49,15 +49,19 @@ export class Band {
   drop(path, when) { return { delete: `${this.docs}/${path}`, ...(when && { currentDocument: when }) }; }
   static need(r, what) { if (!r.ok) throw Object.assign(new Error(`${what} ${r.status}`), { status: r.status }); return r; }
 
-  /** Update our card. Rules from before the later systems refuse their fields: then send the first ones only. */
+  /** Update our card. Older rules refuse the later fields: then leave out the shell colour (`plain`), then all of them (`old`). */
   async show(at) {
     const put = o => this.commit(this.set('cards/' + this.me, o, { mask: Object.keys(o), when: { exists: true } })), base = { dist: at.dist, gen: at.gen };
-    if (!this.old) { const r = await put(at); if (r.status !== 403) return r; this.old = true; } return put(base);
+    const { shell, ...most } = at;
+    if (!this.plain) { const r = await put(at); if (r.status !== 403) return r; this.plain = true; }
+    if (!this.old) { const r = await put(most); if (r.status !== 403) return r; this.old = true; } return put(base);
   }
 
   // ---- reading ----
   tick(dt) { if (this.cloud.user && this.cloud.linked && !this.running && (this.clock += dt) > EVERY) this.refresh(); }
   wake() { this.clock = Infinity; }
+  /** Something friends can see has changed: tell them within 20 seconds. */
+  soon() { this.clock = Math.max(this.clock, EVERY - 20); }
   refresh() { return this.running ??= this.read().finally(() => { this.running = null; this.game.changed(); }); }
   async read() {
     const turn = this.turn, me = this.me, gone = () => turn !== this.turn || me !== this.me; if (!me) return; this.clock = 0;
@@ -66,7 +70,7 @@ export class Band {
       if (r.status === 404) { this.card = null; this.friends = []; this.gifts = []; this.asks = []; this.status = 'none'; this.game.count(0); return; }
       if (r.status === 403) { this.status = 'closed'; return; } // the rules of the caravan are not published yet
       const card = this.card = fromDoc(await Band.need(r, 'card').json()), at = this.game.place();
-      const stale = Math.abs(Date.now() - card.at) > 12e5 || (card.dist !== at.dist || card.walk !== at.walk) && Date.now() - card.at > 3e5 || (!this.old && card.week !== at.week);
+      const stale = Math.abs(Date.now() - card.at) > 12e5 || (card.dist !== at.dist || card.walk !== at.walk) && Date.now() - card.at > 3e5 || (!this.old && card.week !== at.week) || (!this.plain && card.shell !== at.shell);
       const [list, box] = await Promise.all([Promise.all(card.friends.map(id => this.friend(id))), this.call(`/inbox/${me}/items?pageSize=100`).then(x => Band.need(x, 'inbox').json()), stale && this.show(at)]);
       if (gone()) return;
       this.friends = list; await this.sort((box.documents ?? []).map(fromDoc)); if (gone()) return;
@@ -76,7 +80,7 @@ export class Band {
   /** A friend who has not accepted yet cannot be read. */
   async friend(id) {
     const r = await this.call('/cards/' + id); if (r.status === 403 || r.status === 404) return { id, waiting: true };
-    const c = fromDoc(await Band.need(r, 'friend').json()); return { id, name: cleanName(c.name) || '?', dist: c.dist, gen: c.gen, at: c.at, week: c.week ?? 0, walk: c.walk ?? 0, traces: readTraces(c.traces) };
+    const c = fromDoc(await Band.need(r, 'friend').json()); return { id, name: cleanName(c.name) || '?', dist: c.dist, gen: c.gen, at: c.at, week: c.week ?? 0, walk: c.walk ?? 0, shell: c.shell, traces: readTraces(c.traces) };
   }
   /** What arrived: thanks are used at once, old or repeated things are thrown away, the rest waits for the player. */
   async sort(items) {

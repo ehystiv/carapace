@@ -95,8 +95,8 @@ export class Stage {
     m.castShadow = true; m.scale.setScalar(who ? 1.4 : 1.15); m.rotation.y = Math.random() * .8 - .4; this.scene.add(m); const x = (Math.random() * 13 - 4) * this.dir, z = who || !back ? 7.6 + Math.random() * 2.4 : -(9 + Math.random() * 4); this.flying.push({ m, from, x, z, t: 0, who });
   }
   /** What a friend left: stones with a flag, beside the road. */
-  sign(hue) {
-    const c = '#' + new T.Color().setHSL(hue / 360, .6, .6).getHexString(), stone = (r, y, k) => part(ico(r, 0), k, { p: [0, y, 0], s: [1.15, .62, 1], jit: .06, seed: y * 10 + 1 });
+  sign(color) {
+    const c = '#' + new T.Color(color).getHexString(), stone = (r, y, k) => part(ico(r, 0), k, { p: [0, y, 0], s: [1.15, .62, 1], jit: .06, seed: y * 10 + 1 });
     const m = new T.Mesh(merge([stone(.75, .3, '#a39a94'), stone(.55, .95, '#8f8680'), stone(.36, 1.42, '#b3aaa2'), part(cyl(.05, .06, 2.6, 5), '#6b4f3a', { p: [.62, 1.3, 0] }), part(cone(.42, 1.1, 3), c, { p: [1.15, 2.25, 0], r: [0, 0, -Math.PI / 2], s: [1, 1, .16] }), part(oct(.16), '#ffd98a', { p: [.62, 2.7, 0], glow: 1.4 })]), MAT);
     const x = 10.5 * this.dir, z = 6.4; m.position.set(x, this.world.landAt(x, z) - .05, z); m.rotation.y = .25; m.scale.setScalar(1.15); m.castShadow = true; this.scene.add(m); this.splash(new T.Vector3(x, m.position.y + 2.4, z), 12, true); this.world.leave(m); this.pet.happy = 2;
   }

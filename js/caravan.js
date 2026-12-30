@@ -1,12 +1,16 @@
 // The caravan window: friends, requests and gifts. The data comes from friends.js.
-import { BALANCE as B, REGIONS } from './data.js';
-import { regionAt, stagesAt, LAST_REGION, canLend, lend, tripPrize } from './engine.js';
+import { BALANCE as B, REGIONS, DECOR } from './data.js';
+import { regionAt, stagesAt, LAST_REGION, canLend, lend, tripPrize, birthHue } from './engine.js';
 import { turning } from './deep.js';
 import { t, sub, fmt, dur, getLang } from './text.js';
 import { $, el } from './ui.js';
 import { MOST, KINDS, cleanName, cleanCode, activeCount, trip, PHRASES, DAY } from './friends.js';
 const PAL = '<svg viewBox="0 0 34 24"><path d="M5 16a10 9 0 0 1 20 0z"/><path d="M4 16h22l-1.500 2.500h-19z" fill="#6b5a4c"/><path d="M7 18h4v4.500H7zM19 18h4v4.500h-4zM24 15c1-5 7-5.500 7.500-2.500.300 2.500-3 3.500-6 4.500z" fill="#c9b98a"/></svg>';
-export const tint = id => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+/** The colour of a friend: her shell, a little brighter to stand out. Until her game sends it, a colour made from the id. */
+export function tint(f) {
+  if (f.shell == null) return `hsl(${[...f.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)}, 55%, 68%)`;
+  const [h, s = .3, l = .36] = DECOR[0].items[f.shell]?.c ?? [birthHue(f.gen)]; return `hsl(${Math.round(h * 360)}, ${Math.round(s * 100 + 15)}%, ${Math.round(Math.min(.86, Math.max(.56, l + .2)) * 100)}%)`;
+}
 const spot = d => stagesAt(d) / LAST_REGION * 100;
 
 export class Caravan {
@@ -20,8 +24,8 @@ export class Caravan {
   /** The friends' tortoises on the road, and the dot on the button. */
   marks() {
     const road = $('.road'); if (!road) return; $('.band')?.classList.toggle('dot', this.news > 0);
-    const key = this.list.map(f => [f.id, f.name, f.dist, f.traces.filter(x => !this.found(f, x)).map(x => x.id)]).join() + getLang(); if (road._k === key) return; road._k = key; road.querySelectorAll('.pal, .sign').forEach(x => x.remove());
-    for (const f of this.list) { const p = el(`<span class="pal" style="left:${spot(f.dist).toFixed(1)}%;color:hsl(${tint(f.id)} 55% 68%)">${PAL}</span>`); for (const x of f.traces) if (!this.found(f, x)) road.prepend(el(`<span class="sign" style="left:${spot(x.dist).toFixed(1)}%;color:hsl(${tint(f.id)} 55% 68%)"></span>`)); p.title = `${f.name}, ${fmt(f.dist, true)} ${t('leagues')}`; road.prepend(p); }
+    const key = this.list.map(f => [f.id, f.name, f.dist, tint(f), f.traces.filter(x => !this.found(f, x)).map(x => x.id)]).join() + getLang(); if (road._k === key) return; road._k = key; road.querySelectorAll('.pal, .sign').forEach(x => x.remove());
+    for (const f of this.list) { const p = el(`<span class="pal" style="left:${spot(f.dist).toFixed(1)}%;color:${tint(f)}">${PAL}</span>`); for (const x of f.traces) if (!this.found(f, x)) road.prepend(el(`<span class="sign" style="left:${spot(x.dist).toFixed(1)}%;color:${tint(f)}"></span>`)); p.title = `${f.name}, ${fmt(f.dist, true)} ${t('leagues')}`; road.prepend(p); }
   }
   changed() { this.marks(); this.fill(); }
 
@@ -78,7 +82,7 @@ export class Caravan {
     }
     group(`${t('bandFriends')} ${b.friends.length}/${MOST}`); if (!b.friends.length) p(t('bandEmpty'), 'note');
     for (const f of [...b.friends].sort((x, y) => (y.dist ?? -1) - (x.dist ?? -1))) {
-      const r = this.row(box, f.waiting ? t('bandPending') : f.name, f.waiting ? t('bandPendingD') : `${t('bandAt', fmt(f.dist, true), this.app.place(regionAt(f.dist)))}. ${this.seen(f.at, b.now())}`, f.waiting ? null : tint(f.id));
+      const r = this.row(box, f.waiting ? t('bandPending') : f.name, f.waiting ? t('bandPendingD') : `${t('bandAt', fmt(f.dist, true), this.app.place(regionAt(f.dist)))}. ${this.seen(f.at, b.now())}`, f.waiting ? null : tint(f));
       const can = b.canSend(f), help = !b.old && !f.waiting && canLend(s);
       if (can || help) button(r, t('giftSend'), () => { this.picked = this.picked === f.id ? null : f.id; this.fill(); }); else if (!f.waiting) r.append(el(`<span class="done">${t('giftSent')}</span>`));
       if (this.picked === f.id && (can || help)) { const c = add('<div class="pick"></div>'); if (can) for (const k of KINDS) button(c, `${sub('giftK', k)}<small>${sub('giftD', k, B.giftTime / 60)}</small>`, () => this.run(async () => { await b.send(f, k); this.picked = null; }, t('giftDone', f.name)));
@@ -100,6 +104,6 @@ export class Caravan {
     line(t('bandCode'), t(this.adding ? 'cancel' : 'bandType'), () => { this.adding = !this.adding; this.fill(); });
     if (this.adding) { const f = add(`<form class="ask"><label>${t('bandCodeD')}<input autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button class="buy">${t('bandFind')}</button></form>`), i = f.querySelector('input'); f.onsubmit = e => { e.preventDefault(); const c = cleanCode(i.value); if (!c) return this.say(t('bandNone')); i.blur(); i.value = ''; this.adding = false; this.host = null; this.app.invite = c; this.say(''); this.fill(); }; }
   }
-  row(o, name, text, hue) { const r = el(`<div class="mate"><i${hue == null ? '' : ` style="color:hsl(${hue} 55% 68%)"`}>${hue == null ? '' : PAL}</i><div><b></b><p></p></div></div>`); r.querySelector('b').textContent = name; r.querySelector('p').textContent = text; o.append(r); return r; }
+  row(o, name, text, color) { const r = el(`<div class="mate"><i${color == null ? '' : ` style="color:${color}"`}>${color == null ? '' : PAL}</i><div><b></b><p></p></div></div>`); r.querySelector('b').textContent = name; r.querySelector('p').textContent = text; o.append(r); return r; }
   seen(at, now) { const d = Math.floor((now - at) / DAY); return d < 1 ? t('seen0') : d < 2 ? t('seen1') : t('seenN', d); }
 }

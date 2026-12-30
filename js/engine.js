@@ -57,6 +57,8 @@ export function traitsFor(s) {
 }
 const good = t => Object.keys(t.fx)[0];
 export function chooseTrait(s, id) { if (!needsTrait(s) || !traitsFor(s).some(t => t.id === id)) return false; s.trait = id; return true; }
+/** Shade of the shell by birth: each generation has its own. */
+export const birthHue = gen => (.08 + (gen - 1) * .137) % 1;
 export const decorOpen = (s, x) => x.a == null || s.ach.includes(x.a);
 export function decorate(s, id, i) { const k = DECOR.find(x => x.id === id); if (!k?.items[i] || !decorOpen(s, k.items[i])) return false; s.deco[id] = i; return true; }
 /** All multipliers that follow from the current state. */
