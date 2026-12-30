@@ -1,10 +1,10 @@
 // Wires rules, scene, sound, interface and storage together.
-import { BALANCE as B, REGIONS, RELICS, ACHIEVEMENTS, SKIES } from './data.js';
+import { BALANCE as B, REGIONS, RELICS, ACHIEVEMENTS, SKIES, DECOR } from './data.js';
 import * as E from './engine.js';
 import * as store from './store.js';
 import { t, sub, pick, fmt, dur, setLang, getLang, deep } from './text.js';
 import { turning, turned, beginTurn, owed, pour, DEEP_BALANCE } from './deep.js';
-import { UI, $, petName, fxText, skyText } from './ui.js';
+import { UI, $, petName, fxText, skyText, traitHtml } from './ui.js';
 import { Audio } from './audio.js';
 import { Cloud } from './cloud.js';
 import { Band, ACTIVE, cleanCode, weekOf, trip } from './friends.js';
@@ -53,11 +53,11 @@ async function openScene() {
     stage.onTap = (x, y) => game.tap(x, y); stage.onSpirit = (x, y) => game.catchSpirit(x, y);
     stage.onSpiritGone = () => { game.spiritHere = false; nextSpirit(); ui.refresh(); };
     stage.onStep = () => audio.play('step');
-    stage.pet.setHue(hue());
   } catch (err) { console.error(err); document.body.classList.add('noscene'); ui.toast('3D', t('noGL')); }
   look(true); dress(false); ui.refresh(true);
 }
-const hue = () => (.08 + (game.state.gen - 1) * .137) % 1;
+/** What she looks like: by birth each generation has its own shade. */
+const outfit = s => { const o = Object.fromEntries(DECOR.map(k => [k.id, k.items[s.deco[k.id]] ?? k.items[0]])); return { color: o.shell.c ?? [(.08 + (s.gen - 1) * .137) % 1], rim: s.deco.rim, head: s.deco.head, neck: s.deco.neck, lamp: o.lamp.c, mood: s.trait }; };
 const ACCENT = { 6: '#bda9ff' }, SKY = { 5: '#24406e', 7: '#4a4a78', 8: '#1f5a78' };
 function look(now = false) {
   const r = E.regionAt(game.state.dist); audio.region = r; tide(); stage?.world.setRegion(r, now);
@@ -71,14 +71,14 @@ function tide() { // what the land looks like, and how high the water stands
   if (T && !T.done) w.planted[T.r] = T.here.map(n => +(n > 0));
   w.wantLevel = s.sea && !turned(s) ? -.5 - Math.min(1, s.shore / 1800) * 1.1 : -.5;
 }
-function dress(animate = true) { if (!stage) return; if (!fading) tide(); stage.setGarden(game.state.own, animate); stage.setKeepers(game.state.roles, turning(game.state) ? 0 : game.state.band.guests.length); }
+function dress(animate = true) { if (!stage) return; if (!fading) tide(); stage.wear(outfit(game.state), animate && started && !fading); stage.setGarden(game.state.own, animate, game.state.beds); stage.setKeepers(game.state.roles, turning(game.state) ? 0 : game.state.band.guests.length); }
 const nextSpirit = () => { game.state.spiritIn = (B.spiritMin + Math.random() * (B.spiritMax - B.spiritMin)) / E.derive(game.state).mult.spirit; };
 
 // ---- what the rules report -----------------------------------------------
 function on(k, v) {
   if (k === 'region') { look(); if (v < E.LAST_REGION) { ui.banner(ui.place(v), turned(game.state) ? deep(['places', v, 'd']) : pick(REGIONS[v].d)); ui.toast(t('keepers'), t('newKeeper')); } audio.play('find'); stage?.celebrate(); }
   if (k === 'relic') { ui.toast(`${t('foundRelic')}: ${pick(RELICS[v].n)}`, `${pick(RELICS[v].d)} ${fxText(RELICS[v].fx)}`); audio.play('find'); }
-  if (k === 'ach') ui.toast(`${t('feat')}: ${pick(ACHIEVEMENTS[v].n)}`, ui.featText(ACHIEVEMENTS[v]));
+  if (k === 'ach') { const x = DECOR.flatMap(d => d.items.filter(i => i.a === v).map(i => `${pick(d.n)}, ${pick(i.n)}`))[0]; ui.toast(`${t('feat')}: ${pick(ACHIEVEMENTS[v].n)}`, ui.featText(ACHIEVEMENTS[v]) + (x ? `. ${t('decoNew', x)}` : '')); }
   if (k === 'healed' && v > 0) { look(); ui.banner(deep(['healed'], deep(['places', v, 'n'])), deep(['healedD'])); audio.play('find'); stage?.celebrate(); }
   if (k === 'back') ui.toast(t('guestBack', v.name), gained(v));
   if (k === 'home') homePending = v;
@@ -120,9 +120,14 @@ async function askHatch() {
   fading = true; const old = petName(s.gen); audio.play('big');
   $('#veil').innerHTML = `<div><h2>${t('hatchT')}</h2>${t('hatch', old, petName(s.gen + 1)).map(x => `<p>${x}</p>`).join('')}</div>`; $('#veil').classList.add('on');
   if (s.sea && !s.turn) return tale(s, old);
-  await wait(2600); E.hatch(s); save(); game.spiritHere = false; stage?.hideSpirit(false); nextSpirit(); if (stage) { stage.pet.setHue(hue()); stage.pod(false); } look(true); dress(false); ui.show('legacy'); ui.refresh(true); document.body.classList.add('intro');
+  await wait(2600); E.hatch(s); save(); game.spiritHere = false; stage?.hideSpirit(false); nextSpirit(); stage?.pod(false); look(true); dress(false); ui.show('legacy'); ui.refresh(true); document.body.classList.add('intro');
   if (stage) { const born = stage.hatchEgg(); $('#veil').classList.remove('on'); await born; audio.play('find'); } else await wait(1500);
   document.body.classList.remove('intro'); $('#veil').classList.remove('on'); s.last = Date.now(); fading = false;
+}
+/** An heir shows her character: the player picks one of three. */
+async function askTrait() {
+  const s = game.state, v = await ui.dialog(`<h2>${t('traitT', petName(s.gen))}</h2><p class="note">${t('traitD')}</p><div class="traits">${E.traitsFor(s).map(x => `<button class="card" data-v="${x.id}">${traitHtml(x)}</button>`).join('')}</div>`, '', { sticky: true });
+  if (game.state !== s || !E.chooseTrait(s, v)) return; audio.play('find'); dress(); if (stage) stage.pet.happy = 2; save(); ui.refresh(true);
 }
 /** One caption at a time, over the bare scene. */
 function caption(html, button) { $('#caption')?.remove(); const c = document.createElement('div'); c.id = 'caption'; c.setAttribute('aria-live', 'polite'); c.innerHTML = `<p>${html}</p><button class="buy">${button}</button>`; document.body.append(c); return new Promise(r => { const b = c.querySelector('button'); b.onclick = () => { c.remove(); r(); }; b.focus({ preventScroll: true }); }); }
@@ -142,7 +147,7 @@ async function tale(s, name) {
   stage?.shot(); document.body.classList.remove('intro'); look(); dress(false); ui.show('garden'); ui.refresh(true); fading = false;
 }
 async function homecoming(total) {
-  const s = game.state; document.body.classList.add('intro'); look(true); if (stage) { stage.world.level = -5; stage.dip = 0; stage.setGarden(s.own, false); stage.setKeepers(s.roles); } audio.play('big');
+  const s = game.state; document.body.classList.add('intro'); look(true); if (stage) { stage.world.level = -5; stage.dip = 0; stage.setGarden(s.own, false, s.beds); stage.setKeepers(s.roles); } audio.play('big');
   await ui.dialog(`<h2>${deep(['endT'])}</h2><div class="tale">${deep(['end']).map(x => `<p>${x}</p>`).join('')}</div><p>${deep(['endD'], fmt(total))}</p><div class="actions"><button class="buy" data-v="go">${deep(['endGo'])}</button></div>`, 'scene');
   stage?.pod(true); stage?.shot(-.35, .1, 34, .25); await wait(11000); stage?.shot(); document.body.classList.remove('intro'); ui.show('legacy'); ui.refresh(true);
 }
@@ -171,7 +176,7 @@ function settings() {
   d.querySelector('[data-a=import]').onclick = () => { try { swap(store.decode(box.value)); say(t('imported')); } catch { say(t('importBad')); } };
   d.querySelector('[data-a=reset]').onclick = async () => { const v = await ui.dialog(`<h2>${t('reset')}</h2><p>${t('resetQ')}</p>${cloud.user ? `<p>${t('resetOnline')}</p>` : ''}<div class="actions"><button class="plain" data-v="">${t('cancel')}</button><button class="buy" data-v="yes">${t('resetYes')}</button></div>`); if (v === 'yes') { store.wipe(); swap(E.newGame()); await intro(); } };
 }
-function swap(s) { queue = []; homePending = 0; seaPending = false; game.state = s; game.spiritHere = false; stage?.hideSpirit(false); stage?.pet.setHue(hue()); comeBack(catchUp(s, Date.now())); ui.tab = 'garden'; ui.show('garden'); ui.refresh(true); band.wake(); save(); }
+function swap(s) { queue = []; homePending = 0; seaPending = false; game.state = s; game.spiritHere = false; stage?.hideSpirit(false); comeBack(catchUp(s, Date.now())); ui.tab = 'garden'; ui.show('garden'); ui.refresh(true); band.wake(); save(); }
 
 // ---- online save -----------------------------------------------------------
 const cloud = new Cloud({
@@ -263,7 +268,7 @@ function loop(now) {
     if (gone > 5) comeBack(catchUp(s, wall)); // the tab slept
     else if (gone < 0) s.last = wall;
     else { s.last = wall; const sky = E.skyOf(wall); if (sky !== s.sky) { s.sky = sky; if (!turning(s)) ui.toast(t('skyNew', pick(SKIES[sky].n)), `${pick(SKIES[sky].d)} ${skyText(sky)}.`); } E.advance(s, gone, on); if (!game.spiritHere && !s.sea && (s.spiritIn -= gone) <= 0 && (s.own[0] >= 5 || turning(s))) { game.spiritHere = true; if (stage) stage.showSpirit(B.spiritLife); else setTimeout(() => { if (game.spiritHere) { game.spiritHere = false; nextSpirit(); } }, B.spiritLife * 1000); audio.play('find'); ui.refresh(); } }
-    if (!$('#dialog').open) { if (queue.length) queue.shift()(); else if (homePending) { const v = homePending; homePending = 0; save(); homecoming(v); } else if (seaPending) { seaPending = false; save(); ending(); } }
+    if (!$('#dialog').open) { if (queue.length) queue.shift()(); else if (homePending) { const v = homePending; homePending = 0; save(); homecoming(v); } else if (seaPending) { seaPending = false; save(); ending(); } else if (E.needsTrait(s)) askTrait(); }
   }
   const d = E.derive(s);
   stage?.frame(dt, { pace: Math.min(1, Math.log10(1 + d.speed * 3600 / 27) / 2) * (d.buffSpeed > 1 ? 1.3 : 1), resting: s.sea && !awake, rain: started && !fading && d.buffDew > 1, wind: started && !fading && d.buffSpeed > 1, sky: turning(s) ? null : SKIES[s.sky]?.id }); if (document.visibilityState === 'visible' && ms < 500) stage?.adapt(ms);

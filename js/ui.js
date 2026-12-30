@@ -1,5 +1,5 @@
 // The interface. Pages are built once, then `refresh` only touches what changed.
-import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, BRANCHES, ROLES, ACHIEVEMENTS, TORTOISES, SKIES } from './data.js';
+import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, BRANCHES, ROLES, ACHIEVEMENTS, TORTOISES, SKIES, TRAITS, PAIRS, DECOR } from './data.js';
 import * as E from './engine.js';
 import { t, sub, getLang, pick, fmt, dur, mult, deep, DEEP } from './text.js';
 import { turning, turned, owed, owedRate, flow, plant, settle, LOVES, DEEP_BALANCE } from './deep.js';
@@ -11,8 +11,11 @@ const put = (n, s) => { if (n && n._t !== s) { n._t = s; n.textContent = s; } };
 const wide = (n, p) => { const v = p.toFixed(1) + '%'; if (n._w !== v) { n._w = v; n.style.width = v; } };
 export const petName = gen => pick(TORTOISES[(gen - 1) % TORTOISES.length]);
 export const fxText = fx => Object.entries(fx).map(([k, v]) => `${sub('fx', k)} ${mult(v)}`).join(', ');
-/** A small effect in words: Dew +5%. */
-export const skyText = i => Object.entries(SKIES[i].fx).map(([k, v]) => `${sub('fx', k)} +${Math.round((v - 1) * 100)}%`).join(', ');
+/** Effects as percentages: Dew +5%, Pace −3%. */
+const pct = ([k, v]) => `${sub('fx', k)} ${v < 1 ? '−' : '+'}${Math.round(Math.abs(v - 1) * 100)}%`;
+export const traitHtml = x => { const [a, b] = Object.entries(x.fx); return `<h4>${esc(pick(x.n))}</h4><p>${esc(pick(x.d))}</p><p class="effect">${pct(a)}</p><p class="price">${pct(b)}</p>`; };
+/** A small effect in words. */
+export const skyText = i => Object.entries(SKIES[i].fx).map(pct).join(', ');
 const plus = x => `+${fmt(x * 100, true)}%`, less = x => `−${Math.round((1 - x) * 100)}%`;
 /** Total effect of `n` levels, in words. */
 const TOTAL = {
@@ -117,14 +120,17 @@ export class UI {
   setBtn(b, main, small, ok) { put(b.children[0], main); put(b.children[1], small); if (b._ok !== ok) { b._ok = ok; b.classList.toggle('wait', !ok); b.setAttribute('aria-disabled', !ok); } }
 
   // ---- garden ----
-  sig_garden(d) { const s = this.s; if (turning(s)) return 'back' + s.turn.r; return [s.gen, d.region, PRODUCERS.map((_, i) => +this.visible(i)), UPGRADES.filter(u => E.upgradeVisible(s, u)).map(u => u.id), this.g.prefs.buy, s.legacy.hands, s.own[0] >= 10].join(); }
+  sig_garden(d) { const s = this.s; if (turning(s)) return 'back' + s.turn.r; return [s.gen, d.region, PRODUCERS.map((_, i) => +this.visible(i)), UPGRADES.filter(u => E.upgradeVisible(s, u)).map(u => u.id), this.g.prefs.buy, s.legacy.hands, s.own[0] >= 10, this.canCompose(), this.compose, this.held, s.beds, s.own.map(n => +(n > 0))].join(); }
+  canCompose() { const s = this.s; return s.gen > 1 || s.own.filter(Boolean).length > 2; }
   visible(i) { const s = this.s; return i === 0 || s.own[i] > 0 || s.own[i - 1] > 0 || s.record >= REGIONS[PRODUCERS[i].region].at && s.gen > 1 && E.producerUnlocked(s, i); }
   page_garden(pg, d) {
     const s = this.s, root = pg.root;
     if (turning(s)) return this.page_land(pg);
+    if (this.compose && this.canCompose()) return this.page_beds(pg);
     const ups = UPGRADES.filter(u => E.upgradeVisible(s, u)).sort((a, b) => a.cost - b.cost);
     const seg = el(`<div class="head"><h3>${t('garden')}</h3><div class="seg" role="group" aria-label="${t('buyAmount')}">${[['1', '×1'], ['10', '×10'], ['next', t('next')], ['max', t('max')]].map(([k, n]) => `<button data-b="${k}" data-f="amt${k}" aria-pressed="${this.g.prefs.buy === k}">${n}</button>`).join('')}</div></div>`);
     seg.onclick = e => { const k = e.target.dataset.b; if (k) { this.g.setPref('buy', k); this.refresh(true); } }; root.append(seg, el(`<p class="note">${t('gardenD')}</p>`));
+    if (this.canCompose()) { const c = el(`<div class="row text"><div><h4>${t('beds')}</h4><p>${t('bedsOn', E.helping(s).length, PAIRS.length)}</p></div><button class="buy second" data-f="compose">${t('bedsDo')}</button></div>`); c.lastChild.onclick = () => { this.compose = true; this.held = null; pg.root.scrollTop = 0; this.refresh(true); }; root.append(c); }
     PRODUCERS.forEach((p, i) => {
       if (!this.visible(i)) return;
       if (!E.producerUnlocked(s, i)) { if (i && !E.producerUnlocked(s, i - 1)) return; root.append(el(`<div class="row locked"><img alt="" src="${this.g.icons[i] ?? ''}"><div><h4>${esc(pick(p.n))}</h4><p>${t('unlockAt', this.place(p.region))}</p></div></div>`)); return; }
@@ -147,6 +153,21 @@ export class UI {
     if (s.legacy.hands) this.autoBox(root, ['garden', 'autoGarden'], ['upgrades', 'autoUpgrades']);
     this.sums(pg, 'bonusDew', E.dewParts);
   }
+  /** Plan of the shell seen from above: touch two beds to swap them. Her head is on the right, as in the scene. */
+  page_beds(pg) {
+    const s = this.s, root = pg.root, on = E.helping(s), known = i => this.visible(i), name = i => (known(i) ? pick(PRODUCERS[i].n) : t('bedsWho')), held = this.held;
+    const head = el(`<div class="head"><h3>${t('beds')}</h3><button class="buy" data-f="done">${t('bedsOk')}</button></div>`); head.lastChild.onclick = () => { this.compose = false; this.held = null; this.refresh(true); }; root.append(head, el('<p class="note" role="status"></p>')); const say = root.lastChild;
+    const at = b => { const a = (b < 6 ? 90 + b * 60 : 120 + (b - 6) * 120) * Math.PI / 180, r = b < 6 ? .82 : b < 9 ? .455 : 0; return [165 + Math.cos(a) * r * 150, 150 + Math.sin(a) * r * 138]; }, bed = k => s.beds.indexOf(k);
+    const friends = held == null ? [] : PAIRS.filter(p => p.k.includes(s.beds[held]) && p.k.every(known)).map(p => p.k.find(k => k !== s.beds[held]));
+    const map = el(`<div class="beds"><svg viewBox="0 0 350 300" aria-hidden="true"><path d="M308 134c18-16 38-12 40 6 1 14-20 22-40 24z"/><ellipse cx="165" cy="150" rx="156" ry="146"/><ellipse cx="165" cy="150" rx="98" ry="92"/><ellipse cx="165" cy="150" rx="40" ry="38"/>${on.map(p => { const [a, b] = p.k.map(k => at(bed(k))); return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`; }).join('')}</svg></div>`); root.append(map);
+    s.beds.forEach((k, b) => { const [x, y] = at(b), n = el(`<button data-f="bed${b}" class="${known(k) ? '' : 'dim'} ${friends.includes(k) ? 'friend' : ''}" aria-pressed="${held === b}" aria-label="${esc(name(k))}" title="${esc(name(k))}" style="left:${x / 3.5}%;top:${y / 3}%">${this.g.icons[k] ? `<img alt="" src="${this.g.icons[k]}">` : esc(name(k).slice(0, 3))}</button>`);
+      n.onclick = () => { if (held == null || held === b) { this.held = held === b ? null : b; return this.refresh(true); } const had = E.helping(s).length; this.held = null; this.g.act(() => E.swapBeds(this.s, held, b) && (E.helping(s).length > had ? 'find' : 'tap')); }; map.append(n); });
+    say.textContent = held == null ? t('bedsD') : friends.length ? t('bedsLikes', name(s.beds[held]), friends.map(name).join(', ')) : name(s.beds[held]);
+    const sum = {}; for (const p of on) for (const k in p.fx) sum[k] = (sum[k] ?? 1) * p.fx[k];
+    root.append(el(`<div class="card"><h4>${t('bedsOn', on.length, PAIRS.length)}</h4><p class="effect">${Object.entries(sum).map(pct).join(', ') || t('bedsNone')}</p></div>`));
+    const list = PAIRS.filter(p => p.k.every(known)); root.append(el(`<h3>${t('bedsPairs')}</h3>`)); if (list.length < PAIRS.length) root.append(el(`<p class="note">${t('bedsMore', PAIRS.length - list.length)}</p>`));
+    root.append(el(`<div class="card list">${list.map(p => `<div class="item ${on.includes(p) ? '' : 'off'}"><span>${on.includes(p) ? '✓ ' : ''}${Object.entries(p.fx).map(pct).join(', ')}</span><b>${esc(p.k.map(name).join(' + '))}</b><p>${esc(pick(p.d))}</p></div>`).join('')}</div>`));
+  }
   page_land(pg) {
     const root = pg.root, r = this.s.turn.r, top = el(`<div class="card"><h4>${deep(['was'])}</h4><p class="tale">${esc(deep(['places', r, 'w']))}</p><div class="meter"><i></i></div></div>`); root.append(el(`<h3>${esc(this.place(r))}</h3>`), top); pg.live.push(s => wide(top.querySelector('i'), s.turn.p * 100));
     root.append(el(`<p class="note">${deep(['note'])}</p>`));
@@ -166,10 +187,10 @@ export class UI {
   autoBox(root, ...rows) { const c = el(`<div class="card"><h4>${t('auto')}</h4>${rows[0][0] === 'garden' ? `<p>${t('autoD')}</p>` : ''}</div>`); for (const [k, n] of rows) { const l = el(`<label class="check"><input type="checkbox" data-f="auto${k}" ${this.s.auto[k] ? 'checked' : ''}> ${t(n)}</label>`); l.firstChild.onchange = e => { this.s.auto[k] = e.target.checked; }; c.append(l); } root.append(c); }
 
   // ---- path ----
-  sig_path(d) { const s = this.s; return [s.gen, d.region, s.routes[d.region], s.legacy.fork, s.legacy.feeder, s.sea, d.keepers, s.sky].join(); }
+  sig_path(d) { const s = this.s; return [s.gen, d.region, s.routes[d.region], s.legacy.fork, s.legacy.feeder, s.sea, d.keepers, s.sky, s.trait].join(); }
   page_path(pg, d) {
     const s = this.s, root = pg.root, routes = REGIONS[d.region].routes;
-    const top = el(`<div class="card"><h4>${esc(t('gen', petName(s.gen), s.gen))}</h4><div class="big"></div><div class="counts">${['walked', 'record', 'toSea'].map(k => `<div><b></b><span>${t(k)}</span></div>`).join('')}</div></div>`), way = top.querySelectorAll('.counts b'); root.append(top);
+    const top = el(`<div class="card"><h4>${esc(t('gen', petName(s.gen), s.gen))}</h4><div class="big"></div><div class="counts">${['walked', 'record', 'toSea'].map(k => `<div><b></b><span>${t(k)}</span></div>`).join('')}</div></div>`), way = top.querySelectorAll('.counts b'), who = TRAITS.find(x => x.id === s.trait); root.append(top); if (who) top.append(el(`<p class="trait"><b>${esc(pick(who.n))}</b> ${Object.entries(who.fx).map(pct).join(', ')}</p>`));
     pg.live.push(s => { const n = x => Math.floor(x).toLocaleString(getLang() ? 'en' : 'it'); put(way[0], n(s.dist)); put(way[1], n(Math.max(s.record, s.dist))); put(way[2], n(Math.ceil(B.seaDistance - s.dist))); });
     pg.live.push((s, d) => put(top.children[1], s.sea ? t('resting') : `${fmt(d.speed * 3600)} ${t('perHour')}`));
     if (SKIES[s.sky]) { const n = E.skyOf(Date.now() + 864e5), now = new Date(); now.setUTCHours(24, 0, 0, 0); root.append(el(`<div class="card today"><h4>${t('sky')}: ${esc(pick(SKIES[s.sky].n))}</h4><p>${esc(pick(SKIES[s.sky].d))}</p><p class="effect">${skyText(s.sky)}</p><p>${t('skyNext', now.toLocaleTimeString(getLang() ? 'en' : 'it', { timeStyle: 'short' }), `${esc(pick(SKIES[n].n))}, ${skyText(n)}`)}</p></div>`)); }
@@ -213,15 +234,24 @@ export class UI {
       const b = this.btn('memory', 'l' + l.id, () => E.buyLegacy(this.s, l.id) && 'find'); row.append(b); pg.live.push(s => { const c = E.legacyCost(s, l.id); this.setBtn(b, fmt(c, true), t('memories'), c <= s.memories); }); } });
   }
   // ---- diary ----
-  sig_diary() { const s = this.s; return [s.gen, s.relics.length, s.ach.length, E.regionAt(s.record), !!s.turn, turned(s)].join(); }
+  sig_diary() { const s = this.s; return [s.gen, s.relics.length, s.ach.length, E.regionAt(s.record), !!s.turn, turned(s), Object.values(s.deco)].join(); }
   page_diary(pg) {
     const s = this.s, root = pg.root, seen = E.regionAt(s.record); s.relics.forEach(i => { s.seen[(s.turn ? 'q' : 'r') + i] = 1; });
+    this.wardrobe(root);
     const list = (title, n, note, items) => { root.append(el(`<div class="head"><h3>${title}</h3><b>${n}</b></div>`)); if (note) root.append(el(`<p class="note">${note}</p>`)); root.append(el(`<div class="card list">${items.join('')}</div>`)); };
     const item = (on, n, d, x = '') => `<div class="item ${on ? '' : 'off'}">${x ? `<span>${x}</span>` : ''}<b>${esc(n)}</b><p>${esc(d)}</p></div>`;
     list(t('relics'), `${s.relics.length}/${RELICS.length}`, '', RELICS.map((r, i) => s.relics.includes(i) ? item(1, pick(r.n), s.turn ? deep(['relics', i]) : pick(r.d), fxText(r.fx)) : '').filter(Boolean).concat(s.relics.length < RELICS.length ? [item(0, '…', t('unknown'))] : []));
     list(t('places'), `${seen + 1}/${REGIONS.length}`, '', REGIONS.map((r, i) => i <= seen ? item(1, this.place(i), !s.turn || i === 8 ? pick(r.d) : deep(['places', i, turned(s) || i > s.turn.r ? 'd' : 'w'])) : '').filter(Boolean));
     list(t('feats'), `${s.ach.length}/${ACHIEVEMENTS.length}`, `${t('featsD')} ${t('now', plus(B.achievementDew * s.ach.length))}.`, ACHIEVEMENTS.map((a, i) => item(s.ach.includes(i), pick(a.n), this.featText(a))));
-    list(t('ancestors'), s.gen - 1, t('allDew', fmt(s.stats.dew)), s.ancestors.length ? [...s.ancestors].reverse().map(a => item(1, petName(a.gen), t('ancRow', fmt(a.dist, true), dur(a.time), fmt(a.mem, true)) + (a.sea ? `. ${t('sawSea')}` : ''))) : [item(1, petName(1), t('ancNone'))]);
+    list(t('ancestors'), s.gen - 1, t('allDew', fmt(s.stats.dew)), s.ancestors.length ? [...s.ancestors].reverse().map(a => item(1, petName(a.gen), t('ancRow', fmt(a.dist, true), dur(a.time), fmt(a.mem, true)) + (a.trait ? `. ${pick(TRAITS.find(x => x.id === a.trait).n)}` : '') + (a.sea ? `. ${t('sawSea')}` : ''))) : [item(1, petName(1), t('ancNone'))]);
+  }
+  /** Decorations, by place on her body. A closed one says which feat brings it. */
+  wardrobe(root) {
+    const s = this.s, all = DECOR.flatMap(k => k.items.filter(x => x.a != null)), box = el(`<details class="card deco" ${this.decoOpen ? 'open' : ''}><summary><h4>${t('deco')}</h4><b>${all.filter(x => E.decorOpen(s, x)).length}/${all.length}</b></summary><p>${t('decoD')}</p></details>`);
+    box.ontoggle = () => { this.decoOpen = box.open; }; root.append(box);
+    for (const k of DECOR) { const g = el('<div class="chips" role="group"></div>'); g.setAttribute('aria-label', pick(k.n)); box.append(el(`<h5>${esc(pick(k.n))}</h5>`), g);
+      k.items.forEach((x, i) => { const open = E.decorOpen(s, x), c = Array.isArray(x.c) ? `hsl(${x.c[0] * 360} ${x.c[1] * 100 + 8}% ${Math.min(.8, x.c[2] + .12) * 100}%)` : x.c, b = el(`<button data-f="d${k.id}${i}" aria-pressed="${s.deco[k.id] === i}" ${open ? '' : 'disabled'}>${c ? `<i style="background:${c}"></i>` : ''}<span>${esc(pick(x.n))}${open ? '' : `<small>${esc(this.featText(ACHIEVEMENTS[x.a]))}</small>`}</span></button>`);
+        b.onclick = () => this.g.act(() => E.decorate(this.s, k.id, i) && 'tap'); g.append(b); }); }
   }
   featText(a) { const x = a.t === 'own' ? pick(PRODUCERS[a.p].n) : a.t === 'region' ? this.place(a.v) : ''; return sub('feats_t', a.t, a.v, x); }
 

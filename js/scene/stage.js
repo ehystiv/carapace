@@ -7,22 +7,23 @@ import { World } from './world.js';
 import { Motes, Birds, Prints, Egg, Rain, Wind, Butterflies } from './life.js';
 
 const COUNTS = [1, 10, 30, 75, 150]; // units owned at which another copy appears on the shell
-const D = Math.PI / 180, rim = j => [.79, 90 + j * 16.36], mid = j => [.49, 105 + j * 30];
-const SLOTS = [
-  [[.72, 98], [.87, 71], [.6, 122], [.71, 40], [.86, 128], [.38, 84], [.72, 160], [.87, 205], [.6, 200], [.87, 300], [.71, 330], [.6, 330]],
-  [rim(-2), rim(5), [.585, 90], rim(9), [.585, 40], [.585, 150], [.385, 200]],
-  [rim(1), rim(-4), rim(6), rim(-8), rim(-11)],
-  [rim(0), rim(-3), rim(4), rim(-7), rim(10)],
-  [rim(-1), rim(3), rim(-6), rim(7), rim(-10)],
-  [mid(0), mid(-3), mid(3), mid(-5)],
-  [rim(2), rim(-5), rim(8), rim(-9)],
-  [[0, 0], mid(-1.05), mid(2), mid(5)],
-  [mid(1), mid(-2), mid(4), mid(-4), mid(-6)],
-  [[.215, 50], [.215, 140], [.215, 310], [.215, 225]],
-];
+const D = Math.PI / 180;
+/** Middle of a bed, as an angle. See BEDS in data.js: 0-5 around the rim, 6-8 on the step above, 9 on top. */
+const bedAt = b => (b < 6 ? 90 + b * 60 : 120 + (b - 6) * 120);
+const around = b => l => l.map(([r, d]) => [r, bedAt(b) + d]);
+const TOP = [[0, 0], [.215, 50], [.215, 170], [.215, 290], [.24, 110], [.24, 230]];
+/** Where the copies of one kind stand. Moss and mushrooms also fill the gaps between beds. */
+function slots(kind, b) {
+  const put = around(b), few = b === 9 ? TOP : b > 5 ? put([[.49, 0], [.49, -29], [.49, 29], [.49, 53]]) : put([[.79, 2], [.79, -14], [.79, 18], [.79, -28]]);
+  if (kind > 1) return few;
+  const many = b === 9 ? TOP : b > 5 ? put([[.43, 0], [.56, 13], [.55, -14], [.43, -26], [.43, 27], [.56, 38]]) : put([[.72, 0], [.86, 12], [.86, -12], [.72, -17], [.72, 18], [.86, 25]]);
+  return kind ? [...many.slice(0, 5), [.87, 180], [.61, 300]] : [...many, [.87, 120], [.87, 60], [.61, 180], [.87, 0], [.61, 60], [.87, 240]];
+}
+/** Big things shrink a little where there is less room. */
+const fit = (kind, b, n) => (b === 9 ? (n ? .72 : kind === 7 ? 1.25 : 1.05) : b < 6 && (kind === 5 || kind === 7) ? .84 : 1);
 const SCALE = [.75, .8, .82, .82, .85, 1.0, .85, 1.12, .9, 1.0];
 const ROLE_COL = ['#5f9f6a', '#d98a3d', '#8a6bc2'], GUEST = '#4fb0c6';
-const COPIES = [12, 7, 5, 5, 5, 4, 4, 4, 5, 4];
+const COPIES = [12, 7, 4, 4, 4, 4, 4, 4, 4, 4];
 const copiesFor = (i, own) => { if (!own) return 0; if (i > 1) return Math.min(COPIES[i], COUNTS.filter(c => own >= c).length); return Math.min(COPIES[i], 1 + Math.floor(Math.log2(own) * (i ? .9 : 1.6))); };
 
 export class Stage {
@@ -42,13 +43,15 @@ export class Stage {
     this.warm = new T.PointLight('#ffb765', 60, 16, 1.8); this.pet.lantern.add(this.warm); this.warm.position.y = -.7;
   }
   // ---- content ----
-  setGarden(own, animate = true) {
-    own.forEach((n, i) => {
-      const want = copiesFor(i, n), list = this.items[i];
-      while (list.length > want) { const m = list.pop(); this.garden.remove(m); this.blades = this.blades.filter(b => b.parent !== m); this.bells = this.bells.filter(b => b.parent !== m); }
+  /** `beds` says which kind grows in each bed. */
+  setGarden(own, animate = true, beds = this.beds) {
+    this.beds = beds; own.forEach((n, i) => {
+      const bed = beds.indexOf(i), list = this.items[i], moved = list.length && list.bed !== bed, want = copiesFor(i, n), spots = slots(i, bed); list.bed = bed;
+      while (moved && list.length) this.uproot(list);
+      while (list.length > want) this.uproot(list);
       while (list.length < want) {
-        const [r, deg] = SLOTS[i][list.length], a = deg * D, m = new T.Mesh(GARDEN[i](), MAT), k = SCALE[i] * (i < 2 ? .85 + hash(list.length, i) * .35 : 1) * (i === 7 && r === 0 ? 1.25 : 1);
-        m.position.copy(shellPoint(r, a)); m.position.y -= .06; m.rotation.y = r === 0 ? .4 : Math.atan2(Math.cos(a) / 6.6, Math.sin(a) / 5.2) + (i < 2 ? list.length * 1.3 : 0);
+        const [r, deg] = spots[list.length], q = i > 1 && r > .3 ? hash(list.length + 3, i) - .5 : 0, a = (deg + q * 5) * D, m = new T.Mesh(GARDEN[i](), MAT), k = SCALE[i] * (i < 2 ? .85 + hash(list.length, i) * .35 : 1) * fit(i, bed, list.length);
+        m.position.copy(shellPoint(r + q * .05, a)); m.position.y -= .06; m.rotation.y = r === 0 ? .4 : Math.atan2(Math.cos(a) / 6.6, Math.sin(a) / 5.2) + (i < 2 ? list.length * 1.3 : q * .5);
         m.castShadow = true; m.receiveShadow = true; m.userData = { kind: i, k };
         if (i === 5) { const b = new T.Mesh(millBlades(), MAT); b.position.set(0, 1.42, .68); b.castShadow = true; m.add(b); this.blades.push(b); }
         if (i === 8) { const b = new T.Mesh(bellBody(), MAT); b.position.set(0, 1.76, 0); b.castShadow = true; m.add(b); this.bells.push(b); }
@@ -57,6 +60,9 @@ export class Stage {
       }
     });
   }
+  uproot(list) { const m = list.pop(); this.garden.remove(m); this.pops = this.pops.filter(p => p.m !== m); this.blades = this.blades.filter(b => b.parent !== m); this.bells = this.bells.filter(b => b.parent !== m); }
+  /** Shell colour, decorations and character. */
+  wear(look, party = false) { this.pet.mood = look.mood; this.warm.color.set(look.lamp).lerp(World.white, .25); if (this.pet.wear(look) && party) { this.pet.happy = 1.5; for (let i = 0; i < 6; i++) this.splash(this.pet.root.localToWorld(shellPoint(.95, i * 1.05).add(new T.Vector3(0, 1, 0))), 1, true); } }
   setKeepers(roles, guests = 0) {
     const list = [...Array(Math.min(7, roles.gardener)).fill(0), ...Array(Math.min(7, roles.guide)).fill(1), ...Array(Math.min(7, roles.teller)).fill(2), ...Array(guests).fill(3)], key = list.join('');
     if (key === this.kkey) return; this.kkey = key;

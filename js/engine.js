@@ -1,5 +1,5 @@
 // Pure game rules: no DOM, no 3D. Used by the browser, the tests and the simulator.
-import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, ACHIEVEMENTS, SKIES } from './data.js';
+import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, ACHIEVEMENTS, SKIES, TRAITS, BEDS, FIRST_BEDS, PAIRS, DECOR } from './data.js';
 import { turning, turnTick, readTurn, DEEP_BALANCE } from './deep.js';
 
 export const SAVE_VERSION = 1;
@@ -10,6 +10,8 @@ export function skyOf(ms) {
   const day = Math.floor(ms / 864e5), n = SKIES.length, at = ((day % n) + n) % n, order = k => { const a = SKIES.map((_, i) => i); let x = (k * 2654435761 >>> 0) || 1; for (let i = n - 1; i > 0; i--) { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; const j = x % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const block = Math.floor(day / n), now = order(block); if (now[0] === order(block - 1)[n - 1]) [now[0], now[1]] = [now[1], now[0]]; return now[at];
 }
+const NEAR = PRODUCERS.map(() => []); for (const [a, b] of BEDS) { NEAR[a][b] = true; NEAR[b][a] = true; }
+const TRAIT = Object.fromEntries(TRAITS.map(x => [x.id, x]));
 export const LAST_REGION = REGIONS.length - 1;
 
 const freshLife = () => ({
@@ -26,6 +28,7 @@ export function newGame(now = Date.now()) {
     stats: { taps: 0, spirits: 0, dew: 0, time: 0 },
     auto: { garden: true, upgrades: true, feed: true }, spiritIn: 60, autoT: 0,
     seen: {}, turn: null, shore: 0, sky: -1, // weather of the day, set from the clock
+    trait: null, beds: [...FIRST_BEDS], deco: Object.fromEntries(DECOR.map(x => [x.id, 0])),
     band: { n: 0, at: 0, sent: {}, got: {}, no: [], d: 0, found: [], laid: 0, guests: [], lent: null, week: 0, walk: 0, prize: 0 }, // caravan: active friends and when we knew, last gift sent to and opened from each, refused requests
   };
 }
@@ -41,6 +44,21 @@ export const stagesAt = dist => { const r = regionAt(dist), a = REGIONS[r].at, b
 /** Keepers at work in a role. A guest sent by a friend helps in all three. */
 export const crew = (s, role) => s.roles[role] + s.band.guests.length;
 export const shellBonus = s => 1 + B.unitDew * s.own.reduce((a, b) => a + b, 0);
+/** Which pairs of kinds stand side by side, with something growing in both beds. */
+export const helping = s => PAIRS.filter(p => s.own[p.k[0]] > 0 && s.own[p.k[1]] > 0 && NEAR[s.beds.indexOf(p.k[0])][s.beds.indexOf(p.k[1])]);
+export function swapBeds(s, a, b) { if (a === b || !(a in s.beds) || !(b in s.beds)) return false; [s.beds[a], s.beds[b]] = [s.beds[b], s.beds[a]]; return true; }
+/** An heir without a character picks one of these three. The same three come back until she has chosen. */
+export const needsTrait = s => s.gen > 1 && !s.trait && !s.sea && !turning(s);
+export function traitsFor(s) {
+  let x = ((s.created / 1000 | 0) * 31 + s.gen * 2654435761) >>> 0 || 1; const roll = n => { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; return x % n; }, left = [...TRAITS], out = [], last = s.ancestors.at(-1)?.trait;
+  for (let i = 0; i < 6; i++) roll(7);
+  while (out.length < 3) { const kinds = [...new Set(left.map(good))], k = kinds[roll(kinds.length)], of = left.filter(t => good(t) === k), t = of.find(t => of.length > 1 && t.id !== last && roll(2)) ?? of[roll(of.length)]; out.push(t); left.splice(0, left.length, ...left.filter(t => good(t) !== k)); } // three different good sides
+  return out;
+}
+const good = t => Object.keys(t.fx)[0];
+export function chooseTrait(s, id) { if (!needsTrait(s) || !traitsFor(s).some(t => t.id === id)) return false; s.trait = id; return true; }
+export const decorOpen = (s, x) => x.a == null || s.ach.includes(x.a);
+export function decorate(s, id, i) { const k = DECOR.find(x => x.id === id); if (!k?.items[i] || !decorOpen(s, k.items[i])) return false; s.deco[id] = i; return true; }
 /** All multipliers that follow from the current state. */
 export function derive(s) {
   const L = s.legacy, region = regionAt(s.dist);
@@ -48,6 +66,8 @@ export function derive(s) {
   const apply = fx => { for (const k in fx) m[k] *= fx[k]; };
   for (const i of s.relics) apply(RELICS[i].fx);
   if (SKIES[s.sky]) apply(SKIES[s.sky].fx);
+  if (TRAIT[s.trait]) apply(TRAIT[s.trait].fx);
+  for (const p of helping(s)) apply(p.fx);
   const routes = REGIONS[region].routes;
   if (routes) {
     if (L.fork) routes.forEach(r => apply(r.fx));
@@ -92,7 +112,7 @@ export function derive(s) {
   };
 }
 
-const skyPart = (s, key) => ['sky', SKIES[s.sky]?.fx[key] ?? 1];
+const dayParts = (s, key) => [['trait', TRAIT[s.trait]?.fx[key] ?? 1], ['beds', helping(s).reduce((a, p) => a * (p.fx[key] ?? 1), 1)], ['sky', SKIES[s.sky]?.fx[key] ?? 1]];
 function foundParts(s, key) {
   const region = regionAt(s.dist), routes = REGIONS[region].routes, of = list => list.reduce((a, x) => a * (x?.fx[key] ?? 1), 1);
   return [['relics', of(s.relics.map(i => RELICS[i]))], ['road', routes ? of(s.legacy.fork ? routes : [routes[s.routes[region]]]) : 1]];
@@ -103,7 +123,7 @@ export function speedParts(s) {
   return [
     ['vigour', 1 + B.vigourStep * s.vigour], ['pearls', Math.pow(B.pearlSpeed, s.pearls)], ['legs', 1 + 0.14 * L.legs], ['trail', L.trail && s.dist < s.record / 2 ? 1 + 0.75 * L.trail : 1],
     ...foundParts(s, 'speed'), ['guides', 1 + B.guide * crew(s, 'guide') * (1 + SONG.work.step * s.songs.work)], ['pace', 1 + SONG.pace.step * s.songs.pace],
-    skyPart(s, 'speed'), ['band', 1 + B.bandSpeed * s.band.n], ['wind', s.buffs.reduce((a, b) => a * (b.k === 'speed' ? b.m : 1), 1)],
+    ...dayParts(s, 'speed'), ['band', 1 + B.bandSpeed * s.band.n], ['wind', s.buffs.reduce((a, b) => a * (b.k === 'speed' ? b.m : 1), 1)],
   ];
 }
 /** What the permanent dew multiplier is made of: [name, factor]. Their product is `derive(s).mult.dew`. */
@@ -111,7 +131,7 @@ export function dewParts(s) {
   const L = s.legacy, found = foundParts(s, 'dew');
   return [
     ['memories', 1 + B.memoryPassive * s.memTotal], ['pearls', Math.pow(B.pearlDew, s.pearls)], ['roots', Math.pow(1.6, L.roots)],
-    ['feats', 1 + B.achievementDew * s.ach.length], ['shell', shellBonus(s)], skyPart(s, 'dew'), ['band', 1 + B.bandDew * s.band.n], ...found,
+    ['feats', 1 + B.achievementDew * s.ach.length], ['shell', shellBonus(s)], ...dayParts(s, 'dew'), ['band', 1 + B.bandDew * s.band.n], ...found,
     ['gardeners', 1 + B.gardener * crew(s, 'gardener') * (1 + SONG.work.step * s.songs.work)], ['rain', Math.pow(SONG.rain.step, s.songs.rain)],
   ];
 }
@@ -251,10 +271,10 @@ export function takePrize(s, week) { if (s.band.prize >= week) return 0; const n
 export function hatch(s) {
   if (!canHatch(s)) return false;
   const m = memoriesFor(s);
-  s.ancestors.push({ gen: s.gen, dist: s.dist, time: s.time, mem: m, sea: s.sea });
+  s.ancestors.push({ gen: s.gen, dist: s.dist, time: s.time, mem: m, sea: s.sea, trait: s.trait });
   if (s.ancestors.length > 60) s.ancestors.shift();
   if (s.sea) s.pearls++;
-  s.shore = 0;
+  s.shore = 0; s.trait = null;
   s.memories += m; s.memTotal += m; s.gen++;
   Object.assign(s, freshLife());
   for (let i = 0; i < s.legacy.seeds; i++) s.own[i] = 10;
@@ -398,7 +418,10 @@ export function deserialize(text, now = Date.now()) {
   s.ach = idx(raw.ach, ACHIEVEMENTS.length);
   s.buffs = Array.isArray(raw.buffs) ? raw.buffs.filter(b => b && (b.k === 'dew' || b.k === 'speed') && num(b.t, 0) > 0).map(b => ({ k: b.k, m: 3, t: b.t })) : [];
   s.ancestors = Array.isArray(raw.ancestors) ? raw.ancestors.filter(a => a && typeof a === 'object').slice(-60)
-    .map(a => ({ gen: num(a.gen, 1), dist: num(a.dist, 0), time: num(a.time, 0), mem: num(a.mem, 0), sea: !!a.sea })) : [];
+    .map(a => ({ gen: num(a.gen, 1), dist: num(a.dist, 0), time: num(a.time, 0), mem: num(a.mem, 0), sea: !!a.sea, trait: TRAIT[a.trait] ? a.trait : null })) : [];
+  s.trait = TRAIT[raw.trait] ? raw.trait : null;
+  if (Array.isArray(raw.beds) && raw.beds.length === s.beds.length && idx(raw.beds, s.beds.length).length === s.beds.length) s.beds = [...raw.beds];
+  for (const x of DECOR) { const i = raw.deco?.[x.id]; if (x.items[i] && decorOpen(s, x.items[i])) s.deco[x.id] = i; }
   for (const k in s.auto) if (typeof raw.auto?.[k] === 'boolean') s.auto[k] = raw.auto[k];
   if (raw.seen && typeof raw.seen === 'object') for (const k in raw.seen) s.seen[k] = 1;
   const g = raw.band ?? {}, days = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([, v]) => Number.isInteger(v) && v > 0).slice(-40));

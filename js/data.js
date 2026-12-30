@@ -169,6 +169,48 @@ export const SKIES = [
   { id: 'stars', fx: { spirit: 1.1 }, n: ['Cielo stellato', 'Starry sky'], d: ['Con tante stelle, gli spiriti si avvicinano.', 'With so many stars, the spirits come closer.'] },
   { id: 'seeds', fx: { tap: 1.1 }, n: ['Soffioni', 'Dandelions'], d: ['Semi leggeri nell\'aria. Ogni tocco raccoglie di più.', 'Light seeds in the air. Each tap gathers more.'] },
 ];
+// Character of a tortoise. An heir picks one of three. The first effect is the good side, the second the price.
+export const TRAITS = [
+  { id: 'stubborn', fx: { speed: 1.07, dew: 0.5 }, n: ['Testarda', 'Stubborn'], d: ['Va dritta. Il giardino la segue come può.', 'She goes straight on. The garden keeps up as it can.'] },
+  { id: 'brave', fx: { speed: 1.05, spirit: 0.5 }, n: ['Coraggiosa', 'Brave'], d: ['Non si ferma per nessuno, nemmeno per gli spiriti.', 'She stops for no one, not even for spirits.'] },
+  { id: 'generous', fx: { dew: 2, speed: 0.97 }, n: ['Generosa', 'Generous'], d: ['Cammina piano, così le piante bevono con calma.', 'She walks slowly, so the plants can drink in peace.'] },
+  { id: 'shy', fx: { dew: 1.8, story: 0.9 }, n: ['Timida', 'Shy'], d: ['Preferisce le foglie alle chiacchiere.', 'She prefers leaves to small talk.'] },
+  { id: 'dreamer', fx: { story: 1.35, dew: 0.65 }, n: ['Sognatrice', 'Dreamer'], d: ['Ha sempre gli occhi un po\' chiusi. Ascolta.', 'Her eyes are always half closed. She is listening.'] },
+  { id: 'curious', fx: { spirit: 1.6, speed: 0.97 }, n: ['Curiosa', 'Curious'], d: ['Si gira a guardare tutto. Tutto si avvicina.', 'She turns to look at everything. Everything comes closer.'] },
+  { id: 'lively', fx: { tap: 3, story: 0.9 }, n: ['Vivace', 'Lively'], d: ['Le piace quando qualcuno le gratta il guscio.', 'She loves it when someone scratches her shell.'] },
+  { id: 'wise', fx: { memory: 1.12, speed: 0.96 }, n: ['Saggia', 'Wise'], d: ['Ricorda anche quello che non ha visto.', 'She remembers even what she never saw.'] },
+  { id: 'nostalgic', fx: { memory: 1.07, dew: 0.55 }, n: ['Nostalgica', 'Nostalgic'], d: ['Ogni pozza le ricorda qualcosa.', 'Every puddle reminds her of something.'] },
+];
+
+// The shell has ten beds: six around the rim (0-5), three on the step above (6-8), one on top (9). One kind grows in each.
+export const BEDS = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [6, 7], [7, 8], [8, 6], [6, 0], [6, 1], [7, 2], [7, 3], [8, 4], [8, 5], [9, 6], [9, 7], [9, 8]];
+export const FIRST_BEDS = [0, 6, 2, 4, 8, 1, 5, 9, 3, 7]; // kind in each bed at the start
+// Kinds that help each other when their beds touch. All twelve fit together, in very few ways.
+export const PAIRS = [
+  { k: [0, 2], fx: { dew: 1.03 }, d: ['Le reti gocciolano sul muschio.', 'The nets drip on the moss.'] },
+  { k: [3, 4], fx: { dew: 1.03 }, d: ['Le api impollinano gli orti.', 'The bees pollinate the plots.'] },
+  { k: [5, 6], fx: { dew: 1.03 }, d: ['I mulini danno aria alle serre.', 'The mills send air to the glasshouses.'] },
+  { k: [6, 8], fx: { dew: 1.03 }, d: ['La pioggia tamburella sui vetri.', 'Rain drums on the glass.'] },
+  { k: [3, 6], fx: { dew: 1.03 }, d: ['Le piantine nascono in serra.', 'Seedlings start under glass.'] },
+  { k: [1, 7], fx: { story: 1.04 }, d: ['Si racconta meglio alla luce dei funghi.', 'Tales are better by mushroom light.'] },
+  { k: [4, 7], fx: { story: 1.04 }, d: ['Miele per chi racconta.', 'Honey for whoever tells the tale.'] },
+  { k: [8, 9], fx: { spirit: 1.05 }, d: ['Un rintocco sotto la luna.', 'A toll beneath the moon.'] },
+  { k: [1, 9], fx: { spirit: 1.05 }, d: ['Piccole luci, sopra e sotto.', 'Small lights, above and below.'] },
+  { k: [2, 5], fx: { speed: 1.01 }, d: ['Reti e pale prendono il vento.', 'Nets and sails catch the wind.'] },
+  { k: [5, 9], fx: { speed: 1.01 }, d: ['Le lune tirano, i mulini spingono.', 'The moons pull, the mills push.'] },
+  { k: [0, 7], fx: { tap: 1.05 }, d: ['Il muschio sale sui tronchi.', 'Moss climbs the trunks.'] },
+];
+
+// Decorations: only for the eye. `a` is the feat that brings each one (its place in ACHIEVEMENTS); none means always there.
+export const DECOR = [
+  { id: 'shell', n: ['Colore del guscio', 'Shell colour'], items: [
+    { n: ['Di nascita', 'By birth'] }, { c: [.3, .32, .4], a: 2, n: ['Muschio', 'Moss'] }, { c: [.51, .4, .42], a: 13, n: ['Laguna', 'Lagoon'] }, { c: [.11, .55, .46], a: 4, n: ['Miele', 'Honey'] },
+    { c: [.95, .42, .5], a: 6, n: ['Pesca', 'Peach'] }, { c: [.76, .32, .44], a: 19, n: ['Viola', 'Violet'] }, { c: [.62, .4, .3], a: 20, n: ['Notte', 'Night'] }, { c: [.1, .18, .72], a: 26, n: ['Avorio', 'Ivory'] } ] },
+  { id: 'rim', n: ['Bordo del guscio', 'Shell rim'], items: [{ n: ['Niente', 'Nothing'] }, { a: 8, n: ['Bandierine', 'Bunting'] }, { a: 3, n: ['Lanternine', 'Little lanterns'] }, { a: 16, n: ['Festa', 'Party'] }] },
+  { id: 'head', n: ['Testa', 'Head'], items: [{ n: ['Niente', 'Nothing'] }, { a: 0, n: ['Cappello di paglia', 'Straw hat'] }, { a: 11, n: ['Corona di fiori', 'Flower crown'] }, { a: 9, n: ['Germoglio', 'Sprout'] }, { a: 23, n: ['Corona d\'oro', 'Golden crown'] }] },
+  { id: 'neck', n: ['Collo', 'Neck'], items: [{ n: ['Niente', 'Nothing'] }, { a: 22, n: ['Sciarpa', 'Scarf'] }, { a: 14, n: ['Ghirlanda', 'Garland'] }, { a: 5, n: ['Campanella', 'Bell'] }] },
+  { id: 'lamp', n: ['Lanterna', 'Lantern'], items: [{ c: '#ff9d3c', n: ['Ambra', 'Amber'] }, { c: '#6fd0ff', a: 1, n: ['Azzurra', 'Blue'] }, { c: '#ff8fb8', a: 18, n: ['Rosa', 'Pink'] }, { c: '#9be87a', a: 12, n: ['Verde', 'Green'] }] },
+];
 export const ROLES = [
   { id: 'gardener', n: ['Giardinieri', 'Gardeners'], e: ['Rugiada', 'Dew'] },
   { id: 'guide',    n: ['Guide', 'Guides'], e: ['Passo', 'Pace'] },

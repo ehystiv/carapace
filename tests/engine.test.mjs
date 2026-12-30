@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
-import { BALANCE as B, REGIONS, RELICS, PRODUCERS, UPGRADES, LEGACY, SONGS, ACHIEVEMENTS, SKIES } from '../js/data.js';
+import { BALANCE as B, REGIONS, RELICS, PRODUCERS, UPGRADES, LEGACY, SONGS, ACHIEVEMENTS, SKIES, TRAITS, PAIRS, BEDS, DECOR, ACHIEVEMENTS as FEATS } from '../js/data.js';
 import { TEXT } from '../js/text.js';
 import { play } from '../tools/sim.mjs';
 
@@ -133,4 +133,28 @@ test('weather: each day away has its own', () => {
   const D = 864e5, mist = SKIES.findIndex(x => x.id === 'mist'); let d = 20000; while (E.skyOf(d * D) !== mist) d++;
   const run = from => { const s = E.newGame(from); s.own[0] = 10; E.offline(s, from + 4 * 36e5); return s; }, wet = run(d * D + 36e5), half = run(d * D - 2 * 36e5), dry = run((d - 1) * D + 36e5);
   assert.ok(wet.stats.dew > half.stats.dew && half.stats.dew > dry.stats.dew); assert.equal(half.sky, mist);
+});
+
+const product = l => l.reduce((a, [, v]) => a * v, 1);
+test('character: an heir picks one of three different ones, once, and loses it with the next egg', () => {
+  const s = E.newGame(1e12); assert.ok(!E.needsTrait(s)); s.dist = 200; E.hatch(s); assert.ok(E.needsTrait(s));
+  const l = E.traitsFor(s); assert.equal(new Set(l.map(x => Object.keys(x.fx)[0])).size, 3); assert.deepEqual(E.traitsFor(E.deserialize(E.serialize(s), 2e12)).map(x => x.id), l.map(x => x.id));
+  assert.ok(!E.chooseTrait(s, TRAITS.find(x => !l.includes(x)).id)); assert.ok(E.chooseTrait(s, l[1].id)); assert.ok(!E.chooseTrait(s, l[0].id)); assert.equal(E.deserialize(E.serialize(s)).trait, l[1].id);
+  s.dist = 200; E.hatch(s); assert.equal(s.trait, null); assert.equal(s.ancestors.at(-1).trait, l[1].id);
+  const met = new Set(); for (let g = 2; g < 200; g++) { s.gen = g; for (const x of E.traitsFor(s)) met.add(x.id); } assert.equal(met.size, TRAITS.length);
+});
+test('character: one good side, one price, and the lists of bonuses stay exact', () => {
+  const s = E.newGame(0); s.own = s.own.map(() => 20);
+  for (const x of TRAITS) { const [a, b, ...more] = Object.values(x.fx); assert.ok(a > 1 && b < 1 && !more.length); s.trait = x.id; const d = E.derive(s); assert.ok(Math.abs(product(E.dewParts(s)) / d.mult.dew - 1) < 1e-9); assert.ok(Math.abs(product(E.speedParts(s)) * B.speedBase / d.speed - 1) < 1e-9); }
+});
+test('beds: pairs help only side by side and with something growing, all twelve fit', () => {
+  const s = E.newGame(0); s.beds = [0, 7, 1, 9, 5, 2, 4, 8, 6, 3]; assert.equal(E.helping(s).length, 0); s.own = s.own.map(() => 1); assert.equal(E.helping(s).length, PAIRS.length);
+  assert.ok(Object.values(PAIRS.reduce((a, p) => { for (const k in p.fx) a[k] = (a[k] ?? 1) * p.fx[k]; return a; }, {})).every(v => v < 1.2));
+  assert.ok(E.swapBeds(s, 0, 9)); assert.ok(E.helping(s).length < PAIRS.length); assert.ok(!E.swapBeds(s, 3, 3) && !E.swapBeds(s, 0, 10)); assert.deepEqual([...s.beds].sort(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.equal(new Set(BEDS.flat()).size, 10); const kept = [...s.beds]; s.dist = 200; E.hatch(s); assert.deepEqual(s.beds, kept);
+});
+test('decorations: feats open them, they give nothing, a broken save falls back', () => {
+  const s = E.newGame(0); s.own[0] = 5; const d = E.derive(s).dps, hat = DECOR.find(x => x.id === 'head').items[1]; assert.ok(!E.decorate(s, 'head', 1)); s.ach = [hat.a]; const with1 = E.derive(s).dps; assert.ok(E.decorate(s, 'head', 1)); assert.equal(E.derive(s).dps, with1); assert.ok(with1 > d);
+  for (const k of DECOR) k.items.forEach((x, i) => assert.ok(i ? FEATS[x.a] : x.a == null));
+  const r = JSON.parse(E.serialize(s)); assert.equal(E.deserialize(JSON.stringify(r)).deco.head, 1); r.deco = { head: 'x', neck: 2, rim: -1 }; r.beds = [1, 1, 2]; r.trait = 'nope'; const b = E.deserialize(JSON.stringify(r)); assert.deepEqual(Object.values(b.deco), [0, 0, 0, 0, 0]); assert.equal(b.trait, null); assert.equal(new Set(b.beds).size, 10);
 });
