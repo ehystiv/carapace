@@ -5,6 +5,7 @@ import * as store from './store.js';
 import { t, sub, pick, fmt, dur, setLang, getLang, deep } from './text.js';
 import { turning, turned, beginTurn, owed, pour, DEEP_BALANCE } from './deep.js';
 import { UI, $, petName, fxText, skyText, phaseText, traitHtml } from './ui.js';
+import { NEWS, latest, unread } from './news.js';
 import { Audio } from './audio.js';
 import { Cloud } from './cloud.js';
 import { Copies } from './copies.js';
@@ -160,6 +161,7 @@ function settings() {
       <label class="field">${t('music')}<input type="range" min="0" max="1" step=".05" value="${prefs.music}" data-p="music"></label>
       <label class="field">${t('sfx')}<input type="range" min="0" max="1" step=".05" value="${prefs.sfx}" data-p="sfx"></label>
       <div class="field"><span>${t('quality')}<small>${t('qNote')}</small></span><div class="seg"><button data-q="0" aria-pressed="${!low}">${t('qHigh')}</button><button data-q="1" aria-pressed="${low}">${t('qLow')}</button></div></div>
+      <div class="field"><span>${t('news')}<small>${pick(NEWS[0].n)}</small></span><button class="buy second${unread(prefs.news) ? ' dot' : ''}" data-a="news">${t('newsRead')}</button></div>
     </section>
     <section class="group" id="online" hidden></section>
     <section class="group" id="copies" hidden></section>
@@ -174,9 +176,16 @@ function settings() {
   d.querySelectorAll('[data-p]').forEach(i => { i.oninput = () => { game.setPref(i.dataset.p, +i.value); audio.start(); audio.levels(); ui.mute(); }; });
   d.querySelectorAll('[data-q]').forEach(b => { b.onclick = () => { game.setPref('low', b.dataset.q === '1'); save(); location.reload(); }; });
   online(); spare(); if (cloud.user) copies.sync(); offerApp();
+  d.querySelector('[data-a=news]').onclick = news;
   d.querySelector('[data-a=export]').onclick = async () => { save(); const x = store.encode(game.state); box.value = x; try { await navigator.clipboard.writeText(x); say(t('copied')); } catch { box.select(); say(t('copyFail')); } };
   d.querySelector('[data-a=import]').onclick = () => { try { swap(store.decode(box.value)); cloud.touch(); say(t('imported')); } catch { say(t('importBad')); } };
   d.querySelector('[data-a=reset]').onclick = async () => { const v = await ui.dialog(`<h2>${t('reset')}</h2><p>${t('resetQ')}</p>${cloud.user ? `<p>${t('resetOnline')}</p>` : ''}<div class="actions"><button class="plain" data-v="">${t('cancel')}</button><button class="buy" data-v="yes">${t('resetYes')}</button></div>`); if (v === 'yes') { store.wipe(); swap(E.newGame()); cloud.touch(); await intro(); } };
+}
+/** What changed in the game. Opening it counts as reading it. */
+const newsRead = () => { game.setPref('news', latest()); ui.newsDot(); };
+function news() {
+  const day = x => new Date(x).toLocaleDateString(getLang() ? 'en' : 'it', { dateStyle: 'long', timeZone: 'UTC' });
+  newsRead(); return ui.dialog(`${ui.top(t('news'))}${NEWS.map(x => `<section class="group"><h3>${pick(x.n)}</h3><time datetime="${x.date}">${day(x.date)}</time>${x.d.map(p => `<p>${pick(p)}</p>`).join('')}</section>`).join('')}`, 'menu news');
 }
 function swap(s) { queue = []; homePending = 0; seaPending = false; game.state = s; game.spiritHere = false; stage?.hideSpirit(false); comeBack(catchUp(s, Date.now())); ui.tab = 'garden'; ui.show('garden'); ui.refresh(true); band.wake(); save(); }
 
@@ -334,6 +343,6 @@ ui.build();
 await openScene();
 requestAnimationFrame(loop);
 if (loaded.damaged) ui.toast(t('save'), t('broken'));
-if (loaded.fresh) { await intro(); game.state.last = Date.now(); game.state.created = Date.now(); E.setClock(game.state, Date.now()); } else comeBack(catchUp(game.state, Date.now()));
+if (loaded.fresh) { if (!prefs.news) newsRead(); /* nothing is new to a new player */ await intro(); game.state.last = Date.now(); game.state.created = Date.now(); E.setClock(game.state, Date.now()); } else comeBack(catchUp(game.state, Date.now()));
 started = true; lonely();
 cloud.start(found); invited();

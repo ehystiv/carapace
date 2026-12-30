@@ -20,6 +20,16 @@ node tools/build.mjs /tmp/site abc123      # the published copy: <folder> <versi
 
 A push to `main` runs the tests and publishes to https://carapace.ehystiv.dev (`.github/workflows/pages.yml`). The workflow does not run on pull requests, so run `npm test` before opening one.
 
+## News for the players
+
+`js/news.js` is the changelog that players read in the settings. Every pull request that changes something a player can notice adds one entry at the top of `NEWS`, in the same pull request:
+
+- `id`: new, short, never changed later. Browsers store the last one read (`prefs.news`), and a dot on the gear shows while there are newer entries.
+- `date`: the day of the change, `YYYY-MM-DD`. Update it if the merge happens on a later day.
+- `n` and `d`: title and one to three short sentences, as `[italian, english]` pairs. Say what changes for the player, not how the code does it.
+
+If the player sees no difference (tests, tools, documents, internal code), add nothing. Never mention the hidden part of the game (see Surprises). If another branch added an entry first, keep both, with the last one merged on top.
+
 ## Surprises
 
 `js/deep.js`, `js/deep-text.js` and `tests/deep.test.mjs` hold a hidden part of the game. Do not describe it in the README, pull requests or other public text. `deep-text.js` is encoded on purpose; edit it through JSON:
