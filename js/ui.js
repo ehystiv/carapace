@@ -2,6 +2,7 @@
 import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, BRANCHES, ROLES, ACHIEVEMENTS, TORTOISES, SKIES, TRAITS, PAIRS, DECOR } from './data.js';
 import * as E from './engine.js';
 import { t, sub, getLang, pick, fmt, dur, mult, deep, DEEP } from './text.js';
+import { unread } from './news.js';
 import { turning, turned, owed, owedRate, flow, plant, settle, LOVES, DEEP_BALANCE } from './deep.js';
 
 export const $ = s => document.querySelector(s);
@@ -61,7 +62,7 @@ export class UI {
     const g = this.g; this.wasBack = undefined;
     this.big = null; $('#purse').innerHTML = `<div class="dew"><b></b><span></span></div><div class="coins"><div class="coin st" hidden><b></b> <span></span></div><div class="coin me" hidden><b></b> <span></span></div></div><div class="sky" hidden></div><div class="sky phase" hidden></div>`;
     $('#tools').innerHTML = `<button class="round band" aria-label="${t('band')}" title="${t('band')}"${g.caravan ? '' : ' hidden'}>${ICON.band}</button><button class="round mute"></button><button class="round set" aria-label="${t('settings')}">${ICON.gear}</button>`;
-    $('.band').onclick = () => g.caravan.open(); $('.set').onclick = () => g.settings(); $('.mute').onclick = () => { g.toggleMute(); this.mute(); }; this.mute();
+    $('.band').onclick = () => g.caravan.open(); $('.set').onclick = () => g.settings(); $('.mute').onclick = () => { g.toggleMute(); this.mute(); }; this.mute(); this.newsDot();
     $('#tapzone').innerHTML = `<button class="gather">${t('collect')}<span></span></button><button class="spirit" hidden>${t('spirit')}</button>`;
     $('.gather').onclick = e => g.tap(null, null, e); $('.spirit').onclick = () => g.catchSpirit();
     $('#route').innerHTML = `<div class="where"><b></b><span></span></div><div class="road"><i></i>${REGIONS.map((r, i) => `<u style="left:${i / E.LAST_REGION * 100}%" title="${esc(this.place(i))}"></u>`).join('')}<em>${ICON.pet}</em></div>`;
@@ -74,6 +75,8 @@ export class UI {
     this.show(this.tab); this.refresh(true); g.caravan?.marks();
   }
   mute() { const m = this.g.muted(), b = $('.mute'); b.innerHTML = m ? ICON.off : ICON.on; b.setAttribute('aria-label', `${t('music')}, ${t('sfx')}`); b.setAttribute('aria-pressed', !m); }
+  /** A dot on the gear while there is news to read. */
+  newsDot() { const b = $('.set'), on = unread(this.g.prefs.news) > 0; b.classList.toggle('dot', on); b.setAttribute('aria-label', t(on ? 'newsDot' : 'settings')); }
   show(k) { this.tab = k; for (const b of $('#tabs').children) { const on = b.dataset.k === k; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; } for (const n in this.pages) { const p = this.pages[n].root, hide = n !== k; if (p.hidden && !hide) { p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter'); } p.hidden = hide; } if (this.dots) this.refresh(); }
 
   tabsOpen(d) { const s = this.s, again = s.gen > 1; if (turning(s)) return { garden: true, diary: true }; return { garden: true, path: again || s.own[0] >= 5 || s.vigour > 0, songs: again || d.region >= 1, legacy: again || s.record >= REGIONS[2].at * .5, diary: again || s.relics.length > 0 }; }

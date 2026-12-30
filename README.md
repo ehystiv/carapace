@@ -66,6 +66,7 @@ La carovana (`js/friends.js`, `js/caravan.js`) usa lo stesso accesso. Gli amici 
 | `js/data.js` | Contenuti e numeri |
 | `js/engine.js` | Regole, senza grafica |
 | `js/text.js` | Testi in italiano e inglese |
+| `js/news.js` | Novità per i giocatori: ogni modifica visibile aggiunge una voce in cima |
 | `js/ui.js`, `css/style.css` | Interfaccia |
 | `js/audio.js` | Musica e suoni sintetizzati |
 | `js/store.js` | Salvataggi in localStorage |
