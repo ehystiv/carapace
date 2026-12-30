@@ -25,6 +25,7 @@ Un repository privato richiede un piano GitHub a pagamento per usare Pages.
 4. **Storie**: i narratori le raccolgono. Le storie diventano canti, cioè bonus per la vita in corso.
 5. **Uovo**: dopo 80 leghe puoi ricominciare con una nuova tartaruga. Ottieni ricordi, da spendere in bonus permanenti.
 6. **Mare**: il finale è a 80.000 leghe.
+7. **Giorno e notte**: seguono l'ora del dispositivo. Dalle 7 alle 19 il passo è +4%, dalle 19 alle 7 la rugiada è +20%. Quattro potenziamenti di Eredità rafforzano i due bonus.
 
 La partita continua anche a gioco chiuso, per 10 ore (26 con tutti i livelli di Sonno vigile).
 
@@ -34,9 +35,9 @@ La partita continua anche a gioco chiuso, per 10 ore (26 con tutti i livelli di 
 
 | Giocatore | Visite al giorno | Primo uovo | Finale |
 | --- | --- | --- | --- |
-| casual | 2 | 12,0 ore | 9,4 giorni |
-| regular | 4 | 2,0 ore | 7,2 giorni |
-| keen | 7 | 0,9 ore | 6,4 giorni |
+| casual | 2 | 1,1 ore | 8,0 giorni |
+| regular | 4 | 2,0 ore | 6,7 giorni |
+| keen | 7 | 0,9 ore | 6,1 giorni |
 
 Tutti i numeri stanno in `js/data.js`. `npm test` controlla regole, salvataggi e ritmo.
 

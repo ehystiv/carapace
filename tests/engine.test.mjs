@@ -173,3 +173,31 @@ test('save: old games load with the new legacy at 0, and only a save that uses i
   const c = E.deserialize(JSON.stringify(old)); for (const id of NEW) assert.equal(c.legacy[id], 0);
   for (const id of NEW) { const x = E.newGame(0); x.legacy[id] = 1; assert.equal(JSON.parse(E.serialize(x)).v, 2); assert.deepEqual(E.deserialize(E.serialize(x), 0), x); }
 });
+
+const SUN = ['dawn', 'dusk', 'lamps', 'shade'];
+/** A local hour on a winter day, whatever the time zone of this machine. */
+const at = (h, m = 0) => new Date(2026, 0, 15, h, m).getTime();
+test('day and night: by the local clock, day from 7 to 19', () => {
+  assert.deepEqual([6, 7, 18, 19, 0].map(h => E.phaseOf(at(h, 59))), ['night', 'day', 'day', 'night', 'night']); assert.equal(E.phaseOf(at(7)), 'day');
+  assert.equal(E.phaseEnd(at(3)), at(7)); assert.equal(E.phaseEnd(at(7)), at(19)); assert.equal(E.phaseEnd(at(19)), at(31)); assert.equal(E.phaseEnd(at(23, 59)), at(31));
+  near(E.darkness(at(13)), 0); near(E.darkness(at(0)), 1); near(E.darkness(at(7)), .5); near(E.darkness(at(19)), .5); near(E.darkness(at(6, 30)), 1); near(E.darkness(at(19, 30)), 1);
+  for (let t = at(0); t < at(24 * 365); t += 7 * 36e5) { const e = E.phaseEnd(t); assert.ok(e > t && e - t <= 13 * 36e5); assert.notEqual(E.phaseOf(e), E.phaseOf(t)); assert.equal(E.phaseOf(e - 1), E.phaseOf(t)); }
+});
+test('day and night: stated effects with and without legacy, lists of bonuses stay exact', () => {
+  const s = E.newGame(0); s.own = s.own.map(() => 20); assert.deepEqual(E.phaseFx(s), {});
+  assert.deepEqual(E.phaseFx(s, 'day'), { speed: 1.04 }); assert.deepEqual(E.phaseFx(s, 'night'), { dew: 1.2 });
+  const exact = () => { for (const p of ['day', 'night']) { s.phase = p; const d = E.derive(s); near(product(E.dewParts(s)) / d.mult.dew, 1, 1e-9); near(product(E.speedParts(s)) * B.speedBase / d.speed, 1, 1e-9); } }; exact();
+  let spent = 0; s.memories = 1000; for (const x of ['roots', 'legs']) E.buyLegacy(s, x); const had = s.memories; for (const id of SUN) while (E.buyLegacy(s, id)); spent = had - s.memories; assert.equal(spent, 116);
+  const day = E.phaseFx(s, 'day'), night = E.phaseFx(s, 'night'); near(day.speed, 1.16); near(day.dew, 1.4); near(night.speed, 1.08); near(night.dew, 1.8); exact();
+});
+test('day and night: time away is split at 7 and at 19', () => {
+  let d = 0; while ([0, 1, 2].some(k => SKIES[E.skyOf(at(24 * (d + k)))].fx.speed)) d++; // days without a breeze, which would change the pace too
+  const run = (hour, hours) => { const from = at(24 * d + hour), s = E.newGame(from); s.own[0] = 10; E.offline(s, from + hours * 36e5); return s; };
+  const day = run(8, 4), night = run(20, 4), both = run(17, 4);
+  assert.ok(day.dist > both.dist && both.dist > night.dist); assert.equal(day.phase, 'day'); assert.equal(both.phase, 'night'); near(night.dist / day.dist, 1 / 1.04, .01); near(both.dist, (day.dist + night.dist) / 2, .01);
+});
+test('day and night: a save with the new legacy is closed to older versions', () => {
+  const s = E.newGame(0), old = JSON.parse(E.serialize(s)); assert.equal(old.v, 1); for (const id of SUN) delete old.legacy[id]; delete old.phase;
+  const c = E.deserialize(JSON.stringify(old)); assert.equal(c.phase, null); for (const id of SUN) assert.equal(c.legacy[id], 0);
+  for (const id of SUN) { const x = E.newGame(0); x.legacy[id] = 1; x.legacy.hedge = 1; assert.equal(JSON.parse(E.serialize(x)).v, 3); assert.deepEqual(E.deserialize(E.serialize(x), 0), x); }
+});

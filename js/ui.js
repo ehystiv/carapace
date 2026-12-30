@@ -16,12 +16,14 @@ const pct = ([k, v]) => `${sub('fx', k)} ${v < 1 ? '−' : '+'}${fmt(Math.round(
 export const traitHtml = (s, x) => { const [a, b] = Object.entries(E.traitFx(s, x)); return `<h4>${esc(pick(x.n))}</h4><p>${esc(pick(x.d))}</p><p class="effect">${pct(a)}</p><p class="price">${pct(b)}</p>`; };
 /** A small effect in words. */
 export const skyText = (s, i) => Object.entries(E.skyFx(s, i)).map(pct).join(', ');
+export const phaseText = (s, p) => Object.entries(E.phaseFx(s, p)).map(pct).join(', ');
 const plus = x => `+${fmt(x * 100, true)}%`, less = x => `−${Math.round((1 - x) * 100)}%`;
 /** Total effect of `n` levels, in words. */
 const TOTAL = {
   roots: n => mult(1.6 ** n), seeds: n => t('nowSeeds', n), graft: n => mult(B.milestoneMult + .1 * n), prune: n => less(.8 ** n), legs: n => plus(.14 * n), fodder: n => less(.4 ** n), trail: n => plus(.75 * n),
   fire: n => `+${n}`, voice: n => mult(1.5 ** n), sleep: n => t('nowHours', B.offlineHours + 4 * n), kin: n => plus(.25 * n), recall: n => plus(.1 * n),
   hedge: n => plus(B.hedgeStep * n), skies: n => plus(B.skiesStep * n), temper: n => plus(B.temperStep * n), mild: n => less(1 - B.mildStep * n), band: n => t('nowBand', Math.round((B.bandDew + B.bandStep * n) * 100)),
+  dawn: n => plus(B.daySpeed * (1 + B.phaseStep * n)), dusk: n => plus(B.nightDew * (1 + B.phaseStep * n)), lamps: n => `${B.crossStep * n * 100}%`, shade: n => `${B.crossStep * n * 100}%`,
   rain: n => mult(1.35 ** n), pace: n => plus(.07 * n), work: n => plus(.12 * n), hands: n => t('nowHands', n, 20 * n), build: n => less(.92 ** n),
 };
 /** ×1,35 for small numbers, ×12,3 K for large ones. */
@@ -40,6 +42,7 @@ const ICON = {
 const SKY_ICON = Object.fromEntries(Object.entries({
   clear: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400"/>', mist: '<path d="M4 8h12M8 12h12M4 16h13"/>',
   breeze: '<path d="M3 9h11a2.500 2.500 0 1 0-2.500-2.500M3 13h15a2.500 2.500 0 1 1-2.500 2.500M3 17h7"/>', stars: '<path d="M12 3.500l1.800 5.700 5.700 1.800-5.700 1.800L12 18.500l-1.800-5.700L4.500 11l5.700-1.800zM19 17v4M17 19h4"/>', seeds: '<path d="M12 21v-9M12 12 7 6M12 12l5-6M12 12V4M12 12 5.500 10M12 12l6.500-2"/>',
+  day: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 6v3M4.500 11l1.800 1.200M19.500 11l-1.800 1.200"/>', night: '<path d="M19 14.500A8 8 0 0 1 9.500 5a8 8 0 1 0 9.500 9.500z"/>',
 }).map(([k, v]) => [k, `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">${v}</svg>`]));
 
 /** Where the panel can be closed: phones and small tablets. The same words are in style.css. */
@@ -56,7 +59,7 @@ export class UI {
 
   build() {
     const g = this.g; this.wasBack = undefined;
-    this.big = null; $('#purse').innerHTML = `<div class="dew"><b></b><span></span></div><div class="coins"><div class="coin st" hidden><b></b> <span></span></div><div class="coin me" hidden><b></b> <span></span></div></div><div class="sky" hidden></div>`;
+    this.big = null; $('#purse').innerHTML = `<div class="dew"><b></b><span></span></div><div class="coins"><div class="coin st" hidden><b></b> <span></span></div><div class="coin me" hidden><b></b> <span></span></div></div><div class="sky" hidden></div><div class="sky phase" hidden></div>`;
     $('#tools').innerHTML = `<button class="round band" aria-label="${t('band')}" title="${t('band')}"${g.caravan ? '' : ' hidden'}>${ICON.band}</button><button class="round mute"></button><button class="round set" aria-label="${t('settings')}">${ICON.gear}</button>`;
     $('.band').onclick = () => g.caravan.open(); $('.set').onclick = () => g.settings(); $('.mute').onclick = () => { g.toggleMute(); this.mute(); }; this.mute();
     $('#tapzone').innerHTML = `<button class="gather">${t('collect')}<span></span></button><button class="spirit" hidden>${t('spirit')}</button>`;
@@ -81,6 +84,7 @@ export class UI {
     const st = $('.st'), me = $('.me'); st.hidden = !(s.stories > 0 || d.storyRate > 0); put(st.children[0], fmt(s.stories)); put(st.children[1], t('stories')); me.hidden = !s.memTotal; put(me.children[0], fmt(s.memories, true)); put(me.children[1], t('memories'));
     put($('.gather span'), `+${fmt(d.tap)}`);
     const sky = $('.sky'), k = back || !SKIES[s.sky] ? -1 : s.sky, key = k + '.' + s.legacy.skies; if (sky._k !== key) { sky._k = key; sky.hidden = k < 0; if (k >= 0) { sky.innerHTML = `${SKY_ICON[SKIES[k].id]}<b>${esc(pick(SKIES[k].n))}</b> <span>${skyText(s, k)}</span>`; } }
+    const ph = $('.phase'), pk = back || !s.phase ? '' : `<b>${t('phase_' + s.phase)}</b> <span>${phaseText(s, s.phase)}</span>`; if (ph._k !== pk) { ph._k = pk; ph.hidden = !pk; ph.innerHTML = pk && SKY_ICON[s.phase] + pk; }
     if (this.wasBack !== back) { this.wasBack = back; $('.gather').firstChild.textContent = back ? deep(['pour']) : t('collect'); $('#tab-garden').textContent = back ? deep(['tab']) : t('garden'); $('.road').classList.toggle('back', back); force = true; }
     // road: equal steps between regions, because distances grow quickly
     const r = d.region, last = E.LAST_REGION, a = REGIONS[r].at, b = REGIONS[r + 1]?.at, p = (r + (b ? (s.dist - a) / (b - a) : 0)) / last * 100;
@@ -200,7 +204,7 @@ export class UI {
   autoBox(root, ...rows) { const c = el(`<div class="card"><h4>${t('auto')}</h4>${rows[0][0] === 'garden' ? `<p>${t('autoD')}</p>` : ''}</div>`); for (const [k, n] of rows) { const l = el(`<label class="check"><input type="checkbox" data-f="auto${k}" ${this.s.auto[k] ? 'checked' : ''}> ${t(n)}</label>`); l.firstChild.onchange = e => { this.s.auto[k] = e.target.checked; }; c.append(l); } root.append(c); }
 
   // ---- path ----
-  sig_path(d) { const s = this.s; return [s.gen, d.region, s.routes[d.region], s.legacy.fork, s.legacy.feeder, s.sea, d.keepers, s.sky, s.trait, s.legacy.skies, s.legacy.temper, s.legacy.mild].join(); }
+  sig_path(d) { const s = this.s; return [s.gen, d.region, s.routes[d.region], s.legacy.fork, s.legacy.feeder, s.sea, d.keepers, s.sky, s.phase, s.trait, s.legacy.dawn, s.legacy.dusk, s.legacy.lamps, s.legacy.shade, s.legacy.skies, s.legacy.temper, s.legacy.mild].join(); }
   page_path(pg, d) {
     const s = this.s, root = pg.root, routes = REGIONS[d.region].routes;
     const top = el(`<div class="card"><h4>${esc(t('gen', petName(s.gen), s.gen))}</h4><div class="big"></div><div class="counts">${['walked', 'record', 'toSea'].map(k => `<div><b></b><span>${t(k)}</span></div>`).join('')}</div></div>`), way = top.querySelectorAll('.counts b'), who = TRAITS.find(x => x.id === s.trait), choose = routes && !s.legacy.fork && s.routes[d.region] == null;
@@ -214,6 +218,7 @@ export class UI {
     pg.live.push(s => { const n = x => Math.floor(x).toLocaleString(getLang() ? 'en' : 'it'); put(way[0], n(s.dist)); put(way[1], n(Math.max(s.record, s.dist))); put(way[2], n(Math.ceil(B.seaDistance - s.dist))); });
     pg.live.push((s, d) => put(top.children[1], s.sea ? t('resting') : `${fmt(d.speed * 3600)} ${t('perHour')}`));
     if (SKIES[s.sky]) { const n = E.skyOf(Date.now() + 864e5), now = new Date(); now.setUTCHours(24, 0, 0, 0); root.append(el(`<div class="card today"><h4>${t('sky')}: ${esc(pick(SKIES[s.sky].n))}</h4><p>${esc(pick(SKIES[s.sky].d))}</p><p class="effect">${skyText(s, s.sky)}</p><p>${t('skyNext', now.toLocaleTimeString(getLang() ? 'en' : 'it', { timeStyle: 'short' }), `${esc(pick(SKIES[n].n))}, ${skyText(s, n)}`)}</p></div>`)); }
+    if (s.phase) { const n = s.phase === 'day' ? 'night' : 'day', at = new Date(E.phaseEnd(Date.now())).toLocaleTimeString(getLang() ? 'en' : 'it', { timeStyle: 'short' }); root.append(el(`<div class="card today"><h4>${t('phase_' + s.phase)}</h4><p>${t('phaseD_' + s.phase)}</p><p class="effect">${phaseText(s, s.phase)}</p><p>${t('phaseNext', at, `${t('phase_' + n)}, ${phaseText(s, n)}`)}</p></div>`)); }
     if (routes && !choose) fork();
     if (!s.sea) { root.append(el(`<h3>${t('feed')}</h3>`)); const row = el(`<div class="row text"><div><h4></h4><p>${t('feedD')}</p></div></div>`), b = this.btn('', 'feed', () => E.feed(this.s) && 'buy'); row.append(b); root.append(row); const h = row.querySelector('h4');
       pg.live.push(s => { const c = E.feedCost(s); put(h, t('vigour', s.vigour)); this.setBtn(b, fmt(c, true), t('dew'), c <= s.dew); }); if (s.legacy.feeder) this.autoBox(root, ['feed', 'autoFeed']); }

@@ -2,15 +2,29 @@
 import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, ACHIEVEMENTS, SKIES, TRAITS, BEDS, FIRST_BEDS, PAIRS, DECOR } from './data.js';
 import { turning, turnTick, readTurn, DEEP_BALANCE } from './deep.js';
 
-export const SAVE_VERSION = 2;
-/** Legacy that version 1 of the save does not know. A game of that version would drop the levels and keep the memories spent. */
-const SINCE_2 = ['hedge', 'skies', 'temper', 'mild', 'band'];
+export const SAVE_VERSION = 3;
+/** Legacy by the first save version that knows it. An older game would drop the levels and keep the memories spent. */
+const SINCE = { 3: ['dawn', 'dusk', 'lamps', 'shade'], 2: ['hedge', 'skies', 'temper', 'mild', 'band'] };
 const SONG = Object.fromEntries(SONGS.map(s => [s.id, s]));
 const NODE = Object.fromEntries(LEGACY.map(s => [s.id, s]));
 /** Weather for a moment in time (UTC days). Every five days all five come up once, never the same twice in a row. */
 export function skyOf(ms) {
   const day = Math.floor(ms / 864e5), n = SKIES.length, at = ((day % n) + n) % n, order = k => { const a = SKIES.map((_, i) => i); let x = (k * 2654435761 >>> 0) || 1; for (let i = n - 1; i > 0; i--) { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; const j = x % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const block = Math.floor(day / n), now = order(block); if (now[0] === order(block - 1)[n - 1]) [now[0], now[1]] = [now[1], now[0]]; return now[at];
+}
+/** Day or night at an hour of the day, and at a moment in time by the clock and time zone of this device. */
+export const phaseAt = hour => (hour >= B.dayHour && hour < B.nightHour ? 'day' : 'night');
+export const phaseOf = ms => phaseAt(new Date(ms).getHours());
+/** When the present phase ends. */
+export function phaseEnd(ms) {
+  const x = new Date(ms), h = x.getHours();
+  if (h >= B.nightHour) x.setDate(x.getDate() + 1);
+  x.setHours(h >= B.dayHour && h < B.nightHour ? B.nightHour : B.dayHour, 0, 0, 0); return x.getTime();
+}
+/** How dark the scene is, from 0 to 1. Dawn and dusk take one hour, half before and half after the phase changes. */
+export function darkness(ms) {
+  const x = new Date(ms), h = x.getHours() + x.getMinutes() / 60 + x.getSeconds() / 3600, up = at => { const k = Math.min(1, Math.max(0, h - at + .5)); return k * k * (3 - 2 * k); };
+  return 1 - up(B.dayHour) + up(B.nightHour);
 }
 const NEAR = PRODUCERS.map(() => []); for (const [a, b] of BEDS) { NEAR[a][b] = true; NEAR[b][a] = true; }
 const TRAIT = Object.fromEntries(TRAITS.map(x => [x.id, x]));
@@ -29,7 +43,7 @@ export function newGame(now = Date.now()) {
     relics: [], ach: [], record: 0, pearls: 0, ended: false, ancestors: [],
     stats: { taps: 0, spirits: 0, dew: 0, time: 0 },
     auto: { garden: true, upgrades: true, feed: true }, spiritIn: 60, autoT: 0,
-    seen: {}, turn: null, shore: 0, sky: -1, // weather of the day, set from the clock
+    seen: {}, turn: null, shore: 0, sky: -1, phase: null, // weather of the day, and day or night: set from the clock
     trait: null, beds: [...FIRST_BEDS], deco: Object.fromEntries(DECOR.map(x => [x.id, 0])),
     band: { n: 0, at: 0, sent: {}, got: {}, no: [], d: 0, found: [], laid: 0, guests: [], lent: null, week: 0, walk: 0, prize: 0 }, // caravan: active friends and when we knew, last gift sent to and opened from each, refused requests
   };
@@ -53,6 +67,12 @@ const scaled = (fx, up, down = 1) => Object.fromEntries(Object.entries(fx).map((
 /** Effects of a pair of beds, of a weather and of a character, with the legacy that changes them. */
 export const pairFx = (s, p) => scaled(p.fx, 1 + B.hedgeStep * s.legacy.hedge);
 export const skyFx = (s, i = s.sky) => scaled(SKIES[i]?.fx ?? {}, 1 + B.skiesStep * s.legacy.skies);
+/** Day helps the pace and night helps the dew. With legacy, part of each also counts in the other. */
+export function phaseFx(s, phase = s.phase) {
+  if (!phase) return {};
+  const L = s.legacy, day = phase === 'day', speed = B.daySpeed * (1 + B.phaseStep * L.dawn) * (day ? 1 : B.crossStep * L.lamps), dew = B.nightDew * (1 + B.phaseStep * L.dusk) * (day ? B.crossStep * L.shade : 1);
+  return { ...(speed && { speed: 1 + speed }), ...(dew && { dew: 1 + dew }) };
+}
 export const traitFx = (s, x = TRAIT[s.trait]) => scaled(x?.fx ?? {}, 1 + B.temperStep * s.legacy.temper, 1 - B.mildStep * s.legacy.mild);
 /** Bonus of each active friend in the caravan. */
 export const bandDew = s => B.bandDew + B.bandStep * s.legacy.band;
@@ -78,7 +98,7 @@ export function derive(s) {
   const m = { dew: 1, speed: 1, story: 1, spirit: 1, memory: 1, tap: 1 };
   const apply = fx => { for (const k in fx) m[k] *= fx[k]; };
   for (const i of s.relics) apply(RELICS[i].fx);
-  apply(skyFx(s)); apply(traitFx(s));
+  apply(skyFx(s)); apply(phaseFx(s)); apply(traitFx(s));
   for (const p of helping(s)) apply(pairFx(s, p));
   const routes = REGIONS[region].routes;
   if (routes) {
@@ -124,7 +144,7 @@ export function derive(s) {
   };
 }
 
-const dayParts = (s, key) => [['trait', traitFx(s)[key] ?? 1], ['beds', helping(s).reduce((a, p) => a * (pairFx(s, p)[key] ?? 1), 1)], ['sky', skyFx(s)[key] ?? 1]];
+const dayParts = (s, key) => [['trait', traitFx(s)[key] ?? 1], ['beds', helping(s).reduce((a, p) => a * (pairFx(s, p)[key] ?? 1), 1)], ['sky', skyFx(s)[key] ?? 1], ['phase', phaseFx(s)[key] ?? 1]];
 function foundParts(s, key) {
   const region = regionAt(s.dist), routes = REGIONS[region].routes, of = list => list.reduce((a, x) => a * (x?.fx[key] ?? 1), 1);
   return [['relics', of(s.relics.map(i => RELICS[i]))], ['road', routes ? of(s.legacy.fork ? routes : [routes[s.routes[region]]]) : 1]];
@@ -389,25 +409,27 @@ export function advance(s, dt, on, slice = 1) {
   }
 }
 
+/** Weather, and day or night, for a moment in time. */
+export function setClock(s, ms) { s.sky = skyOf(ms); s.phase = phaseOf(ms); }
 /** Time away. Returns a summary, or null when it was too short to matter. */
 export function offline(s, now) {
   const away = Math.max(0, (now - s.last) / 1000);
   let clock = s.last; s.last = now;
-  if (away < 1) { s.sky = skyOf(now); return null; }
+  if (away < 1) { setClock(s, now); return null; }
   const used = Math.min(away, derive(s).offlineCap);
   const before = { dew: s.lifeDew, stories: s.stories, dist: s.dist }, events = [];
-  for (let left = used; left > 1e-9;) { // each day away has its own weather
-    s.sky = skyOf(clock); const step = Math.min(left, ((Math.floor(clock / 864e5) + 1) * 864e5 - clock) / 1000);
+  for (let left = used; left > 1e-9;) { // each day away has its own weather, and its own day and night
+    setClock(s, clock); const step = Math.min(left, (Math.min((Math.floor(clock / 864e5) + 1) * 864e5, phaseEnd(clock)) - clock) / 1000);
     advance(s, step, (k, v) => events.push([k, v]), Math.max(1, used / 6000)); clock += step * 1000; left -= step;
   }
-  s.sky = skyOf(now);
+  setClock(s, now);
   if (away < 60) return events.length ? { away, used, dew: 0, small: true, events } : null;
   return { away, used, dew: s.lifeDew - before.dew, stories: s.stories - before.stories, dist: s.dist - before.dist, events };
 }
 
 // ---- saves -------------------------------------------------------------
-/** Marked as version 2 only once it holds something version 1 would lose, so older games refuse it instead of damaging it. */
-export const serialize = s => JSON.stringify({ ...s, v: SINCE_2.some(id => s.legacy[id] > 0) ? 2 : 1 });
+/** Marked with the oldest version that knows all it holds, so older games refuse it instead of damaging it. */
+export const serialize = s => JSON.stringify({ ...s, v: [3, 2].find(v => SINCE[v].some(id => s.legacy[id] > 0)) ?? 1 });
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : d);
 /** Parse a save. Unknown or broken fields fall back to defaults; throws if it is not a save. */
 export function deserialize(text, now = Date.now()) {
