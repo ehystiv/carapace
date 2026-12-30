@@ -164,7 +164,7 @@ button[aria-disabled=true] { cursor: var(--cur-dry); }
 .item:last-child { border: 0; }
 .item b { font-size: 18px; } .item span { float: right; color: var(--accent); font-weight: 700; }
 .item p { font: italic 400 17px/1.3 Alegreya, serif; color: var(--soft); }
-.item.off b, .item.off p { opacity: .65; }
+.item.off b, .item.off p:not(.need) { opacity: .65; } .item .need { font-style: normal; }
 
 /* ---- movement ---- */
 .page.enter > * { animation: enter .42s cubic-bezier(.2, .8, .3, 1) both; }
@@ -312,7 +312,7 @@ dialog::backdrop { inset: 0 0 calc(100dvh - var(--h, 100dvh)); }
 .beds { position: relative; width: 100%; max-width: 370px; aspect-ratio: 350 / 300; margin: 4px auto; flex: none; } .beds svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .beds ellipse, .beds path { fill: var(--card); stroke: var(--line); stroke-width: 1.5; } .beds ellipse + ellipse { fill: color-mix(in oklab, var(--card) 88%, #9cc46a); } .beds ellipse + ellipse + ellipse { fill: color-mix(in oklab, var(--card) 78%, #9cc46a); } .beds line { stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
 .beds button { position: absolute; width: 16.5%; aspect-ratio: 1; min-width: 48px; transform: translate(-50%, -50%); border-radius: 50%; padding: 0; background: var(--bg); border: 2px solid var(--line); display: grid; place-items: center; } .beds img { width: 92%; height: 92%; display: block; pointer-events: none; }
-.beds button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent); } .beds .friend { border: 2px dashed var(--dew); box-shadow: 0 0 14px color-mix(in oklab, var(--dew) 50%, transparent); } .beds .dim img { filter: brightness(0) invert(1) opacity(.2); }
+.beds button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent); } .beds .friend { border: 2px dashed var(--dew); box-shadow: 0 0 14px color-mix(in oklab, var(--dew) 50%, transparent); } .beds .none img { filter: grayscale(1) opacity(.4); } .beds .dim img { filter: brightness(0) invert(1) opacity(.2); }
 .head + .note[role=status] { min-height: 2.7em; }
 @media (max-width: 900px) { .beds { max-width: 290px; } }
 .deco summary { display: flex; justify-content: space-between; align-items: center; min-height: 28px; list-style: none; } .deco summary::-webkit-details-marker { display: none; } .deco summary b::after { content: ''; display: inline-block; width: 8px; height: 8px; margin: 0 4px 3px 12px; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(45deg); } .deco[open] summary b::after { transform: rotate(-135deg) translate(-3px, -3px); }
