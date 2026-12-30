@@ -35,8 +35,12 @@ a, label, summary, select, input { cursor: var(--cur-pick); }
 button { cursor: var(--cur-pick); border: 0; background: none; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--dew); outline-offset: 2px; }
 
-/* --h: the true height of the screen, set by main.js in the installed iPhone app */
-#app { height: var(--h, 100dvh); display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
+/* The installed iPhone app opens one status bar too short, and nothing can be drawn below that line. iOS makes it as tall as the
+   screen only when the page itself is taller than the window. dvh follows the short window and vh does not, so the page needs vh. */
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; } }
+/* .short (main.js): the window is still too short. The strip takes the color of the panel and is itself the space for the Home indicator. */
+.short, .short body { background: var(--bg); }
+#app { height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
 #stage { position: relative; min-width: 0; overflow: hidden; }
 button[aria-disabled=true] { cursor: var(--cur-dry); }
 #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: var(--cur-paw); }
@@ -247,11 +251,11 @@ dialog a { color: var(--accent); }
 #floats { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #floats b { position: absolute; transform: translate(-50%, -50%); color: var(--dew); font-size: 21px; text-shadow: 0 1px 5px #100c18, 0 0 2px #100c18; animation: up 1.1s ease-out both; }
 @keyframes up { to { transform: translate(-50%, -110px); opacity: 0; } }
-#veil { position: fixed; inset: 0 0 calc(100dvh - var(--h, 100dvh)); background: #14111f; opacity: 0; pointer-events: none; transition: opacity 1.4s; display: grid; place-items: center; text-align: center; padding: 24px; }
+#veil { position: fixed; inset: 0; background: #14111f; opacity: 0; pointer-events: none; transition: opacity 1.4s; display: grid; place-items: center; text-align: center; padding: 24px; }
 #veil.on { opacity: 1; pointer-events: auto; }
 #veil h2 { font-size: 46px; } #veil p { font: italic 400 23px/1.4 Alegreya, serif; margin-top: 10px; }
 
-#caption { position: fixed; inset: auto 0 calc(100dvh - var(--h, 100dvh)); padding: 60px 24px calc(48px + env(safe-area-inset-bottom)); text-align: center; background: linear-gradient(transparent, rgb(16 12 24 / .72) 75%); display: grid; gap: 20px; justify-items: center; z-index: 5; }
+#caption { position: fixed; inset: auto 0 0; padding: 60px 24px calc(48px + env(safe-area-inset-bottom)); text-align: center; background: linear-gradient(transparent, rgb(16 12 24 / .72) 75%); display: grid; gap: 20px; justify-items: center; z-index: 5; }
 #caption p { font: italic 400 clamp(23px, 3vw, 32px)/1.35 Alegreya, serif; max-width: 26em; text-wrap: balance; animation: rise 1.2s both; }
 #caption b { display: block; font: 700 clamp(54px, 9vw, 92px)/1.1 Alegreya, serif; }
 #caption .buy { min-height: 50px; padding: 8px 26px; animation: rise 1s .9s both; }
@@ -264,7 +268,7 @@ dialog a { color: var(--accent); }
 
 /* ---- phones ---- */
 @media (max-width: 900px) and (orientation: portrait) {
-  #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: calc(var(--h, 100dvh) * .47) minmax(0, 1fr); }
+  #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 47dvh minmax(0, 1fr); }
   #hud { padding: calc(10px + env(safe-area-inset-top)) 14px 0; }
   .sky { font-size: 14px; margin-top: 4px; gap: 4px; } .sky svg { width: 15px; height: 15px; }
   .dew b { font-size: 34px; } .dew span, .coin { font-size: 15px; } .coins { gap: 12px; margin-top: 3px; }
@@ -278,6 +282,7 @@ dialog a { color: var(--accent); }
   #panel { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
   #hint { order: 1; min-height: 44px; padding: 7px 16px; font-size: 16px; line-height: 1.2; }
   #body { order: 2; } #tabs { order: 3; border: 0; border-top: 1px solid var(--line); padding: 0 4px env(safe-area-inset-bottom); }
+  .short #tabs { padding-bottom: 0; }
   #tabs button { min-height: 52px; border-bottom: 0; border-top: 3px solid transparent; margin: -1px 0 0; }
   .page { --top: 8px; --side: 10px; padding-bottom: 18px; }
   dialog.scene h2 { font-size: 40px; } dialog.scene .tale p { font-size: 20px; }
@@ -318,7 +323,6 @@ dialog a { color: var(--accent); }
   *, *::before, *::after { animation-duration: .01s !important; animation-delay: 0s !important; transition-duration: .01s !important; }
   #banner > div, .toast { animation: none; } #floats { display: none; } .spirit { animation: none; }
 }
-dialog::backdrop { inset: 0 0 calc(100dvh - var(--h, 100dvh)); }
 
 /* ---- character, beds, decorations ---- */
 .traits { display: grid; gap: 10px; margin-top: 14px; } .traits .card { text-align: left; width: 100%; } .traits .card:hover, .traits .card:focus-visible { outline: 2px solid var(--accent); }
