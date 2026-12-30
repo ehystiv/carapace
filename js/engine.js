@@ -1,10 +1,15 @@
 // Pure game rules: no DOM, no 3D. Used by the browser, the tests and the simulator.
-import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, ACHIEVEMENTS } from './data.js';
+import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, ACHIEVEMENTS, SKIES } from './data.js';
 import { turning, turnTick, readTurn, DEEP_BALANCE } from './deep.js';
 
 export const SAVE_VERSION = 1;
 const SONG = Object.fromEntries(SONGS.map(s => [s.id, s]));
 const NODE = Object.fromEntries(LEGACY.map(s => [s.id, s]));
+/** Weather for a moment in time (UTC days). Every five days all five come up once, never the same twice in a row. */
+export function skyOf(ms) {
+  const day = Math.floor(ms / 864e5), n = SKIES.length, at = ((day % n) + n) % n, order = k => { const a = SKIES.map((_, i) => i); let x = (k * 2654435761 >>> 0) || 1; for (let i = n - 1; i > 0; i--) { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; const j = x % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const block = Math.floor(day / n), now = order(block); if (now[0] === order(block - 1)[n - 1]) [now[0], now[1]] = [now[1], now[0]]; return now[at];
+}
 export const LAST_REGION = REGIONS.length - 1;
 
 const freshLife = () => ({
@@ -20,7 +25,7 @@ export function newGame(now = Date.now()) {
     relics: [], ach: [], record: 0, pearls: 0, ended: false, ancestors: [],
     stats: { taps: 0, spirits: 0, dew: 0, time: 0 },
     auto: { garden: true, upgrades: true, feed: true }, spiritIn: 60, autoT: 0,
-    seen: {}, turn: null, shore: 0,
+    seen: {}, turn: null, shore: 0, sky: -1, // weather of the day, set from the clock
     band: { n: 0, at: 0, sent: {}, got: {}, no: [], d: 0, found: [], laid: 0, guests: [], lent: null, week: 0, walk: 0, prize: 0 }, // caravan: active friends and when we knew, last gift sent to and opened from each, refused requests
   };
 }
@@ -42,6 +47,7 @@ export function derive(s) {
   const m = { dew: 1, speed: 1, story: 1, spirit: 1, memory: 1, tap: 1 };
   const apply = fx => { for (const k in fx) m[k] *= fx[k]; };
   for (const i of s.relics) apply(RELICS[i].fx);
+  if (SKIES[s.sky]) apply(SKIES[s.sky].fx);
   const routes = REGIONS[region].routes;
   if (routes) {
     if (L.fork) routes.forEach(r => apply(r.fx));
@@ -86,6 +92,7 @@ export function derive(s) {
   };
 }
 
+const skyPart = (s, key) => ['sky', SKIES[s.sky]?.fx[key] ?? 1];
 function foundParts(s, key) {
   const region = regionAt(s.dist), routes = REGIONS[region].routes, of = list => list.reduce((a, x) => a * (x?.fx[key] ?? 1), 1);
   return [['relics', of(s.relics.map(i => RELICS[i]))], ['road', routes ? of(s.legacy.fork ? routes : [routes[s.routes[region]]]) : 1]];
@@ -96,7 +103,7 @@ export function speedParts(s) {
   return [
     ['vigour', 1 + B.vigourStep * s.vigour], ['pearls', Math.pow(B.pearlSpeed, s.pearls)], ['legs', 1 + 0.14 * L.legs], ['trail', L.trail && s.dist < s.record / 2 ? 1 + 0.75 * L.trail : 1],
     ...foundParts(s, 'speed'), ['guides', 1 + B.guide * crew(s, 'guide') * (1 + SONG.work.step * s.songs.work)], ['pace', 1 + SONG.pace.step * s.songs.pace],
-    ['band', 1 + B.bandSpeed * s.band.n], ['wind', s.buffs.reduce((a, b) => a * (b.k === 'speed' ? b.m : 1), 1)],
+    skyPart(s, 'speed'), ['band', 1 + B.bandSpeed * s.band.n], ['wind', s.buffs.reduce((a, b) => a * (b.k === 'speed' ? b.m : 1), 1)],
   ];
 }
 /** What the permanent dew multiplier is made of: [name, factor]. Their product is `derive(s).mult.dew`. */
@@ -104,7 +111,7 @@ export function dewParts(s) {
   const L = s.legacy, found = foundParts(s, 'dew');
   return [
     ['memories', 1 + B.memoryPassive * s.memTotal], ['pearls', Math.pow(B.pearlDew, s.pearls)], ['roots', Math.pow(1.6, L.roots)],
-    ['feats', 1 + B.achievementDew * s.ach.length], ['shell', shellBonus(s)], ['band', 1 + B.bandDew * s.band.n], ...found,
+    ['feats', 1 + B.achievementDew * s.ach.length], ['shell', shellBonus(s)], skyPart(s, 'dew'), ['band', 1 + B.bandDew * s.band.n], ...found,
     ['gardeners', 1 + B.gardener * crew(s, 'gardener') * (1 + SONG.work.step * s.songs.work)], ['rain', Math.pow(SONG.rain.step, s.songs.rain)],
   ];
 }
@@ -353,11 +360,15 @@ export function advance(s, dt, on, slice = 1) {
 /** Time away. Returns a summary, or null when it was too short to matter. */
 export function offline(s, now) {
   const away = Math.max(0, (now - s.last) / 1000);
-  s.last = now;
-  if (away < 1) return null;
+  let clock = s.last; s.last = now;
+  if (away < 1) { s.sky = skyOf(now); return null; }
   const used = Math.min(away, derive(s).offlineCap);
   const before = { dew: s.lifeDew, stories: s.stories, dist: s.dist }, events = [];
-  advance(s, used, (k, v) => events.push([k, v]), Math.max(1, used / 6000));
+  for (let left = used; left > 1e-9;) { // each day away has its own weather
+    s.sky = skyOf(clock); const step = Math.min(left, ((Math.floor(clock / 864e5) + 1) * 864e5 - clock) / 1000);
+    advance(s, step, (k, v) => events.push([k, v]), Math.max(1, used / 6000)); clock += step * 1000; left -= step;
+  }
+  s.sky = skyOf(now);
   if (away < 60) return events.length ? { away, used, dew: 0, small: true, events } : null;
   return { away, used, dew: s.lifeDew - before.dew, stories: s.stories - before.stories, dist: s.dist - before.dist, events };
 }

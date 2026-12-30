@@ -118,5 +118,6 @@ export const keeper = (color, tool) => (cache['k' + tool] ??= (() => {
   if (tool === 0) a.push(part(cyl(.012, .012, .5, 4), W2, { p: [.19, .27, .04] }), part(box(.12, .03, .03), '#b9b6bd', { p: [.19, .52, .06] }));
   if (tool === 1) a.push(part(cyl(.012, .015, .62, 4), W2, { p: [.19, .31, .06] }), part(ico(.06), WARM, { p: [.19, .65, .06], glow: 1.8 }));
   if (tool === 2) a.push(part(box(.19, .02, .13), '#f3e6c8', { p: [0, .3, .2], r: [.5, 0, 0], glow: .15 }));
+  for (const g of a) g.attributes.leaf.array.fill(0); // a green coat is not a leaf: it must not sway in the wind
   return merge(a);
 })());

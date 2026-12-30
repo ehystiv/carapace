@@ -1,5 +1,5 @@
 // The interface. Pages are built once, then `refresh` only touches what changed.
-import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, BRANCHES, ROLES, ACHIEVEMENTS, TORTOISES } from './data.js';
+import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, BRANCHES, ROLES, ACHIEVEMENTS, TORTOISES, SKIES } from './data.js';
 import * as E from './engine.js';
 import { t, sub, getLang, pick, fmt, dur, mult, deep, DEEP } from './text.js';
 import { turning, turned, owed, owedRate, flow, plant, settle, LOVES, DEEP_BALANCE } from './deep.js';
@@ -11,6 +11,8 @@ const put = (n, s) => { if (n && n._t !== s) { n._t = s; n.textContent = s; } };
 const wide = (n, p) => { const v = p.toFixed(1) + '%'; if (n._w !== v) { n._w = v; n.style.width = v; } };
 export const petName = gen => pick(TORTOISES[(gen - 1) % TORTOISES.length]);
 export const fxText = fx => Object.entries(fx).map(([k, v]) => `${sub('fx', k)} ${mult(v)}`).join(', ');
+/** A small effect in words: Dew +5%. */
+export const skyText = i => Object.entries(SKIES[i].fx).map(([k, v]) => `${sub('fx', k)} +${Math.round((v - 1) * 100)}%`).join(', ');
 const plus = x => `+${fmt(x * 100, true)}%`, less = x => `−${Math.round((1 - x) * 100)}%`;
 /** Total effect of `n` levels, in words. */
 const TOTAL = {
@@ -30,6 +32,11 @@ const ICON = {
   pet: '<svg viewBox="0 0 34 24"><path d="M5 16a10 9 0 0 1 20 0z" fill="#8fae63"/><path d="M4 16h22l-1.500 2.500h-19z" fill="#6b5a4c"/><path d="M7 18h4v4.500H7zM19 18h4v4.500h-4zM24 15c1-5 7-5.500 7.500-2.500.300 2.500-3 3.500-6 4.500z" fill="#c9b98a"/><circle cx="28.800" cy="12.600" r=".9" fill="#1a1622"/></svg>',
 };
 
+const SKY_ICON = Object.fromEntries(Object.entries({
+  clear: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400"/>', mist: '<path d="M4 8h12M8 12h12M4 16h13"/>',
+  breeze: '<path d="M3 9h11a2.500 2.500 0 1 0-2.500-2.500M3 13h15a2.500 2.500 0 1 1-2.500 2.500M3 17h7"/>', stars: '<path d="M12 3.500l1.800 5.700 5.700 1.800-5.700 1.800L12 18.500l-1.800-5.700L4.500 11l5.700-1.800zM19 17v4M17 19h4"/>', seeds: '<path d="M12 21v-9M12 12 7 6M12 12l5-6M12 12V4M12 12 5.500 10M12 12l6.500-2"/>',
+}).map(([k, v]) => [k, `<svg viewBox="0 0 24 24">${v}</svg>`]));
+
 export class UI {
   constructor(game) { this.g = game; this.tab = 'garden'; this.pages = {}; this.build(); }
   get s() { return this.g.state; }
@@ -37,7 +44,7 @@ export class UI {
 
   build() {
     const g = this.g; this.wasBack = undefined;
-    this.big = null; $('#purse').innerHTML = `<div class="dew"><b></b><span></span></div><div class="coins"><div class="coin st" hidden><b></b> <span></span></div><div class="coin me" hidden><b></b> <span></span></div></div>`;
+    this.big = null; $('#purse').innerHTML = `<div class="dew"><b></b><span></span></div><div class="coins"><div class="coin st" hidden><b></b> <span></span></div><div class="coin me" hidden><b></b> <span></span></div></div><div class="sky" hidden></div>`;
     $('#tools').innerHTML = `<button class="round band" aria-label="${t('band')}" title="${t('band')}"${g.caravan ? '' : ' hidden'}>${ICON.band}</button><button class="round mute"></button><button class="round set" aria-label="${t('settings')}">${ICON.gear}</button>`;
     $('.band').onclick = () => g.caravan.open(); $('.set').onclick = () => g.settings(); $('.mute').onclick = () => { g.toggleMute(); this.mute(); }; this.mute();
     $('#tapzone').innerHTML = `<button class="gather">${t('collect')}<span></span></button><button class="spirit" hidden>${t('spirit')}</button>`;
@@ -61,6 +68,7 @@ export class UI {
     put($('.dew b'), fmt(s.dew, s.dew >= 100)); put($('.dew span'), `${t('dew')}, ${fmt(d.dps)}${t('perSec')}`);
     const st = $('.st'), me = $('.me'); st.hidden = !(s.stories > 0 || d.storyRate > 0); put(st.children[0], fmt(s.stories)); put(st.children[1], t('stories')); me.hidden = !s.memTotal; put(me.children[0], fmt(s.memories, true)); put(me.children[1], t('memories'));
     put($('.gather span'), `+${fmt(d.tap)}`);
+    const sky = $('.sky'), k = back || !SKIES[s.sky] ? -1 : s.sky; if (sky._k !== k) { sky._k = k; sky.hidden = k < 0; if (k >= 0) { sky.innerHTML = `${SKY_ICON[SKIES[k].id]}<b>${esc(pick(SKIES[k].n))}</b> <span>${skyText(k)}</span>`; } }
     if (this.wasBack !== back) { this.wasBack = back; $('.gather').firstChild.textContent = back ? deep(['pour']) : t('collect'); $('#tab-garden').textContent = back ? deep(['tab']) : t('garden'); $('.road').classList.toggle('back', back); force = true; }
     // road: equal steps between regions, because distances grow quickly
     const r = d.region, last = E.LAST_REGION, a = REGIONS[r].at, b = REGIONS[r + 1]?.at, p = (r + (b ? (s.dist - a) / (b - a) : 0)) / last * 100;
@@ -158,12 +166,13 @@ export class UI {
   autoBox(root, ...rows) { const c = el(`<div class="card"><h4>${t('auto')}</h4>${rows[0][0] === 'garden' ? `<p>${t('autoD')}</p>` : ''}</div>`); for (const [k, n] of rows) { const l = el(`<label class="check"><input type="checkbox" data-f="auto${k}" ${this.s.auto[k] ? 'checked' : ''}> ${t(n)}</label>`); l.firstChild.onchange = e => { this.s.auto[k] = e.target.checked; }; c.append(l); } root.append(c); }
 
   // ---- path ----
-  sig_path(d) { const s = this.s; return [s.gen, d.region, s.routes[d.region], s.legacy.fork, s.legacy.feeder, s.sea, d.keepers].join(); }
+  sig_path(d) { const s = this.s; return [s.gen, d.region, s.routes[d.region], s.legacy.fork, s.legacy.feeder, s.sea, d.keepers, s.sky].join(); }
   page_path(pg, d) {
     const s = this.s, root = pg.root, routes = REGIONS[d.region].routes;
     const top = el(`<div class="card"><h4>${esc(t('gen', petName(s.gen), s.gen))}</h4><div class="big"></div><div class="counts">${['walked', 'record', 'toSea'].map(k => `<div><b></b><span>${t(k)}</span></div>`).join('')}</div></div>`), way = top.querySelectorAll('.counts b'); root.append(top);
     pg.live.push(s => { const n = x => Math.floor(x).toLocaleString(getLang() ? 'en' : 'it'); put(way[0], n(s.dist)); put(way[1], n(Math.max(s.record, s.dist))); put(way[2], n(Math.ceil(B.seaDistance - s.dist))); });
     pg.live.push((s, d) => put(top.children[1], s.sea ? t('resting') : `${fmt(d.speed * 3600)} ${t('perHour')}`));
+    if (SKIES[s.sky]) { const n = E.skyOf(Date.now() + 864e5), now = new Date(); now.setUTCHours(24, 0, 0, 0); root.append(el(`<div class="card today"><h4>${t('sky')}: ${esc(pick(SKIES[s.sky].n))}</h4><p>${esc(pick(SKIES[s.sky].d))}</p><p class="effect">${skyText(s.sky)}</p><p>${t('skyNext', now.toLocaleTimeString(getLang() ? 'en' : 'it', { timeStyle: 'short' }), `${esc(pick(SKIES[n].n))}, ${skyText(n)}`)}</p></div>`)); }
     if (routes) {
       root.append(el(`<h3>${t('fork')}</h3>`), el(`<p class="note">${s.legacy.fork ? t('bothRoads') : s.routes[d.region] != null ? t('chosen') : t('forkD')}</p>`)); const two = el('<div class="two"></div>'); root.append(two);
       routes.forEach((r, i) => { const on = s.legacy.fork || s.routes[d.region] === i, c = el(`<div class="card ${on ? 'picked' : ''}"><h4>${esc(pick(r.n))}</h4><p>${esc(pick(r.d))}</p><p class="effect">${fxText(r.fx)}</p></div>`);

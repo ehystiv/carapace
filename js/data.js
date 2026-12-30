@@ -161,6 +161,14 @@ export const LEGACY = [
 ];
 export const BRANCHES = [['Giardino', 'Garden'], ['Cammino', 'Path'], ['Voci', 'Voices']];
 
+// Weather of the day, the same for everybody. Small on purpose.
+export const SKIES = [
+  { id: 'clear', fx: { story: 1.05 }, n: ['Cielo terso', 'Clear sky'], d: ['Oggi si vede lontano. Le storie vengono da sole.', 'You can see far today. Stories come by themselves.'] },
+  { id: 'mist', fx: { dew: 1.05 }, n: ['Nebbia leggera', 'Light mist'], d: ['L\'aria è umida e il giardino beve.', 'The air is damp and the garden drinks.'] },
+  { id: 'breeze', fx: { speed: 1.03 }, n: ['Brezza', 'Breeze'], d: ['Un po\' di vento alle spalle.', 'A little wind from behind.'] },
+  { id: 'stars', fx: { spirit: 1.1 }, n: ['Cielo stellato', 'Starry sky'], d: ['Con tante stelle, gli spiriti si avvicinano.', 'With so many stars, the spirits come closer.'] },
+  { id: 'seeds', fx: { tap: 1.1 }, n: ['Soffioni', 'Dandelions'], d: ['Semi leggeri nell\'aria. Ogni tocco raccoglie di più.', 'Light seeds in the air. Each tap gathers more.'] },
+];
 export const ROLES = [
   { id: 'gardener', n: ['Giardinieri', 'Gardeners'], e: ['Rugiada', 'Dew'] },
   { id: 'guide',    n: ['Guide', 'Guides'], e: ['Passo', 'Pace'] },

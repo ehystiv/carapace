@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
-import { BALANCE as B, REGIONS, RELICS, PRODUCERS, UPGRADES, LEGACY, SONGS, ACHIEVEMENTS } from '../js/data.js';
+import { BALANCE as B, REGIONS, RELICS, PRODUCERS, UPGRADES, LEGACY, SONGS, ACHIEVEMENTS, SKIES } from '../js/data.js';
 import { TEXT } from '../js/text.js';
 import { play } from '../tools/sim.mjs';
 
@@ -118,4 +118,19 @@ test('every kind keeps its worth: shares add up, and the first kinds still matte
   const s = E.newGame(0); Object.assign(s, { dist: 2500, record: 2500, own: [170, 150, 130, 120, 96, 81, 60, 30, 0, 0] }); const d = E.derive(s);
   near(d.rates.reduce((a, b) => a + b, 0), d.baseDps, 1e-9);
   d.rates.slice(0, 8).forEach((r, i) => assert.ok(r / d.baseDps > .05, `${i}: ${r / d.baseDps}`));
+});
+
+test('weather: same for a whole UTC day, all kinds in five days, never twice in a row', () => {
+  const D = 864e5; assert.equal(E.skyOf(100 * D), E.skyOf(101 * D - 1));
+  for (let k = 4000; k < 4040; k++) assert.equal(new Set([0, 1, 2, 3, 4].map(i => E.skyOf((k * 5 + i) * D))).size, SKIES.length);
+  for (let d = 20000; d < 20400; d++) assert.notEqual(E.skyOf(d * D), E.skyOf((d + 1) * D));
+});
+test('weather: small effects, shown in the lists of bonuses', () => {
+  for (const x of SKIES) for (const v of Object.values(x.fx)) assert.ok(v > 1 && v <= 1.1);
+  const s = E.newGame(0); s.own[0] = 20; for (let i = 0; i < SKIES.length; i++) { s.sky = i; const d = E.derive(s), p = l => l.reduce((a, [, v]) => a * v, 1); assert.ok(Math.abs(p(E.dewParts(s)) - d.mult.dew) < 1e-9); assert.ok(Math.abs(p(E.speedParts(s)) * B.speedBase - d.speed) < 1e-9); }
+});
+test('weather: each day away has its own', () => {
+  const D = 864e5, mist = SKIES.findIndex(x => x.id === 'mist'); let d = 20000; while (E.skyOf(d * D) !== mist) d++;
+  const run = from => { const s = E.newGame(from); s.own[0] = 10; E.offline(s, from + 4 * 36e5); return s; }, wet = run(d * D + 36e5), half = run(d * D - 2 * 36e5), dry = run((d - 1) * D + 36e5);
+  assert.ok(wet.stats.dew > half.stats.dew && half.stats.dew > dry.stats.dew); assert.equal(half.sky, mist);
 });

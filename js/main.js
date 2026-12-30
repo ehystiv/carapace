@@ -1,10 +1,10 @@
 // Wires rules, scene, sound, interface and storage together.
-import { BALANCE as B, REGIONS, RELICS, ACHIEVEMENTS } from './data.js';
+import { BALANCE as B, REGIONS, RELICS, ACHIEVEMENTS, SKIES } from './data.js';
 import * as E from './engine.js';
 import * as store from './store.js';
 import { t, sub, pick, fmt, dur, setLang, getLang, deep } from './text.js';
 import { turning, turned, beginTurn, owed, pour, DEEP_BALANCE } from './deep.js';
-import { UI, $, petName, fxText } from './ui.js';
+import { UI, $, petName, fxText, skyText } from './ui.js';
 import { Audio } from './audio.js';
 import { Cloud } from './cloud.js';
 import { Band, ACTIVE, cleanCode, weekOf, trip } from './friends.js';
@@ -147,6 +147,7 @@ function settings() {
       <div class="field"><span>${t('quality')}<small>${t('qNote')}</small></span><div class="seg"><button data-q="0" aria-pressed="${!low}">${t('qHigh')}</button><button data-q="1" aria-pressed="${low}">${t('qLow')}</button></div></div>
     </section>
     <section class="group" id="online" hidden></section>
+    <section class="group" id="app-install" hidden></section>
     <details class="group"><summary>${t('backup')}</summary><p class="note">${t('saveD')}</p><button class="buy second" data-a="export">${t('exportB')}</button>
       <textarea aria-label="${t('paste')}" placeholder="${t('paste')}" spellcheck="false"></textarea><button class="buy second" data-a="import">${t('importB')}</button><p class="status" role="status"></p></details>
     <details class="group"><summary>${t('wipe')}</summary><div class="field"><span>${t('reset')}<small>${t('resetD')}</small></span><button class="buy danger" data-a="reset">${t('wipeDo')}</button></div>
@@ -156,7 +157,7 @@ function settings() {
   d.querySelectorAll('[data-l]').forEach(b => { b.onclick = () => { game.setPref('lang', +b.dataset.l); setLang(prefs.lang); ui.build(); settings(); }; });
   d.querySelectorAll('[data-p]').forEach(i => { i.oninput = () => { game.setPref(i.dataset.p, +i.value); audio.start(); audio.levels(); ui.mute(); }; });
   d.querySelectorAll('[data-q]').forEach(b => { b.onclick = () => { game.setPref('low', b.dataset.q === '1'); save(); location.reload(); }; });
-  online();
+  online(); offerApp();
   d.querySelector('[data-a=export]').onclick = async () => { save(); const x = store.encode(game.state); box.value = x; try { await navigator.clipboard.writeText(x); say(t('copied')); } catch { box.select(); say(t('copyFail')); } };
   d.querySelector('[data-a=import]').onclick = () => { try { swap(store.decode(box.value)); say(t('imported')); } catch { say(t('importBad')); } };
   d.querySelector('[data-a=reset]').onclick = async () => { const v = await ui.dialog(`<h2>${t('reset')}</h2><p>${t('resetQ')}</p>${cloud.user ? `<p>${t('resetOnline')}</p>` : ''}<div class="actions"><button class="plain" data-v="">${t('cancel')}</button><button class="buy" data-v="yes">${t('resetYes')}</button></div>`); if (v === 'yes') { store.wipe(); swap(E.newGame()); await intro(); } };
@@ -252,11 +253,11 @@ function loop(now) {
     const wall = Date.now(), gone = (wall - s.last) / 1000;
     if (gone > 5) comeBack(catchUp(s, wall)); // the tab slept
     else if (gone < 0) s.last = wall;
-    else { s.last = wall; E.advance(s, gone, on); if (!game.spiritHere && !s.sea && (s.spiritIn -= gone) <= 0 && (s.own[0] >= 5 || turning(s))) { game.spiritHere = true; if (stage) stage.showSpirit(B.spiritLife); else setTimeout(() => { if (game.spiritHere) { game.spiritHere = false; nextSpirit(); } }, B.spiritLife * 1000); audio.play('find'); ui.refresh(); } }
+    else { s.last = wall; const sky = E.skyOf(wall); if (sky !== s.sky) { s.sky = sky; if (!turning(s)) ui.toast(t('skyNew', pick(SKIES[sky].n)), `${pick(SKIES[sky].d)} ${skyText(sky)}.`); } E.advance(s, gone, on); if (!game.spiritHere && !s.sea && (s.spiritIn -= gone) <= 0 && (s.own[0] >= 5 || turning(s))) { game.spiritHere = true; if (stage) stage.showSpirit(B.spiritLife); else setTimeout(() => { if (game.spiritHere) { game.spiritHere = false; nextSpirit(); } }, B.spiritLife * 1000); audio.play('find'); ui.refresh(); } }
     if (!$('#dialog').open) { if (queue.length) queue.shift()(); else if (homePending) { const v = homePending; homePending = 0; save(); homecoming(v); } else if (seaPending) { seaPending = false; save(); ending(); } }
   }
   const d = E.derive(s);
-  stage?.frame(dt, { pace: Math.min(1, Math.log10(1 + d.speed * 3600 / 27) / 2) * (d.buffSpeed > 1 ? 1.3 : 1), resting: s.sea && !awake, rain: started && !fading && d.buffDew > 1, wind: started && !fading && d.buffSpeed > 1 }); if (document.visibilityState === 'visible' && ms < 500) stage?.adapt(ms);
+  stage?.frame(dt, { pace: Math.min(1, Math.log10(1 + d.speed * 3600 / 27) / 2) * (d.buffSpeed > 1 ? 1.3 : 1), resting: s.sea && !awake, rain: started && !fading && d.buffDew > 1, wind: started && !fading && d.buffSpeed > 1, sky: turning(s) ? null : SKIES[s.sky]?.id }); if (document.visibilityState === 'visible' && ms < 500) stage?.adapt(ms);
   ui.count();
   if ((uiClock += dt) > .2) { uiClock = 0; ui.refresh(); }
   if ((dressClock += dt) > 1) { dressClock = 0; dress(); if (started && !fading) lookAround(); }
@@ -264,7 +265,20 @@ function loop(now) {
   if (started && !fading) { cloud.tick(dt); band.tick(dt); }
 }
 
-document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (h && started) { save(); if (!frozen) cloud.hide(); } else if (started && !frozen) { cloud.show(game.state.last); band.wake(); } audio.sleep(h); });
+// ---- the installed app -----------------------------------------------------
+let renewed = false; // a newer version took over: use it the next time the game comes back into view
+if (import.meta.url.includes('?v=') && 'serviceWorker' in navigator) {
+  const sw = navigator.serviceWorker, had = !!sw.controller; sw.addEventListener('controllerchange', () => { renewed = had; });
+  sw.register('./sw.js', { updateViaCache: 'none' }).then(r => document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); }), e => console.warn('offline copy:', e.message));
+}
+/** Settings: the way to install, when this browser has one. */
+function offerApp() {
+  const o = $('#app-install'); if (!o || matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), ask = window.installer; if (!ios && !ask) return;
+  o.hidden = false; o.innerHTML = `<h3>${t('app')}</h3><p class="note">${t('appD')}</p>` + (ask ? `<button class="buy">${t('appDo')}</button>` : ['appIos', 'appIos2', 'appIos3'].map(k => `<p>${t(k)}</p>`).join(''));
+  if (ask) o.querySelector('button').onclick = async () => { save(); ask.prompt(); const r = await ask.userChoice; window.installer = null; if (r.outcome === 'accepted') o.hidden = true; else o.querySelector('button').disabled = true; };
+}
+document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (!h && renewed && started && !frozen && !fading && !$('#dialog').open) { save(); return location.reload(); } if (h && started) { save(); if (!frozen) cloud.hide(); } else if (started && !frozen) { cloud.show(game.state.last); band.wake(); } audio.sleep(h); });
 addEventListener('pagehide', () => { if (started) save(); });
 for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => audio.wake(), { capture: true, passive: true });
 // A pinch by mistake must not zoom the page. If it is already zoomed, let the person zoom back out.
@@ -277,6 +291,6 @@ ui.build();
 await openScene();
 requestAnimationFrame(loop);
 if (loaded.damaged) ui.toast(t('save'), t('broken'));
-if (loaded.fresh) { await intro(); game.state.last = Date.now(); game.state.created = Date.now(); } else comeBack(catchUp(game.state, Date.now()));
+if (loaded.fresh) { await intro(); game.state.last = Date.now(); game.state.created = Date.now(); game.state.sky = E.skyOf(Date.now()); } else comeBack(catchUp(game.state, Date.now()));
 started = true; lonely();
 cloud.start(found); invited();

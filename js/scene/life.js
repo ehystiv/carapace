@@ -135,6 +135,19 @@ export class Rain {
   }
 }
 
+/** A few butterflies around the garden on clear days. */
+export class Butterflies {
+  constructor(scene, n = 6) {
+    const wing = z => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([.2, 0, 0, -.2, 0, 0, .26, 0, z * .42, -.2, 0, 0, -.24, 0, z * .34, .26, 0, z * .42], 3)); g.computeVertexNormals(); return g; }, L = wing(1), R = wing(-1);
+    this.root = new T.Group(); this.root.visible = false; scene.add(this.root); this.k = 0;
+    this.list = Array.from({ length: n }, (_, i) => { const m = new T.MeshBasicMaterial({ color: ['#ffd98a', '#f7f1e4', '#8fd0e6', '#f0a07a'][i % 4], side: T.DoubleSide }), g = new T.Group(), a = new T.Mesh(L, m), b = new T.Mesh(R, m); g.add(a, b); this.root.add(g); return { g, a, b, w: i * 2.1, r: 5.5 + i % 3 * 1.8, s: i % 2 ? 1 : -1 }; });
+  }
+  update(dt, t, on) {
+    this.k += (on - this.k) * Math.min(1, dt); this.root.visible = this.k > .02; if (!this.root.visible) return;
+    for (const b of this.list) { const a = t * .28 * b.s + b.w, y = 7.2 + Math.sin(t * .7 + b.w * 3) * 1.6 + Math.sin(t * 3.1 + b.w) * .25; b.g.position.set(Math.cos(a) * b.r + Math.sin(t * 1.1 + b.w) * .8, y, Math.sin(a) * b.r); b.g.rotation.y = -a - (b.s > 0 ? Math.PI / 2 : -Math.PI / 2); const f = Math.abs(Math.sin(t * 9 + b.w)) * 1.25; b.a.rotation.x = -f; b.b.rotation.x = f; b.g.scale.setScalar(.62 * this.k); }
+  }
+}
+
 /** Wind: long ribbons with a curl, and leaves carried along. `gust` goes from 0 to 1. */
 const LEAVES = [['#d8c7c4', '#a5938f'], ['#e8a860', '#c26f43'], ['#9fc27c', '#d9d27a'], ['#b9d070', '#ffd7ea'], ['#e0a35c', '#c98a4a'], ['#ffffff', '#cfe0f2'], ['#9fe0ff', '#cdb0ff'], ['#ffe1ea', '#ffffff'], ['#9fae5c', '#ffd2a0']];
 export class Wind {

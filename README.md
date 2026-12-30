@@ -52,6 +52,10 @@ La carovana (`js/friends.js`, `js/caravan.js`) usa lo stesso accesso. Gli amici 
 
 > **Attenzione:** `js/deep.js` e `tests/deep.test.mjs` rovinano una sorpresa. Gioca prima di leggerli.
 
+## App installabile
+
+`manifest.webmanifest` e `sw.js` permettono di installare il gioco e di aprirlo senza rete. `tools/build.mjs` scrive in `sw.js` la versione e l'elenco dei file. In locale la copia senza rete è spenta.
+
 ## Struttura
 
 | File | Contenuto |
