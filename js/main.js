@@ -275,6 +275,12 @@ function loop(now) {
 }
 
 // ---- the installed app -----------------------------------------------------
+/** The installed iPhone app measures the page without the status bar and leaves an empty strip at the bottom. Use the screen itself. */
+function fill() {
+  const up = innerHeight >= innerWidth, a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height), w = up ? a : b, h = up ? b : a, gap = h - innerHeight;
+  const on = navigator.standalone === true && innerWidth === w && gap > 0 && gap < 100; document.documentElement.style[on ? 'setProperty' : 'removeProperty']('--h', h + 'px');
+}
+fill(); addEventListener('resize', fill);
 let renewed = false; // a newer version took over: use it the next time the game comes back into view
 if (import.meta.url.includes('?v=') && 'serviceWorker' in navigator) {
   const sw = navigator.serviceWorker, had = !!sw.controller; sw.addEventListener('controllerchange', () => { renewed = had; });
