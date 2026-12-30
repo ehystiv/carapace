@@ -1,6 +1,6 @@
 // The caravan window: friends, requests and gifts. The data comes from friends.js.
 import { BALANCE as B, REGIONS, DECOR } from './data.js';
-import { regionAt, stagesAt, LAST_REGION, canLend, lend, tripPrize, birthHue } from './engine.js';
+import { regionAt, stagesAt, LAST_REGION, bandDew, canLend, lend, tripPrize, birthHue } from './engine.js';
 import { turning } from './deep.js';
 import { t, sub, fmt, dur, getLang } from './text.js';
 import { $, el } from './ui.js';
@@ -43,20 +43,20 @@ export class Caravan {
   fill() {
     const o = $('#band'); if (!o || this.busy) return; const { cloud, band, invite } = this.app, b = band;
     const s = this.app.ui.s, g = s.band;
-    const key = JSON.stringify([!!cloud.user, cloud.linked, b.status, b.card?.name, b.friends, b.gifts, b.asks, b.today(), invite, this.naming, this.adding, this.picked, this.host, getLang(), this.laying, b.old, b.traces, g.guests.map(x => [x.name, Math.ceil(x.t / 60)]), g.lent && Math.ceil(g.lent.t / 60), g.week, Math.floor(g.walk), g.prize, g.laid, canLend(s), s.sea, s.gen]);
+    const key = JSON.stringify([!!cloud.user, cloud.linked, b.status, b.card?.name, b.friends, b.gifts, b.asks, b.today(), invite, this.naming, this.adding, this.picked, this.host, getLang(), this.laying, b.old, b.traces, g.guests.map(x => [x.name, Math.ceil(x.t / 60)]), g.lent && Math.ceil(g.lent.t / 60), g.week, Math.floor(g.walk), g.prize, g.laid, canLend(s), s.sea, s.gen, s.legacy.band]);
     if (key === this.key || (this.key && o.contains(document.activeElement) && document.activeElement.value)) return; this.key = key;
     o.replaceChildren(); let box; const group = title => { box = el(`<section class="group">${title ? `<h3>${title}</h3>` : ''}</section>`); o.append(box); }; group();
     const add = html => { const n = el(html); box.append(n); return n; }, p = (x, c = '') => add(`<p class="${c}">${x}</p>`);
     const button = (box, text, f, c = 'buy') => { const n = el(`<button class="${c}">${text}</button>`); n.onclick = f; box.append(n); return n; };
     if (!cloud.user) {
-      p(t(invite ? 'bandCalled' : 'bandWhat', B.bandDew * 100, B.bandMost)); p(t('bandNeed'), 'note');
+      p(t(invite ? 'bandCalled' : 'bandWhat', Math.round(bandDew(s) * 100), B.bandMost)); p(t('bandNeed'), 'note');
       if (cloud.status !== 'wait') button(box, t('onIn'), () => this.app.signIn()); return;
     }
     if (b.status === 'closed') return void p(t('bandClosed'));
     if (b.status === 'error') { p(t('bandFail')); button(box, t('bandAgain'), () => this.run(() => b.again())); return; }
     if (b.status === 'wait') return void p(t('bandWait'), 'note');
     if (!b.card || this.naming) {
-      if (!b.card) p(t(invite ? 'bandCalled' : 'bandWhat', B.bandDew * 100, B.bandMost));
+      if (!b.card) p(t(invite ? 'bandCalled' : 'bandWhat', Math.round(bandDew(s) * 100), B.bandMost));
       const f = add(`<form class="ask"><label>${t('bandName')}<input maxlength="16" autocomplete="off" spellcheck="false" required></label><button class="buy">${t(b.card ? 'bandKeep' : 'bandStart')}</button></form>`), i = f.querySelector('input'); i.value = b.card?.name ?? '';
       p(t('bandSee'), 'note'); f.onsubmit = e => { e.preventDefault(); const n = cleanName(i.value); if (!n) return; i.blur(); this.run(async () => { await b.open(n); this.naming = false; }); }; return;
     }
@@ -67,7 +67,7 @@ export class Caravan {
       if (!why) card.append(el(`<p>${t('bandSee')}</p>`)); const a = add('<div class="pair"></div>');
       if (!why) button(a, t('bandJoinDo'), () => this.run(async () => { await b.join(h.uid); off(); }, t('bandAsked', h.name))); button(a, t(why ? 'ok' : 'bandNo'), () => { off(); this.changed(); }, why ? 'buy' : 'buy second'); return;
     }
-    const k = Math.min(B.bandMost, activeCount(b.friends, b.now())); add(`<p class="big">${t('bandNow', Math.round(k * B.bandDew * 100))}</p>`); p(t('bandRule', B.bandDew * 100, B.bandMost), 'note');
+    const k = Math.min(B.bandMost, activeCount(b.friends, b.now())); add(`<p class="big">${t('bandNow', Math.round(k * bandDew(s) * 100))}</p>`); p(t('bandRule', Math.round(bandDew(s) * 100), B.bandMost), 'note');
     if (g.guests.length) p(t('guestHere', g.guests.map(x => `<b class="n"></b> (${dur(Math.ceil(x.t / 60) * 60)})`).join(', '))).querySelectorAll('.n').forEach((n, i) => { n.textContent = g.guests[i].name; });
     if (g.lent) p(t('guestAway', '<b class="n"></b>', dur(Math.ceil(g.lent.t / 60) * 60))).querySelector('.n').textContent = g.lent.name;
     if (b.old) p(t('bandLater'), 'note');

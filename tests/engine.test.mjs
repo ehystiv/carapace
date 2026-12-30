@@ -158,3 +158,18 @@ test('decorations: feats open them, they give nothing, a broken save falls back'
   for (const k of DECOR) k.items.forEach((x, i) => assert.ok(i ? FEATS[x.a] : x.a == null));
   const r = JSON.parse(E.serialize(s)); assert.equal(E.deserialize(JSON.stringify(r)).deco.head, 1); r.deco = { head: 'x', neck: 2, rim: -1 }; r.beds = [1, 1, 2]; r.trait = 'nope'; const b = E.deserialize(JSON.stringify(r)); assert.deepEqual(Object.values(b.deco), [0, 0, 0, 0, 0]); assert.equal(b.trait, null); assert.equal(new Set(b.beds).size, 10);
 });
+
+const NEW = ['hedge', 'skies', 'temper', 'mild', 'band'], LAID = [0, 7, 1, 9, 5, 2, 4, 8, 6, 3];
+test('legacy for pairs, weather, character and caravan: stated size at the top, lists of bonuses stay exact', () => {
+  const s = E.newGame(0); s.own = s.own.map(() => 20); s.beds = [...LAID]; s.band.n = 5; const none = { ...s.legacy };
+  for (const id of NEW) s.legacy[id] = LEGACY.find(x => x.id === id).max;
+  near(E.pairFx(s, PAIRS[0]).dew, 1.09); near(E.skyFx(s, SKIES.findIndex(x => x.id === 'mist')).dew, 1.2); near(E.bandDew(s) * 5, .4); near(E.bandSpeed(s) * 5, .4);
+  const of = id => E.traitFx(s, TRAITS.find(x => x.id === id)); near(of('wise').memory, 1.21); near(of('wise').speed, .98); near(of('stubborn').dew, .75);
+  for (let i = 0; i < SKIES.length; i++) for (const x of TRAITS) { s.sky = i; s.trait = x.id; const d = E.derive(s); near(product(E.dewParts(s)) / d.mult.dew, 1, 1e-9); near(product(E.speedParts(s)) * B.speedBase / d.speed, 1, 1e-9); }
+  s.legacy = none; for (const x of TRAITS) near(Object.values(E.traitFx(s, x))[0], Object.values(x.fx)[0]); near(E.bandDew(s), B.bandDew);
+});
+test('save: old games load with the new legacy at 0, and only a save that uses it is closed to older versions', () => {
+  const s = E.newGame(0), old = JSON.parse(E.serialize(s)); assert.equal(old.v, 1); for (const id of NEW) delete old.legacy[id];
+  const c = E.deserialize(JSON.stringify(old)); for (const id of NEW) assert.equal(c.legacy[id], 0);
+  for (const id of NEW) { const x = E.newGame(0); x.legacy[id] = 1; assert.equal(JSON.parse(E.serialize(x)).v, 2); assert.deepEqual(E.deserialize(E.serialize(x), 0), x); }
+});

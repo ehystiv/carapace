@@ -127,7 +127,7 @@ async function askHatch() {
 }
 /** An heir shows her character: the player picks one of three. */
 async function askTrait() {
-  const s = game.state, v = await ui.dialog(`<h2>${t('traitT', petName(s.gen))}</h2><p class="note">${t('traitD')}</p><div class="traits">${E.traitsFor(s).map(x => `<button class="card" data-v="${x.id}">${traitHtml(x)}</button>`).join('')}</div>`, '', { sticky: true });
+  const s = game.state, v = await ui.dialog(`<h2>${t('traitT', petName(s.gen))}</h2><p class="note">${t('traitD')}</p><div class="traits">${E.traitsFor(s).map(x => `<button class="card" data-v="${x.id}">${traitHtml(s, x)}</button>`).join('')}</div>`, '', { sticky: true });
   if (game.state !== s || !E.chooseTrait(s, v)) return; cloud.touch(); audio.play('find'); dress(); if (stage) stage.pet.happy = 2; save(); ui.refresh(true);
 }
 /** One caption at a time, over the bare scene. */
@@ -288,7 +288,7 @@ function loop(now) {
     const wall = Date.now(), gone = (wall - s.last) / 1000;
     if (gone > 5) comeBack(catchUp(s, wall)); // the tab slept
     else if (gone < 0) s.last = wall;
-    else { s.last = wall; const sky = E.skyOf(wall); if (sky !== s.sky) { s.sky = sky; if (!turning(s)) ui.toast(t('skyNew', pick(SKIES[sky].n)), `${pick(SKIES[sky].d)} ${skyText(sky)}.`); } E.advance(s, gone, on); if (!game.spiritHere && !s.sea && (s.spiritIn -= gone) <= 0 && (s.own[0] >= 5 || turning(s))) { game.spiritHere = true; if (stage) stage.showSpirit(B.spiritLife); else setTimeout(() => { if (game.spiritHere) { game.spiritHere = false; nextSpirit(); } }, B.spiritLife * 1000); audio.play('find'); ui.refresh(); } }
+    else { s.last = wall; const sky = E.skyOf(wall); if (sky !== s.sky) { s.sky = sky; if (!turning(s)) ui.toast(t('skyNew', pick(SKIES[sky].n)), `${pick(SKIES[sky].d)} ${skyText(s, sky)}.`); } E.advance(s, gone, on); if (!game.spiritHere && !s.sea && (s.spiritIn -= gone) <= 0 && (s.own[0] >= 5 || turning(s))) { game.spiritHere = true; if (stage) stage.showSpirit(B.spiritLife); else setTimeout(() => { if (game.spiritHere) { game.spiritHere = false; nextSpirit(); } }, B.spiritLife * 1000); audio.play('find'); ui.refresh(); } }
     if (!$('#dialog').open) { if (queue.length) queue.shift()(); else if (homePending) { const v = homePending; homePending = 0; save(); homecoming(v); } else if (seaPending) { seaPending = false; save(); ending(); } else if (E.needsTrait(s)) askTrait(); }
   }
   const d = E.derive(s);
