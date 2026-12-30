@@ -54,3 +54,20 @@ test('pets: every animal has a model that fits in the room kept free for it', ()
     assert.ok(r <= ROOM && top <= TALL && low > -.05, `${id}: ${r.toFixed(3)} wide, ${low.toFixed(3)} to ${top.toFixed(3)} high`); assert.ok(gait(id).rate);
   }
 });
+
+const LEG = ['tame', 'herd', 'door'], top = s => { for (const id of LEG) s.legacy[id] = LEGACY.find(x => x.id === id).max; return s; };
+test('legacy for pets: stated effects and price, lists of bonuses stay exact', () => {
+  const s = late(); s.memories = 1000; E.buyLegacy(s, 'fire'); const had = s.memories; for (const id of LEG) while (E.buyLegacy(s, id)); assert.equal(had - s.memories, 98); assert.equal(E.petHours(s), 6); near(E.herdDew(s), 1 + .03 * PETS.length);
+  const plain = E.derive(top(late())); for (const x of PETS) {
+    const q = top(late(x.id)), d = E.derive(q); near(prod(E.dewParts(q)), d.mult.dew); near(prod(E.speedParts(q)) * B.speedBase, d.speed); near(d.rates.reduce((a, b) => a + b, 0), d.baseDps);
+    if (x.k == null) near(Object.values(E.petFx(q))[0] - 1, (Object.values(x.fx)[0] - 1) * 2.5); else { near(d.shell - plain.shell, B.unitDew * 1.25 * q.own[x.k]); near(d.raw[x.k] / plain.raw[x.k], d.shell / plain.shell * 1.125); }
+  }
+  const few = late(); few.legacy.herd = 1; few.ach = []; few.pets = ['moth']; near(E.herdDew(few), 1.01);
+});
+test('legacy for pets: an open door shortens the wait, also one that has begun', () => {
+  const s = late(); E.choosePet(s, 'crab', NOW); assert.ok(!E.choosePet(s, 'crow', NOW + 7 * 36e5)); s.legacy.door = 3; assert.ok(E.choosePet(s, 'crow', NOW + 7 * 36e5)); assert.ok(!E.choosePet(s, 'crab', NOW + 12 * 36e5));
+});
+test('legacy for pets: a save that uses it is closed to older versions', () => {
+  const old = JSON.parse(E.serialize(E.newGame(NOW))); assert.equal(old.v, 1); for (const id of LEG) delete old.legacy[id]; const c = E.deserialize(JSON.stringify(old), NOW); for (const id of LEG) assert.equal(c.legacy[id], 0);
+  for (const id of LEG) { const x = E.newGame(NOW); x.legacy[id] = 1; x.legacy.dawn = 1; assert.equal(JSON.parse(E.serialize(x)).v, 4); assert.deepEqual(E.deserialize(E.serialize(x), NOW), x); }
+});

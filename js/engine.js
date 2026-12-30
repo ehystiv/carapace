@@ -2,9 +2,9 @@
 import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, ACHIEVEMENTS, SKIES, TRAITS, BEDS, FIRST_BEDS, PAIRS, DECOR, PETS } from './data.js';
 import { turning, turnTick, readTurn, DEEP_BALANCE } from './deep.js';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 /** Legacy by the first save version that knows it. An older game would drop the levels and keep the memories spent. */
-const SINCE = { 3: ['dawn', 'dusk', 'lamps', 'shade'], 2: ['hedge', 'skies', 'temper', 'mild', 'band'] };
+const SINCE = { 4: ['tame', 'herd', 'door'], 3: ['dawn', 'dusk', 'lamps', 'shade'], 2: ['hedge', 'skies', 'temper', 'mild', 'band'] };
 const SONG = Object.fromEntries(SONGS.map(s => [s.id, s]));
 const NODE = Object.fromEntries(LEGACY.map(s => [s.id, s]));
 /** Weather for a moment in time (UTC days). Every five days all five come up once, never the same twice in a row. */
@@ -62,8 +62,11 @@ export const stagesAt = dist => { const r = regionAt(dist), a = REGIONS[r].at, b
 /** Keepers at work in a role. A guest sent by a friend helps in all three. */
 export const crew = (s, role) => s.roles[role] + s.band.guests.length;
 /** How much each thing of a kind counts for the whole garden: more with the pet that looks after it. */
-const unitWeight = (s, i) => (PET[s.pet]?.k === i ? 1 + B.petUnit : 1);
-const kindBonus = (s, i) => (PET[s.pet]?.k === i ? B.petKind : 1);
+const petPower = s => 1 + B.tameStep * s.legacy.tame;
+export const petUnit = s => 1 + B.petUnit * petPower(s);
+export const petKind = s => 1 + (B.petKind - 1) * petPower(s);
+const unitWeight = (s, i) => (PET[s.pet]?.k === i ? petUnit(s) : 1);
+const kindBonus = (s, i) => (PET[s.pet]?.k === i ? petKind(s) : 1);
 export const shellBonus = s => 1 + B.unitDew * s.own.reduce((a, n, i) => a + n * unitWeight(s, i), 0);
 /** Which pairs of kinds stand side by side, with something growing in both beds. */
 export const helping = s => PAIRS.filter(p => s.own[p.k[0]] > 0 && s.own[p.k[1]] > 0 && NEAR[s.beds.indexOf(p.k[0])][s.beds.indexOf(p.k[1])]);
@@ -82,9 +85,15 @@ export const traitFx = (s, x = TRAIT[s.trait]) => scaled(x?.fx ?? {}, 1 + B.temp
 // ---- pets: one at a time, kept from life to life ----
 export const petOpen = (s, x) => (x.a != null ? s.ach.includes(x.a) : s.pets.includes(x.id));
 /** General effects of the pet. One that looks after a kind works through `kindBonus` and `unitWeight` instead. */
-export const petFx = s => { const x = PET[s.pet]; return !x?.fx || (x.night && s.phase !== 'night') ? {} : x.fx; };
+export const petFx = s => { const x = PET[s.pet]; return !x?.fx || (x.night && s.phase !== 'night') ? {} : petPlain(s, x); };
+/** The same for any general pet, at any hour. Lower costs are a good side too, so both directions grow. */
+export const petPlain = (s, x) => scaled(x.fx, petPower(s), petPower(s));
+/** Dew from all the pets that have come, with legacy. */
+export const herdDew = s => (s.legacy.herd ? 1 + B.herdStep * s.legacy.herd * PETS.filter(x => petOpen(s, x)).length : 1);
+/** Hours between two changes. */
+export const petHours = s => B.petHours - B.doorStep * s.legacy.door;
 /** Seconds before the pet can change. The first choice is free. */
-export const petWait = (s, now = Date.now()) => (s.pet ? Math.max(0, Math.min(B.petHours * 3600, s.petAt / 1000 + B.petHours * 3600 - now / 1000)) : 0);
+export const petWait = (s, now = Date.now()) => (s.pet ? Math.max(0, Math.min(petHours(s) * 3600, s.petAt / 1000 + petHours(s) * 3600 - now / 1000)) : 0);
 export function choosePet(s, id, now = Date.now()) {
   if (!PET[id] || s.pet === id || !petOpen(s, PET[id]) || petWait(s, now) > 0) return false;
   s.pet = id; s.petAt = now; return true;
@@ -126,7 +135,7 @@ export function derive(s) {
 
   const shell = shellBonus(s); // every thing on the shell helps all the others
   m.dew *= shell * Math.pow(SONG.rain.step, s.songs.rain) * Math.pow(1.6, L.roots) * gardeners
-    * (1 + B.memoryPassive * s.memTotal) * (1 + B.achievementDew * s.ach.length) * Math.pow(B.pearlDew, s.pearls);
+    * (1 + B.memoryPassive * s.memTotal) * (1 + B.achievementDew * s.ach.length) * Math.pow(B.pearlDew, s.pearls) * herdDew(s);
   m.dew *= 1 + bandDew(s) * s.band.n; m.speed *= 1 + bandSpeed(s) * s.band.n;
   m.speed *= (1 + SONG.pace.step * s.songs.pace) * (1 + 0.14 * L.legs) * guides * Math.pow(B.pearlSpeed, s.pearls);
   if (L.trail && s.dist < s.record / 2) m.speed *= 1 + 0.75 * L.trail;
@@ -178,7 +187,7 @@ export function dewParts(s) {
   const L = s.legacy, found = foundParts(s, 'dew');
   return [
     ['memories', 1 + B.memoryPassive * s.memTotal], ['pearls', Math.pow(B.pearlDew, s.pearls)], ['roots', Math.pow(1.6, L.roots)],
-    ['feats', 1 + B.achievementDew * s.ach.length], ['shell', shellBonus(s)], ...dayParts(s, 'dew'), ['band', 1 + bandDew(s) * s.band.n], ...found,
+    ['herd', herdDew(s)], ['feats', 1 + B.achievementDew * s.ach.length], ['shell', shellBonus(s)], ...dayParts(s, 'dew'), ['band', 1 + bandDew(s) * s.band.n], ...found,
     ['gardeners', 1 + B.gardener * crew(s, 'gardener') * (1 + SONG.work.step * s.songs.work)], ['rain', Math.pow(SONG.rain.step, s.songs.rain)],
   ];
 }
@@ -445,7 +454,7 @@ export function offline(s, now) {
 
 // ---- saves -------------------------------------------------------------
 /** Marked with the oldest version that knows all it holds, so older games refuse it instead of damaging it. */
-export const serialize = s => JSON.stringify({ ...s, v: [3, 2].find(v => SINCE[v].some(id => s.legacy[id] > 0)) ?? 1 });
+export const serialize = s => JSON.stringify({ ...s, v: [4, 3, 2].find(v => SINCE[v].some(id => s.legacy[id] > 0)) ?? 1 });
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : d);
 /** Parse a save. Unknown or broken fields fall back to defaults; throws if it is not a save. */
 export function deserialize(text, now = Date.now()) {

@@ -79,7 +79,7 @@ function tide() { // what the land looks like, and how high the water stands
 function dress(animate = true) { if (!stage) return; if (!fading) tide(); stage.wear(outfit(game.state), animate && started && !fading); stage.setGarden(game.state.own, animate, game.state.beds); stage.setKeepers(game.state.roles, turning(game.state) ? 0 : game.state.band.guests.length, game.state.pet); }
 const nextSpirit = () => { game.state.spiritIn = (B.spiritMin + Math.random() * (B.spiritMax - B.spiritMin)) / E.derive(game.state).mult.spirit; };
 
-const newPet = x => ui.toast(t('petCame', pick(x.n)), `${petText(x)}. ${t('petGo')}`);
+const newPet = x => ui.toast(t('petCame', pick(x.n)), `${petText(game.state, x)}. ${t('petGo')}`);
 // ---- what the rules report -----------------------------------------------
 function on(k, v) {
   if (k === 'region') { look(); if (v < E.LAST_REGION) { ui.banner(ui.place(v), turned(game.state) ? deep(['places', v, 'd']) : pick(REGIONS[v].d)); ui.toast(t('keepers'), t('newKeeper')); } audio.play('find'); stage?.celebrate(); }

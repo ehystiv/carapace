@@ -51,7 +51,7 @@ function spend(s) {
 
 const PRIORITY = ['fire', 'roots', 'legs', 'voice', 'hands', 'feeder', 'trail', 'sleep', 'seeds', 'fodder', 'recall', 'prune', 'graft', 'kin', 'fork'];
 // The simulated person never moves beds, has no weather, no character and no friends, so these would be memories wasted.
-const UNUSED = ['hedge', 'skies', 'temper', 'mild', 'band'];
+const UNUSED = ['hedge', 'skies', 'temper', 'mild', 'band', 'door'];
 function spendMemories(s) {
   for (;;) {
     const open = LEGACY.filter(l => !UNUSED.includes(l.id) && E.legacyOpen(s, l.id) && s.legacy[l.id] < l.max)

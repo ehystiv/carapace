@@ -33,6 +33,7 @@ export const BALANCE = {
   hedgeStep: 0.5, skiesStep: 1, temperStep: 0.25, mildStep: 0.25, bandStep: 0.01, // legacy: how much each level strengthens pairs, weather, character and caravan
   dayHour: 7, nightHour: 19, daySpeed: 0.04, nightDew: 0.2, phaseStep: 1, crossStep: 0.25, // day and night by the player's clock: when each starts, what it gives, legacy per level for its own phase and for the other one
   petHours: 24, petOwn: 100, petKind: 1.05, petUnit: 0.5, // pets: hours between two changes; things of one kind that bring its animal, what it adds to their dew, and to what each of them gives the whole garden
+  tameStep: 0.5, doorStep: 6, herdStep: 0.01, // legacy for the pets, per level: stronger effects, hours less between two changes, dew for each pet that has come
   autoShare: 0.5, autoFeedShare: 0.12,
 };
 
@@ -170,6 +171,9 @@ export const LEGACY = [
   { id: 'temper', b: 2, max: 3,  cost: 8,  growth: 2.2,  req: ['fire', 1], n: ['Carattere forte', 'Strong character'], e: ['Pregio del carattere +25% per livello', 'Good side of the character +25% per level'] },
   { id: 'mild',   b: 2, max: 2,  cost: 12, growth: 2.5,  req: ['temper', 1], n: ['Difetti lievi', 'Milder flaws'], e: ['Difetto del carattere −25% per livello', 'Flaw of the character −25% per level'] },
   { id: 'band',   b: 2, max: 3,  cost: 6,  growth: 2,    req: ['fire', 1], n: ['Carovana unita', 'Close caravan'], e: ['Serve almeno un amico attivo nella carovana. Ogni amico attivo dà +1% in più a rugiada e passo per livello', 'Needs at least one active friend in the caravan. Each active friend gives +1% more dew and pace per level'] },
+  { id: 'tame',   b: 2, max: 3,  cost: 5,  growth: 2,    req: ['fire', 1], n: ['Cuccia calda', 'Warm nest'], e: ['Bonus del pet attivo +50% per livello', 'Bonus of the active pet +50% per level'] },
+  { id: 'herd',   b: 2, max: 3,  cost: 5,  growth: 2,    req: ['tame', 1], n: ['Famiglia numerosa', 'Big family'], e: ['Rugiada +1% per ogni pet sbloccato, per livello. Vale anche per i pet non attivi', 'Dew +1% for each unlocked pet, per level. Pets that are not active count too'] },
+  { id: 'door',   b: 2, max: 3,  cost: 4,  growth: 2,    req: ['tame', 1], n: ['Porta aperta', 'Open door'], e: ['Puoi cambiare pet 6 ore prima, per livello', 'You can change your pet 6 hours sooner, per level'] },
 ];
 export const BRANCHES = [['Giardino', 'Garden'], ['Cammino', 'Path'], ['Voci', 'Voices']];
 
