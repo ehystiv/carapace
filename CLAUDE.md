@@ -1,0 +1,68 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Carapace is a 3D idle game for the browser: plain ES modules, no framework, no dependencies to install. `README.md` is in Italian; code, comments and commit messages are in English.
+
+## Commands
+
+Node 22 is required. There is no lint, no type check and no build step for development.
+
+```sh
+npm start                                  # http://localhost:8080 (PORT=... to change it)
+npm test                                   # all tests (node --test)
+node --test tests/engine.test.mjs          # one file
+node --test --test-name-pattern='weather' tests/engine.test.mjs   # tests by name
+npm run sim                                # pacing of the three simulated players
+npm run sim -- keen --verbose              # one profile (casual, regular, keen) with a log
+node tools/build.mjs /tmp/site abc123      # the published copy: <folder> <version, only \w>
+```
+
+A push to `main` runs the tests and publishes to https://carapace.ehystiv.dev (`.github/workflows/pages.yml`). The workflow does not run on pull requests, so run `npm test` before opening one.
+
+## Surprises
+
+`js/deep.js`, `js/deep-text.js` and `tests/deep.test.mjs` hold a hidden part of the game. Do not describe it in the README, pull requests or other public text. `deep-text.js` is encoded on purpose; edit it through JSON:
+
+```sh
+node tools/pack.mjs out /tmp/deep.json     # unpack, then edit the JSON
+node tools/pack.mjs in /tmp/deep.json      # write js/deep-text.js again
+```
+
+## Architecture
+
+**Rules are separate from everything else.** `js/engine.js` has no DOM and no 3D, because the browser, the tests and `tools/sim.mjs` all run it. The game is one plain state object `s` (`newGame()`), changed in place by functions that take `s` first. Actions return a falsy value when they are not allowed.
+
+- `derive(s)` computes every multiplier and rate from the state. Nothing derived is stored. `dewParts` and `speedParts` list the same bonuses for the interface, and tests check that their products match `derive`. A new bonus goes in both places.
+- `tick` cuts a time step exactly at region borders, relics and ends of buffs, so one long tick equals many short ones. `advance` adds automatic buying, and `offline` replays time away day by day, because weather changes each UTC day.
+- The engine reports events through an `on(type, value)` callback. `on` in `js/main.js` turns them into toasts, sounds and animations.
+
+**Content and numbers live in `js/data.js`.** The arrays are also identifiers: saves store beds, relics, feats, routes and decorations by index, so reordering or inserting shifts what old saves mean. Append instead. Relics must also stay sorted by distance (`at`). After a change to numbers, run `npm run sim`; a test also limits the length of the journey. The simulator does not play beds, weather, characters or friends, so it cannot judge bonuses of those systems.
+
+**Texts are `[italian, english]` pairs**, in `js/data.js` for content and `js/text.js` for the interface (`t`, `sub`, `pick`). Tests check that both languages exist and that some texts quote the real numbers from `BALANCE`.
+
+**`js/main.js` wires the parts together**: the frame loop, dialogs, saving, and the callbacks given to `Cloud`, `Copies`, `Band` and `Caravan`. `js/ui.js` builds a page again only when its `sig_<tab>` signature changes; other values update through `page.live`. If a new piece of state changes the structure of a page, add it to that signature. In the console, `carapace.game`, `carapace.engine` and `carapace.stage` are available.
+
+**The scene (`js/scene/`) only draws the state.** `main.js` imports it dynamically, and the game continues without it when WebGL fails, so `stage` can be null. All models come from code: `kit.js` has the primitives and materials, `models.js` the things on the shell, `stage.js` places them and `paths.js` finds free ground for the keepers. `tests/garden.test.mjs` checks with real geometry that big things do not touch and that keepers walk around them. Run it after any change to a model, size or position.
+
+### Saves
+
+`serialize` and `deserialize` are at the end of `engine.js`. `deserialize` copies known fields one by one, so a new field in `newGame()` is lost on reload until it is read there too. Broken fields fall back to defaults.
+
+An older copy of the game silently drops legacy levels that it does not know and keeps the memories spent. For this reason a save is written as version 2 only when it holds an upgrade listed in `SINCE_2`; older games then refuse it. Do the same for any future legacy upgrade.
+
+### Online save and caravan
+
+Both are optional and use one Google sign-in. Firebase Auth loads on demand from `vendor/`; Firestore is called through its REST API with `fetch`.
+
+- `js/cloud.js`: one document per player, `saves/{uid}`. `decide()` chooses between push, pull and fork. On a fork the online game wins without a question, and the local game becomes a spare copy. Two games are never added together.
+- `js/copies.js`: the last 5 spare copies, in localStorage and in `copies/{uid}`.
+- `js/friends.js`: data of the caravan (`cards`, `codes`, `inbox`). `js/caravan.js` is its interface.
+
+`firestore.rules` limits the exact fields of each document. The owner publishes it by hand in the Firebase console, so a change to it must be published before the merge that needs it: say so at the top of the pull request. The code must also continue to work with the older rules, which answer 403 (see `Band.show` and `Copies.exchange`).
+
+For local tests against the Firebase emulators, add `emulator: { auth, firestore, token }` to `js/cloud-config.js`, and do not commit it.
+
+### Published copy and offline use
+
+`tools/build.mjs` adds `?v=<version>` to local imports and to the files in `index.html`, and fills placeholders by exact text: `BUILD = 'dev'` in `main.js` and `VERSION = 'dev', FILES = []` in `sw.js`. Keep those texts as they are. `main.js` and `sw.js` use the version to refuse a mix of old and new files. The service worker registers only in the published copy, so test offline use on a build served with `node tools/serve.mjs <folder>`. A new file or folder at the root must be added to the list in `build.mjs`.
