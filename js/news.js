@@ -1,6 +1,10 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'refrains', date: '2026-12-30', n: ['I canti hanno i ritornelli', 'Songs have refrains'], d: [
+    ['Ogni 5 livelli un canto dà un bonus in più: foraggio meno caro, passo, storie, spiriti o un nuovo custode.', 'Every 5 levels a song gives an extra bonus: cheaper fodder, pace, stories, spirits or a new keeper.'],
+    ['Vale subito anche per i canti che hai già imparato.', 'It counts right away for the songs you have already learned.'],
+  ] },
   { id: 'legacy-pets', date: '2026-12-30', n: ['Eredità per i pet', 'Legacy for the pets'], d: [
     ['Tre nuovi potenziamenti: il pet attivo aiuta di più, ogni pet sbloccato dà rugiada, e puoi cambiare pet più spesso.', 'Three new upgrades: the active pet helps more, every unlocked pet gives dew, and you can change your pet more often.'],
     ['I pet delle piante ora spiegano meglio il loro bonus.', 'The pets of the plants now explain their bonus better.'],

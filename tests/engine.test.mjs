@@ -100,6 +100,17 @@ test('the pace bonus list adds up to the real pace', () => {
   for (const fork of [0, 1]) REGIONS.forEach((r, i) => { for (const c of [undefined, 0, 1]) { s.legacy.fork = fork; s.dist = r.at; if (r.routes && c != null) s.routes[i] = c; else delete s.routes[i]; near(B.speedBase * E.speedParts(s).reduce((a, x) => a * x[1], 1), E.derive(s).speed); } });
 });
 
+test('refrains: every five levels a song gives its extra bonus, and the texts quote the real numbers', () => {
+  const at = (id, n) => { const s = E.newGame(0); s.vigour = 5; s.roles.teller = 1; s.songs[id] = n; return { s, d: E.derive(s) }; }, plain = E.derive(E.newGame(0));
+  for (const x of SONGS) { assert.deepEqual([0, 4, 5, 9, 10].map(n => E.refrains(at(x.id, n).s, x.id)), [0, 0, 1, 1, 2]); assert.ok(x.r.length === 2 && x.r.every(Boolean), x.id); }
+  assert.equal(E.feedCost(at('rain', 4).s), E.feedCost(at('rain', 0).s)); near(E.feedCost(at('rain', 10).s) / E.feedCost(at('rain', 0).s), B.refrainFodder ** 2);
+  near(at('pace', 10).d.mult.speed / plain.mult.speed, 1.7 * (1 + 2 * B.refrainPace)); near(at('work', 5).d.mult.story / plain.mult.story, B.refrainStory);
+  near(at('hands', 5).d.mult.spirit / plain.mult.spirit, 1 + B.refrainSpirit); assert.equal(at('build', 4).d.keepers, plain.keepers); assert.equal(at('build', 10).d.keepers, plain.keepers + 2 * B.refrainKeepers);
+  const r = Object.fromEntries(SONGS.map(x => [x.id, x.r[1]]));
+  assert.match(r.rain, new RegExp(`−${Math.round((1 - B.refrainFodder) * 100)}%`)); assert.match(r.pace, new RegExp(`\\+${B.refrainPace * 100}%`)); assert.match(r.work, new RegExp(`×${B.refrainStory}`)); assert.match(r.hands, new RegExp(`\\+${B.refrainSpirit * 100}%`)); assert.match(r.build, new RegExp(`\\+${B.refrainKeepers} `));
+  const s = at('build', 5).s; s.roles.guide = 1; assert.equal(E.freeKeepers(E.deserialize(E.serialize(s))), 0); assert.equal(JSON.parse(E.serialize(s)).v, 1); // the extra keeper survives a reload, and the save stays readable by older games
+});
+
 test('automatic buying helps: it never falls behind a careful hourly visit', () => {
   assert.equal(B.autoShare, .5); // quoted in autoD
   const run = (dist, roots, auto) => {

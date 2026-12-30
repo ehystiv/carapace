@@ -16,7 +16,7 @@ function rnd(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483
 function spend(s) {
   // stories, routes, keepers
   for (let k = 0; k < 50; k++) {
-    const next = SONGS.map(x => x.id).filter(id => id !== 'hands').sort((a, b) => E.songCost(s, a) - E.songCost(s, b))[0];
+    const next = SONGS.map(x => x.id).sort((a, b) => E.songCost(s, a) - E.songCost(s, b))[0];
     if (!E.buySong(s, next)) break;
   }
   const region = E.regionAt(s.dist);
