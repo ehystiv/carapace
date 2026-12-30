@@ -1,6 +1,10 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'legacy-pets', date: '2026-12-30', n: ['Eredità per i pet', 'Legacy for the pets'], d: [
+    ['Tre nuovi potenziamenti: il pet attivo aiuta di più, ogni pet sbloccato dà rugiada, e puoi cambiare pet più spesso.', 'Three new upgrades: the active pet helps more, every unlocked pet gives dew, and you can change your pet more often.'],
+    ['I pet delle piante ora spiegano meglio il loro bonus.', 'The pets of the plants now explain their bonus better.'],
+  ] },
   { id: 'pets', date: '2026-12-30', n: ['Arrivano i pet', 'Pets are here'], d: [
     ['Nel Diario scegli un animale che cammina sul guscio e dà un piccolo bonus. Sono 18, uno alla volta.', 'In the Diary you choose an animal that walks on the shell and gives a small bonus. There are 18, one at a time.'],
     ['Otto arrivano con le imprese. Gli altri dieci arrivano quando hai 100 unità di una pianta, e aiutano quella pianta.', 'Eight come with feats. The other ten come when you have 100 units of a plant, and they help that plant.'],
