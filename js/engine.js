@@ -116,6 +116,10 @@ export function chooseTrait(s, id) { if (!needsTrait(s) || !traitsFor(s).some(t 
 export const birthHue = gen => (.08 + (gen - 1) * .137) % 1;
 export const decorOpen = (s, x) => x.a == null || s.ach.includes(x.a);
 export function decorate(s, id, i) { const k = DECOR.find(x => x.id === id); if (!k?.items[i] || !decorOpen(s, k.items[i])) return false; s.deco[id] = i; return true; }
+/** Refrains reached by a song in this life. They follow from its level, so the save does not hold them. */
+export const refrains = (s, id) => Math.floor(s.songs[id] / B.refrainEvery);
+/** The walking song: its levels, times its refrains. */
+const paceSong = s => (1 + SONG.pace.step * s.songs.pace) * (1 + B.refrainPace * refrains(s, 'pace'));
 /** All multipliers that follow from the current state. */
 export function derive(s) {
   const L = s.legacy, region = regionAt(s.dist);
@@ -137,11 +141,11 @@ export function derive(s) {
   m.dew *= shell * Math.pow(SONG.rain.step, s.songs.rain) * Math.pow(1.6, L.roots) * gardeners
     * (1 + B.memoryPassive * s.memTotal) * (1 + B.achievementDew * s.ach.length) * Math.pow(B.pearlDew, s.pearls) * herdDew(s);
   m.dew *= 1 + bandDew(s) * s.band.n; m.speed *= 1 + bandSpeed(s) * s.band.n;
-  m.speed *= (1 + SONG.pace.step * s.songs.pace) * (1 + 0.14 * L.legs) * guides * Math.pow(B.pearlSpeed, s.pearls);
+  m.speed *= paceSong(s) * (1 + 0.14 * L.legs) * guides * Math.pow(B.pearlSpeed, s.pearls);
   if (L.trail && s.dist < s.record / 2) m.speed *= 1 + 0.75 * L.trail;
-  m.story *= Math.pow(1.5, L.voice);
+  m.story *= Math.pow(1.5, L.voice) * Math.pow(B.refrainStory, refrains(s, 'work'));
   m.memory *= 1 + 0.1 * L.recall;
-  m.spirit *= 1 + 0.25 * L.kin;
+  m.spirit *= (1 + 0.25 * L.kin) * (1 + B.refrainSpirit * refrains(s, 'hands'));
   let buffDew = 1, buffSpeed = 1;
   for (const b of s.buffs) { if (b.k === 'dew') buffDew *= b.m; else buffSpeed *= b.m; }
 
@@ -163,7 +167,7 @@ export function derive(s) {
     tap: (B.tapBase + dps * (B.tapShare + 0.01 * handLvl)) * m.tap,
     gift: (1 + 0.2 * handLvl) * m.spirit,
     costMult: Math.pow(SONG.build.step, s.songs.build) * Math.pow(0.8, L.prune) * m.cost,
-    keepers: 1 + region + L.fire,
+    keepers: 1 + region + L.fire + B.refrainKeepers * refrains(s, 'build'),
     offlineCap: (turning(s) ? DEEP_BALANCE.awayHours : B.offlineHours + 4 * L.sleep) * 3600,
   };
 }
@@ -178,7 +182,7 @@ export function speedParts(s) {
   const L = s.legacy;
   return [
     ['vigour', 1 + B.vigourStep * s.vigour], ['pearls', Math.pow(B.pearlSpeed, s.pearls)], ['legs', 1 + 0.14 * L.legs], ['trail', L.trail && s.dist < s.record / 2 ? 1 + 0.75 * L.trail : 1],
-    ...foundParts(s, 'speed'), ['guides', 1 + B.guide * crew(s, 'guide') * (1 + SONG.work.step * s.songs.work)], ['pace', 1 + SONG.pace.step * s.songs.pace],
+    ...foundParts(s, 'speed'), ['guides', 1 + B.guide * crew(s, 'guide') * (1 + SONG.work.step * s.songs.work)], ['pace', paceSong(s)],
     ...dayParts(s, 'speed'), ['band', 1 + bandSpeed(s) * s.band.n], ['wind', s.buffs.reduce((a, b) => a * (b.k === 'speed' ? b.m : 1), 1)],
   ];
 }
@@ -209,7 +213,7 @@ export function toNextMilestone(s, i) {
   return next ? next - s.own[i] : 1;
 }
 export const upgradeCost = (s, u, d = derive(s)) => u.cost * d.costMult;
-export const feedCost = s => B.feedBase * Math.pow(B.feedGrowth, s.vigour) * Math.pow(0.4, s.legacy.fodder);
+export const feedCost = s => B.feedBase * Math.pow(B.feedGrowth, s.vigour) * Math.pow(0.4, s.legacy.fodder) * Math.pow(B.refrainFodder, refrains(s, 'rain'));
 export const songCost = (s, id) => SONG[id].cost * Math.pow(SONG[id].growth, s.songs[id]);
 export const legacyCost = (s, id) => Math.ceil(NODE[id].cost * Math.pow(NODE[id].growth, s.legacy[id]));
 

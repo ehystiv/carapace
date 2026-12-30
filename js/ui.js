@@ -245,8 +245,8 @@ export class UI {
   sig_songs(d) { return [this.s.gen, d.storyRate > 0].join(); }
   page_songs(pg, d) {
     pg.root.append(el(`<h3>${t('songs')}</h3>`), el(`<p class="note">${d.storyRate > 0 ? t('songsD') : t('noTeller')}</p>`));
-    for (const x of SONGS) { const row = el(`<div class="row text"><div><h4>${esc(pick(x.n))}<em></em></h4><p>${esc(pick(x.e))}</p><p class="effect"></p></div></div>`), b = this.btn('story', 's' + x.id, () => E.buySong(this.s, x.id) && 'song'), em = row.querySelector('em'), sum = row.querySelector('.effect'); row.append(b); pg.root.append(row);
-      pg.live.push((s, d) => { const c = E.songCost(s, x.id), left = c - s.stories; const lv = s.songs[x.id]; put(em, String(lv)); sum.hidden = !lv; put(sum, lv ? t('now', TOTAL[x.id](lv)) : ''); this.setBtn(b, fmt(c), left > 0 && d.storyRate > 0 ? dur(left / d.storyRate) : t('stories'), left <= 0); }); }
+    for (const x of SONGS) { const row = el(`<div class="row text"><div><h4>${esc(pick(x.n))}<em></em></h4><p>${esc(pick(x.e))}</p><p class="effect"></p><p class="refrain"></p></div></div>`), b = this.btn('story', 's' + x.id, () => { if (!E.buySong(this.s, x.id)) return false; if (this.s.songs[x.id] % B.refrainEvery === 0) this.toast(t('refrainNew', pick(x.n)), t('refrain', B.refrainEvery, pick(x.r))); return 'song'; }), em = row.querySelector('em'), sum = row.querySelector('.effect'), ref = row.querySelector('.refrain'); row.append(b); pg.root.append(row);
+      pg.live.push((s, d) => { const c = E.songCost(s, x.id), left = c - s.stories; const lv = s.songs[x.id]; put(em, String(lv)); sum.hidden = !lv; put(sum, lv ? t('now', TOTAL[x.id](lv)) : ''); const n = E.refrains(s, x.id); put(ref, `${t('refrain', B.refrainEvery, pick(x.r))} ${t('refrainAt', n, (n + 1) * B.refrainEvery)}`); this.setBtn(b, fmt(c), left > 0 && d.storyRate > 0 ? dur(left / d.storyRate) : t('stories'), left <= 0); }); }
   }
   // ---- legacy ----
   sig_legacy(d) { const s = this.s; return [s.gen, E.canHatch(s), s.sea, Object.values(s.legacy)].join(); }

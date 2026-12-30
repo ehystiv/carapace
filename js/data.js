@@ -34,6 +34,7 @@ export const BALANCE = {
   dayHour: 7, nightHour: 19, daySpeed: 0.04, nightDew: 0.2, phaseStep: 1, crossStep: 0.25, // day and night by the player's clock: when each starts, what it gives, legacy per level for its own phase and for the other one
   petHours: 24, petOwn: 100, petKind: 1.05, petUnit: 0.5, // pets: hours between two changes; things of one kind that bring its animal, what it adds to their dew, and to what each of them gives the whole garden
   tameStep: 0.5, doorStep: 6, herdStep: 0.01, // legacy for the pets, per level: stronger effects, hours less between two changes, dew for each pet that has come
+  refrainEvery: 5, refrainFodder: 0.4, refrainPace: 0.1, refrainStory: 1.25, refrainSpirit: 0.25, refrainKeepers: 1, // songs: levels between two refrains, and what each refrain of rain, pace, work, hands and build gives
   autoShare: 0.5, autoFeedShare: 0.12,
 };
 
@@ -137,12 +138,13 @@ export const RELICS = [
   { at: 66000, fx: { speed: 1.1 },  n: ['Remo spezzato', 'Broken oar'], d: ['Qualcuno è arrivato. Qualcuno è tornato indietro a dirlo.', 'Someone made it. Someone came back to tell.'] },
 ];
 
+// Songs last one life. `r` is the refrain: an extra bonus every `refrainEvery` levels.
 export const SONGS = [
-  { id: 'rain',  cost: 20, growth: 2.2,  step: 1.35, n: ['Canto della pioggia', 'Rain song'],    e: ['Rugiada ×1,35 per livello', 'Dew ×1.35 per level'] },
-  { id: 'pace',  cost: 40, growth: 2.4,  step: 0.07, n: ['Canto del passo', 'Walking song'],     e: ['Passo +7% per livello', 'Pace +7% per level'] },
-  { id: 'work',  cost: 60, growth: 2.6,  step: 0.12, n: ['Canto del lavoro', 'Working song'],    e: ['Lavoro dei custodi +12% per livello', 'Keepers\' work +12% per level'] },
-  { id: 'hands', cost: 25, growth: 2.1,  step: 1,    n: ['Canto delle mani', 'Hand song'],       e: ['Per livello: ogni tocco +1% della rugiada al secondo, doni degli spiriti +20%', 'Per level: each tap +1% of your dew per second, spirit gifts +20%'] },
-  { id: 'build', cost: 90, growth: 2.7,  step: 0.92, n: ['Canto dei costruttori', 'Builders\' song'], e: ['Costi del giardino −8% per livello', 'Garden costs −8% per level'] },
+  { id: 'rain',  cost: 20, growth: 2.2,  step: 1.35, n: ['Canto della pioggia', 'Rain song'],    e: ['Rugiada ×1,35 per livello', 'Dew ×1.35 per level'], r: ['costo del foraggio −60%', 'fodder cost −60%'] },
+  { id: 'pace',  cost: 40, growth: 2.4,  step: 0.07, n: ['Canto del passo', 'Walking song'],     e: ['Passo +7% per livello', 'Pace +7% per level'], r: ['passo +10%', 'pace +10%'] },
+  { id: 'work',  cost: 60, growth: 2.6,  step: 0.12, n: ['Canto del lavoro', 'Working song'],    e: ['Lavoro dei custodi +12% per livello', 'Keepers\' work +12% per level'], r: ['storie ×1,25', 'stories ×1.25'] },
+  { id: 'hands', cost: 25, growth: 2.1,  step: 1,    n: ['Canto delle mani', 'Hand song'],       e: ['Per livello: ogni tocco +1% della rugiada al secondo, doni degli spiriti +20%', 'Per level: each tap +1% of your dew per second, spirit gifts +20%'], r: ['spiriti +25% più frequenti e generosi', 'spirits +25% more frequent and generous'] },
+  { id: 'build', cost: 90, growth: 2.7,  step: 0.92, n: ['Canto dei costruttori', 'Builders\' song'], e: ['Costi del giardino −8% per livello', 'Garden costs −8% per level'], r: ['+1 custode', '+1 keeper'] },
 ];
 
 // Legacy: permanent, bought with memories.
