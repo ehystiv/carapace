@@ -1,10 +1,10 @@
 // Wires rules, scene, sound, interface and storage together.
-import { BALANCE as B, REGIONS, RELICS, ACHIEVEMENTS, SKIES, DECOR } from './data.js';
+import { BALANCE as B, REGIONS, RELICS, ACHIEVEMENTS, SKIES, DECOR, PETS } from './data.js';
 import * as E from './engine.js';
 import * as store from './store.js';
 import { t, sub, pick, fmt, dur, setLang, getLang, deep } from './text.js';
 import { turning, turned, beginTurn, owed, pour, DEEP_BALANCE } from './deep.js';
-import { UI, $, petName, fxText, skyText, phaseText, traitHtml } from './ui.js';
+import { UI, $, petName, fxText, skyText, phaseText, petText, traitHtml } from './ui.js';
 import { NEWS, latest, unread } from './news.js';
 import { Audio } from './audio.js';
 import { Cloud } from './cloud.js';
@@ -39,6 +39,9 @@ const game = {
     if (stage && x == null) ({ x, y } = stage.project(stage.spirit.position)); stage?.hideSpirit(true); audio.play('spirit');
     const n = r.k === 'rain' || r.k === 'wind' ? dur(r.v) : fmt(r.v); const text = back ? deep(['gift'], n) : t({ dew: 'gDew', rain: 'gRain', wind: 'gWind', story: 'gStory' }[r.k], n); ui.toast(text, ''); ui.refresh();
   },
+  /** Pictures of the pets, by id. Drawn the first time somebody looks at them. */
+  petIcons() { if (!stage) return {}; if (!this.pets) { const l = stage.icons(PETS.map(x => x.id)); this.pets = Object.fromEntries(PETS.map((x, i) => [x.id, l[i]])); } return this.pets; },
+  greet() { cloud.touch(); dress(); stage?.greet(); },
   settings, askHatch, seen: () => band.soon(), drop: (i, who) => stage?.drop(i, who),
 };
 const ui = new UI(game);
@@ -73,14 +76,16 @@ function tide() { // what the land looks like, and how high the water stands
   if (T && !T.done) w.planted[T.r] = T.here.map(n => +(n > 0));
   w.wantLevel = s.sea && !turned(s) ? -.5 - Math.min(1, s.shore / 1800) * 1.1 : -.5;
 }
-function dress(animate = true) { if (!stage) return; if (!fading) tide(); stage.wear(outfit(game.state), animate && started && !fading); stage.setGarden(game.state.own, animate, game.state.beds); stage.setKeepers(game.state.roles, turning(game.state) ? 0 : game.state.band.guests.length); }
+function dress(animate = true) { if (!stage) return; if (!fading) tide(); stage.wear(outfit(game.state), animate && started && !fading); stage.setGarden(game.state.own, animate, game.state.beds); stage.setKeepers(game.state.roles, turning(game.state) ? 0 : game.state.band.guests.length, game.state.pet); }
 const nextSpirit = () => { game.state.spiritIn = (B.spiritMin + Math.random() * (B.spiritMax - B.spiritMin)) / E.derive(game.state).mult.spirit; };
 
+const newPet = x => ui.toast(t('petCame', pick(x.n)), `${petText(x)}. ${t('petGo')}`);
 // ---- what the rules report -----------------------------------------------
 function on(k, v) {
   if (k === 'region') { look(); if (v < E.LAST_REGION) { ui.banner(ui.place(v), turned(game.state) ? deep(['places', v, 'd']) : pick(REGIONS[v].d)); ui.toast(t('keepers'), t('newKeeper')); } audio.play('find'); stage?.celebrate(); }
   if (k === 'relic') { ui.toast(`${t('foundRelic')}: ${pick(RELICS[v].n)}`, `${pick(RELICS[v].d)} ${fxText(RELICS[v].fx)}`); audio.play('find'); }
-  if (k === 'ach') { const x = DECOR.flatMap(d => d.items.filter(i => i.a === v).map(i => `${pick(d.n)}, ${pick(i.n)}`))[0]; ui.toast(`${t('feat')}: ${pick(ACHIEVEMENTS[v].n)}`, ui.featText(ACHIEVEMENTS[v]) + (x ? `. ${t('decoNew', x)}` : '')); }
+  if (k === 'ach') { const x = DECOR.flatMap(d => d.items.filter(i => i.a === v).map(i => `${pick(d.n)}, ${pick(i.n)}`))[0]; ui.toast(`${t('feat')}: ${pick(ACHIEVEMENTS[v].n)}`, ui.featText(ACHIEVEMENTS[v]) + (x ? `. ${t('decoNew', x)}` : '')); PETS.filter(p => p.a === v).forEach(newPet); }
+  if (k === 'pet') newPet(PETS.find(p => p.id === v));
   if (k === 'healed' && v > 0) { look(); ui.banner(deep(['healed'], deep(['places', v, 'n'])), deep(['healedD'])); audio.play('find'); stage?.celebrate(); }
   if (k === 'back') ui.toast(t('guestBack', v.name), gained(v));
   if (k === 'home') homePending = v;

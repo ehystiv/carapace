@@ -32,6 +32,7 @@ export const BALANCE = {
   tripStages: 25, tripMemory: 0.05, tripMin: 3, // weekly journey: stages for each active person, share of memories as a prize
   hedgeStep: 0.5, skiesStep: 1, temperStep: 0.25, mildStep: 0.25, bandStep: 0.01, // legacy: how much each level strengthens pairs, weather, character and caravan
   dayHour: 7, nightHour: 19, daySpeed: 0.04, nightDew: 0.2, phaseStep: 1, crossStep: 0.25, // day and night by the player's clock: when each starts, what it gives, legacy per level for its own phase and for the other one
+  petHours: 24, petOwn: 100, petKind: 1.05, petUnit: 0.5, // pets: hours between two changes; things of one kind that bring its animal, what it adds to their dew, and to what each of them gives the whole garden
   autoShare: 0.5, autoFeedShare: 0.12,
 };
 
@@ -221,6 +222,28 @@ export const DECOR = [
   { id: 'head', n: ['Testa', 'Head'], items: [{ n: ['Niente', 'Nothing'] }, { a: 0, n: ['Cappello di paglia', 'Straw hat'] }, { a: 11, n: ['Corona di fiori', 'Flower crown'] }, { a: 9, n: ['Germoglio', 'Sprout'] }, { a: 23, n: ['Corona d\'oro', 'Golden crown'] }] },
   { id: 'neck', n: ['Collo', 'Neck'], items: [{ n: ['Niente', 'Nothing'] }, { a: 22, n: ['Sciarpa', 'Scarf'] }, { a: 14, n: ['Ghirlanda', 'Garland'] }, { a: 5, n: ['Campanella', 'Bell'] }] },
   { id: 'lamp', n: ['Lanterna', 'Lantern'], items: [{ c: '#ff9d3c', n: ['Ambra', 'Amber'] }, { c: '#6fd0ff', a: 1, n: ['Azzurra', 'Blue'] }, { c: '#ff8fb8', a: 18, n: ['Rosa', 'Pink'] }, { c: '#9be87a', a: 12, n: ['Verde', 'Green'] }] },
+];
+// Pets: one at a time walks on the shell. `a` is the feat that brings it (its place in ACHIEVEMENTS); `k` is the kind it looks after, and it comes with `petOwn` things of that kind.
+// `night`: the effect counts only at night. Saves use the id.
+export const PETS = [
+  { id: 'snail',   a: 22, fx: { dew: 1.05 },    n: ['Lumaca', 'Snail'], d: ['Anche lei porta la casa sulle spalle.', 'She carries her home on her back too.'] },
+  { id: 'frog',    a: 25, fx: { tap: 1.15 },    n: ['Rana', 'Frog'], d: ['Salta a ogni goccia.', 'It jumps at every drop.'] },
+  { id: 'mole',    a: 10, fx: { cost: 0.97 },   n: ['Talpa', 'Mole'], d: ['Scava le buche prima che tu le chieda.', 'It digs the holes before you ask.'] },
+  { id: 'firefly', a: 7,  fx: { spirit: 1.1 },  n: ['Lucciola', 'Firefly'], d: ['Gli spiriti la credono una di loro.', 'Spirits think it is one of them.'] },
+  { id: 'owl',     a: 15, fx: { dew: 1.12 }, night: true, n: ['Gufo', 'Owl'], d: ['Di giorno dorme. Di notte controlla le foglie.', 'By day it sleeps. By night it checks the leaves.'] },
+  { id: 'cat',     a: 17, fx: { story: 1.08 },  n: ['Gatto', 'Cat'], d: ['Ascolta tutte le storie. Finge di dormire.', 'It listens to every story and pretends to sleep.'] },
+  { id: 'crab',    a: 21, fx: { speed: 1.03 },  n: ['Granchio', 'Crab'], d: ['Conosce la strada, ma di lato.', 'It knows the way, but sideways.'] },
+  { id: 'crow',    a: 24, fx: { memory: 1.03 }, n: ['Corvo', 'Crow'], d: ['Non dimentica una faccia. Nemmeno la tua.', 'It never forgets a face. Not even yours.'] },
+  { id: 'grub',     k: 0, n: ['Bruco', 'Caterpillar'], d: ['Mangia un filo di muschio e ne pianta due.', 'It eats one strand of moss and plants two.'] },
+  { id: 'moth',     k: 1, n: ['Falena', 'Moth'], d: ['Ha scelto una luce e le resta fedele.', 'It chose one light and stays true to it.'] },
+  { id: 'spider',   k: 2, n: ['Ragnetto', 'Little spider'], d: ['Ripara le reti senza farsi notare.', 'It mends the nets when nobody looks.'] },
+  { id: 'rabbit',   k: 3, n: ['Coniglio', 'Rabbit'], d: ['Ha promesso di non toccare il cavolo.', 'It promised not to touch the cabbage.'] },
+  { id: 'bear',     k: 4, n: ['Orsetto', 'Bear cub'], d: ['Fa la guardia al miele. Quasi tutto.', 'It guards the honey. Most of it.'] },
+  { id: 'hamster',  k: 5, n: ['Criceto', 'Hamster'], d: ['Quando manca il vento, corre lui.', 'When the wind drops, it runs instead.'] },
+  { id: 'chameleon', k: 6, n: ['Camaleonte', 'Chameleon'], d: ['Nelle serre ha trovato tutti i suoi colori.', 'It found all of its colours in the glasshouses.'] },
+  { id: 'squirrel', k: 7, n: ['Scoiattolo', 'Squirrel'], d: ['Nasconde ghiande. Poi crescono case.', 'It hides acorns. Then houses grow.'] },
+  { id: 'bat',      k: 8, n: ['Pipistrello', 'Bat'], d: ['Suona le campane a testa in giù.', 'It rings the bells upside down.'] },
+  { id: 'wolf',     k: 9, n: ['Lupetto', 'Wolf cub'], d: ['Ogni sera saluta le lune, una per una.', 'Every evening it greets the moons, one by one.'] },
 ];
 export const ROLES = [
   { id: 'gardener', n: ['Giardinieri', 'Gardeners'], e: ['Rugiada', 'Dew'] },

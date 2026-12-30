@@ -26,6 +26,7 @@ Un repository privato richiede un piano GitHub a pagamento per usare Pages.
 5. **Uovo**: dopo 80 leghe puoi ricominciare con una nuova tartaruga. Ottieni ricordi, da spendere in bonus permanenti.
 6. **Mare**: il finale è a 80.000 leghe.
 7. **Giorno e notte**: seguono l'ora del dispositivo. Dalle 7 alle 19 il passo è +4%, dalle 19 alle 7 la rugiada è +20%. Quattro potenziamenti di Eredità rafforzano i due bonus.
+8. **Pet**: un animale alla volta cammina sul guscio e dà un piccolo bonus. Sono 18: arrivano con le imprese o con 100 unità di una pianta. Puoi cambiarlo una volta ogni 24 ore.
 
 La partita continua anche a gioco chiuso, per 10 ore (26 con tutti i livelli di Sonno vigile).
 

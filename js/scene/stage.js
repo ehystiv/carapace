@@ -4,6 +4,7 @@ import { MAT, seeUniform, wideUniform, glowUniform, windUniform, gustUniform, pa
 import { GARDEN, millBlades, bellBody, keeper } from './models.js';
 import { Tortoise, shellPoint, shellHeight, STEP } from './tortoise.js';
 import { openGround, share } from './paths.js';
+import { petBody, petWings, gait } from './pets.js';
 import { World } from './world.js';
 import { Motes, Birds, Prints, Egg, Rain, Wind, Butterflies } from './life.js';
 
@@ -71,22 +72,36 @@ export class Stage {
   uproot(list) { const m = list.pop(); this.garden.remove(m); this.pops = this.pops.filter(p => p.m !== m); this.blades = this.blades.filter(b => b.parent !== m); this.bells = this.bells.filter(b => b.parent !== m); }
   /** Shell colour, decorations and character. */
   wear(look, party = false) { this.pet.mood = look.mood; this.warm.color.set(look.lamp).lerp(World.white, .25); if (this.pet.wear(look) && party) { this.pet.happy = 1.5; for (let i = 0; i < 6; i++) this.splash(this.pet.root.localToWorld(shellPoint(.95, i * 1.05).add(new T.Vector3(0, 1, 0))), 1, true); } }
-  setKeepers(roles, guests = 0) {
-    const list = [...Array(Math.min(7, roles.gardener)).fill(0), ...Array(Math.min(7, roles.guide)).fill(1), ...Array(Math.min(7, roles.teller)).fill(2), ...Array(guests).fill(3)], key = list.join('');
+  /** One animal, with its wings when it has them. */
+  animal(id) { const m = new T.Mesh(petBody(id), MAT); m.castShadow = true; m.userData.wings = petWings(id).map(w => { const b = new T.Mesh(w.geo, MAT); b.position.set(...w.at); b.castShadow = true; m.add(b); return { b, side: w.side, rate: w.rate }; }); return m; }
+  /** Keepers, guests and the pet: they share the free ground. The pet picks first. */
+  setKeepers(roles, guests = 0, pet = null) {
+    const list = [...(pet ? [4] : []), ...Array(Math.min(7, roles.gardener)).fill(0), ...Array(Math.min(7, roles.guide)).fill(1), ...Array(Math.min(7, roles.teller)).fill(2), ...Array(guests).fill(3)], key = list.join('') + (pet ?? '');
     const shape = this.beds + '|' + this.items.map(l => l.length); if (key === this.kkey && shape === this.kshape) return;
     if (key !== this.kkey) { this.keepers.forEach(k => this.garden.remove(k.m));
-      this.keepers = list.map((r, i) => { const m = new T.Mesh(keeper(ROLE_COL[r] ?? GUEST, r), MAT); m.castShadow = true; m.scale.setScalar(1.25); this.garden.add(m); return { m, r, dir: i % 2 ? 1 : -1, w: hash(i, 3) * 9 }; }); }
+      this.keepers = list.map((r, i) => { if (r === 4) { const m = this.animal(pet); m.userData.pet = true; this.garden.add(m); return { m, r, dir: 1, w: 2, gait: gait(pet), joy: 0 }; } const m = new T.Mesh(keeper(ROLE_COL[r] ?? GUEST, r), MAT); m.castShadow = true; m.scale.setScalar(1.25); this.garden.add(m); return { m, r, dir: i % 2 ? 1 : -1, w: hash(i, 3) * 9 }; }); }
     if (shape !== this.kshape) this.ground = openGround(this.items.flat()); this.kkey = key; this.kshape = shape;
     share(this.ground, list).forEach((way, i) => { const k = this.keepers[i]; k.way = way; k.m.visible = !!way; if (way) { k.a = way.from + (way.to - way.from) * hash(i, 8); k.yaw = null; } });
   }
   /** Keepers go back and forth on their own stretch, with pauses. */
   walk(dt, t) {
-    for (const k of this.keepers) { if (!k.way) continue; const { ring, from, to } = k.way, act = Math.sin(t * .35 + k.w) > -.1 && to > from;
+    for (const k of this.keepers) { if (!k.way) continue; if (k.gait) { this.roam(k, dt, t); continue; } const { ring, from, to } = k.way, act = Math.sin(t * .35 + k.w) > -.1 && to > from;
       if (act) { k.a += dt * .07 * k.dir; if (k.a >= to) { k.a = to; k.dir = -1; } else if (k.a <= from) { k.a = from; k.dir = 1; } }
       k.m.position.copy(shellPoint(ring, k.a)); k.m.position.y += act ? Math.abs(Math.sin(t * 5 + k.w)) * .1 : Math.sin(t * 2 + k.w) * .015;
       const yaw = act ? Math.atan2(-Math.sin(k.a) * k.dir * 6.6, Math.cos(k.a) * k.dir * 5.2) : Math.atan2(Math.cos(k.a), Math.sin(k.a)); k.yaw ??= yaw; k.yaw += Math.atan2(Math.sin(yaw - k.yaw), Math.cos(yaw - k.yaw)) * Math.min(1, dt * 5);
       k.m.rotation.y = k.yaw; k.m.rotation.z = act ? Math.sin(t * 5 + k.w) * .06 : 0; }
   }
+  /** The pet on its own stretch. Touched, it is glad for a while. */
+  roam(k, dt, t) {
+    const { ring, from, to } = k.way, g = k.gait, joy = k.joy = Math.max(0, k.joy - dt), act = to > from && Math.sin(t * .3 + k.w) > 1 - 2 * g.busy, beat = Math.sin(t * g.rate + k.w), up = Math.abs(beat);
+    if (act) { k.a += dt * .07 * g.pace * k.dir * (g.kind === 'hop' ? up * 1.5 : 1); if (k.a >= to) { k.a = to; k.dir = -1; } else if (k.a <= from) { k.a = from; k.dir = 1; } }
+    const p = k.m.position.copy(shellPoint(ring, k.a)); p.y += joy ? Math.abs(Math.sin(joy * 9)) * .22 : g.kind === 'fly' ? beat * g.high : act ? up * g.high : 0;
+    const out = Math.atan2(Math.cos(k.a), Math.sin(k.a)), yaw = act && g.kind !== 'side' ? Math.atan2(-Math.sin(k.a) * k.dir * 6.6, Math.cos(k.a) * k.dir * 5.2) : out + (act ? 0 : Math.sin(t * .5) * .5); k.yaw ??= yaw; k.yaw += Math.atan2(Math.sin(yaw - k.yaw), Math.cos(yaw - k.yaw)) * Math.min(1, dt * 5);
+    k.m.rotation.y = k.yaw; k.m.rotation.z = act && g.kind !== 'crawl' ? beat * .05 : 0; const br = g.kind === 'crawl' && act ? beat * .07 : Math.sin(t * 2.2) * .015; k.m.scale.set(1 - br * .4, 1 + br * .6, 1 - br * .4);
+    for (const w of k.m.userData.wings) w.b.rotation.z = w.side * (.15 + Math.sin(t * w.rate) * .55);
+  }
+  /** A new pet has come aboard. */
+  greet() { const k = this.keepers.find(x => x.gait); if (!k?.way) return; k.joy = 2; this.garden.updateWorldMatrix(true, true); this.splash(k.m.localToWorld(new T.Vector3(0, .5, 0)), 8, true); }
   // ---- effects ----
   makeFx() {
     this.dropGeo = part(oct(.13), '#9ff3ff', { s: [1, 1.5, 1], glow: 1.4 }); this.puffGeo = part(ico(.35, 0), '#ffffff'); this.starGeo = part(oct(.15), '#ffd98a', { glow: 1.8 });
@@ -211,7 +226,7 @@ export class Stage {
     const r = this.canvas.getBoundingClientRect(), v = new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), ray = new T.Raycaster(); ray.setFromCamera(v, this.camera);
     if (this.spirit.visible) { const s = this.project(this.spirit.position); if (Math.hypot(s.x - e.clientX, s.y - e.clientY) < Math.max(56, r.height * .09)) return this.onSpirit?.(e.clientX, e.clientY); }
     const hit = ray.intersectObjects([this.pet.root], true)[0];
-    if (hit) { this.splash(hit.point); let o = hit.object; if (this.pet.head === o.parent) this.pet.happy = 1.2; while (o && o.userData.kind == null) o = o.parent; if (o) { this.pops = this.pops.filter(p => p.m !== o); o.position.y = o.userData.y; this.pops.push({ m: o, t: .55, k: o.userData.k }); } this.onTap?.(e.clientX, e.clientY); }
+    if (hit) { this.splash(hit.point); let o = hit.object; if (o.userData.pet || o.parent.userData.pet) { const k = this.keepers.find(x => x.gait); if (k) k.joy = 1.5; } if (this.pet.head === o.parent) this.pet.happy = 1.2; while (o && o.userData.kind == null) o = o.parent; if (o) { this.pops = this.pops.filter(p => p.m !== o); o.position.y = o.userData.y; this.pops.push({ m: o, t: .55, k: o.userData.k }); } this.onTap?.(e.clientX, e.clientY); }
   }
   project(p) { const v = p.clone().project(this.camera), r = this.canvas.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, front: v.z < 1 }; }
   /** Splash from the button: somewhere on the garden. */
@@ -253,8 +268,8 @@ export class Stage {
   /** Lower the resolution when frames are slow, raise it again when there is room. */
   adapt(ms) { if (ms > 30) { this.slow++; this.fast = 0; } else { this.slow = Math.max(0, this.slow - .5); if (ms < 18) this.fast++; }
     if (this.slow > 50 && this.ratio > .7) { this.ratio = Math.max(.7, this.ratio * .8); this.slow = 0; this.resize(); } else if (this.fast > 1500 && this.ratio < this.maxRatio) { this.ratio = Math.min(this.maxRatio, this.ratio * 1.15); this.fast = 0; this.resize(); } }
-  /** Draw each garden model once into small pictures, used as icons in the lists. */
-  icons(size = 112) {
+  /** Draw each garden model once into small pictures, used as icons in the lists. With a list of ids, draw those pets instead. */
+  icons(pets = null, size = 112) {
     const r = this.renderer, s = new T.Scene(), c = new T.PerspectiveCamera(28, 1, .1, 50), out = [], view = c;
     const rt = new T.WebGLRenderTarget(size * 2, size * 2, { samples: 4 }); rt.texture.colorSpace = T.SRGBColorSpace;
     const key = new T.DirectionalLight('#ffe2bd', 3.2); key.position.set(3, 5, 4); const rim = new T.DirectionalLight('#8fb6ff', 1.6); rim.position.set(-4, 2, -3); s.add(key, rim, new T.HemisphereLight('#cfd6ff', '#6b5560', 1.5));
@@ -263,8 +278,8 @@ export class Stage {
       const im = g.createImageData(size * 2, size * 2), row = size * 8; for (let y = 0; y < size * 2; y++) im.data.set(buf.subarray((size * 2 - 1 - y) * row, (size * 2 - y) * row), y * row);
       for (let i = 0; i < im.data.length; i += 4) { const al = im.data[i + 3] / 255; if (al > 0 && al < 1) for (let k = 0; k < 3; k++) im.data[i + k] = Math.min(255, im.data[i + k] / al); }
       g.putImageData(im, 0, 0); out.push(cv.toDataURL('image/png')); s.remove(m); };
-    GARDEN.forEach((f, i) => { let e = null; if (i === 5) { e = new T.Mesh(millBlades(), MAT); e.position.set(0, 1.42, .68); } if (i === 8) { e = new T.Mesh(bellBody(), MAT); e.position.set(0, 1.76, 0); } shot(f(), e); });
-    ROLE_COL.forEach((c, i) => shot(keeper(c, i)));
+    if (pets) pets.forEach(id => { const a = this.animal(id), wings = new T.Group(); for (const w of [...a.children]) wings.add(w); shot(a.geometry, wings); }); else GARDEN.forEach((f, i) => { let e = null; if (i === 5) { e = new T.Mesh(millBlades(), MAT); e.position.set(0, 1.42, .68); } if (i === 8) { e = new T.Mesh(bellBody(), MAT); e.position.set(0, 1.76, 0); } shot(f(), e); });
+    if (!pets) ROLE_COL.forEach((c, i) => shot(keeper(c, i)));
     r.setRenderTarget(null); r.setClearAlpha(alpha); r.toneMapping = tone; glowUniform.value = glow; rt.dispose(); return out;
   }
 }

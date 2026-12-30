@@ -34,12 +34,12 @@ for (const turn of [0, .4, .8, 1.2]) test(`big things never touch, whatever the 
 });
 
 const ORDERS = [[0, 6, 2, 4, 8, 1, 5, 9, 3, 7], [3, 7, 1, 5, 9, 0, 2, 4, 6, 8], [6, 3, 8, 0, 1, 2, 7, 5, 9, 4], [9, 1, 7, 2, 5, 8, 4, 0, 6, 3]];
-const JOBS = [['three keepers', { gardener: 1, guide: 1, teller: 1 }, 0], ['a full crew and a guest', { gardener: 7, guide: 7, teller: 7 }, 1]];
-for (const [name, roles, guests] of JOBS) for (const much of [30, 1e4]) test(`keepers walk around things and each other (${name}, ${much} of each kind)`, () => {
+const JOBS = [['three keepers and a pet', { gardener: 1, guide: 1, teller: 1 }, 0, 'wolf'], ['a full crew, a guest and a pet', { gardener: 7, guide: 7, teller: 7 }, 1, 'bat']];
+for (const [name, roles, guests, pet] of JOBS) for (const much of [30, 1e4]) test(`keepers walk around things and each other (${name}, ${much} of each kind)`, () => {
   const bad = new Set(), P = Stage.prototype;
   for (const beds of ORDERS) {
-    const g = { items: BEDS.map(() => []), blades: [], bells: [], pops: [], keepers: [], garden: new T.Group(), uproot: P.uproot };
-    P.setGarden.call(g, BEDS.map(() => much), false, beds); P.setKeepers.call(g, roles, guests); assert.equal(g.keepers.length, roles.gardener * 3 + guests);
+    const g = { items: BEDS.map(() => []), blades: [], bells: [], pops: [], keepers: [], garden: new T.Group(), uproot: P.uproot, animal: P.animal, roam: P.roam };
+    P.setGarden.call(g, BEDS.map(() => much), false, beds); P.setKeepers.call(g, roles, guests, pet); assert.equal(g.keepers.length, roles.gardener * 3 + guests + 1);
     assert.ok(g.keepers.every(k => k.way), 'everyone has a place'); g.garden.updateMatrixWorld(true); const things = g.items.map(l => l.map(solid)); let still = 0;
     for (let f = 0, t = 0; f < 24; f++) {
       const was = g.keepers.map(k => k.a); for (let n = 0; n < 70; n++, t += .05) P.walk.call(g, .05, t); g.keepers.forEach((k, i) => { if (k.a === was[i]) still++; });

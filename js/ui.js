@@ -1,5 +1,5 @@
 // The interface. Pages are built once, then `refresh` only touches what changed.
-import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, BRANCHES, ROLES, ACHIEVEMENTS, TORTOISES, SKIES, TRAITS, PAIRS, DECOR } from './data.js';
+import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, BRANCHES, ROLES, ACHIEVEMENTS, TORTOISES, SKIES, TRAITS, PAIRS, DECOR, PETS } from './data.js';
 import * as E from './engine.js';
 import { t, sub, getLang, pick, fmt, dur, mult, deep, DEEP } from './text.js';
 import { unread } from './news.js';
@@ -15,9 +15,12 @@ export const fxText = fx => Object.entries(fx).map(([k, v]) => `${sub('fx', k)} 
 /** Effects as percentages: Dew +5%, Pace −3%. */
 const pct = ([k, v]) => `${sub('fx', k)} ${v < 1 ? '−' : '+'}${fmt(Math.round(Math.abs(v - 1) * 1000) / 10)}%`;
 export const traitHtml = (s, x) => { const [a, b] = Object.entries(E.traitFx(s, x)); return `<h4>${esc(pick(x.n))}</h4><p>${esc(pick(x.d))}</p><p class="effect">${pct(a)}</p><p class="price">${pct(b)}</p>`; };
+/** Time before another pet, in whole minutes: 23 h 59 min just after a change. */
+const left = w => dur(w > 60 ? Math.min(Math.ceil(w / 60) * 60, B.petHours * 3600 - 60) : w);
 /** A small effect in words. */
 export const skyText = (s, i) => Object.entries(E.skyFx(s, i)).map(pct).join(', ');
 export const phaseText = (s, p) => Object.entries(E.phaseFx(s, p)).map(pct).join(', ');
+export const petText = x => (x.k != null ? t('petKind', pick(PRODUCERS[x.k].n), Math.round((B.petKind - 1) * 100), B.petUnit * 100) : x.night ? t('petNight', Object.entries(x.fx).map(pct).join(', ')) : Object.entries(x.fx).map(pct).join(', '));
 const plus = x => `+${fmt(x * 100, true)}%`, less = x => `−${Math.round((1 - x) * 100)}%`;
 /** Total effect of `n` levels, in words. */
 const TOTAL = {
@@ -103,7 +106,7 @@ export class UI {
 
     const open = this.tabsOpen(d), free = E.freeKeepers(s, d), routes = REGIONS[r].routes;
     const dot = { path: open.path && (free > 0 || (routes && s.routes[r] == null && !s.legacy.fork)), songs: SONGS.some(x => E.songCost(s, x.id) <= s.stories), legacy: LEGACY.some(l => E.legacyOpen(s, l.id) && s.legacy[l.id] < l.max && E.legacyCost(s, l.id) <= s.memories),
-      garden: UPGRADES.some(u => E.upgradeVisible(s, u) && E.upgradeCost(s, u, d) <= s.dew), diary: s.relics.some(i => !s.seen[(s.turn ? 'q' : 'r') + i]) };
+      garden: UPGRADES.some(u => E.upgradeVisible(s, u) && E.upgradeCost(s, u, d) <= s.dew), diary: s.relics.some(i => !s.seen[(s.turn ? 'q' : 'r') + i]) || PETS.some(x => E.petOpen(s, x) && !s.seen['p' + x.id]) };
     if (back) dot.garden = !s.turn.here.some(Boolean);
     // full mark: a choice waits for the player; faint mark: something to buy or to read
     const waits = back ? 'garden' : 'path';
@@ -258,16 +261,30 @@ export class UI {
       const b = this.btn('memory', 'l' + l.id, () => E.buyLegacy(this.s, l.id) && 'find'); row.append(b); pg.live.push(s => { const c = E.legacyCost(s, l.id); this.setBtn(b, fmt(c, true), t('memories'), c <= s.memories); }); } });
   }
   // ---- diary ----
-  sig_diary() { const s = this.s; return [s.gen, s.relics.length, s.ach.length, E.regionAt(s.record), !!s.turn, turned(s), Object.values(s.deco)].join(); }
+  sig_diary() { const s = this.s; return [s.gen, s.relics.length, s.ach.length, E.regionAt(s.record), !!s.turn, turned(s), Object.values(s.deco), s.pet, s.pets.length].join(); }
   page_diary(pg) {
     const s = this.s, root = pg.root, seen = E.regionAt(s.record); s.relics.forEach(i => { s.seen[(s.turn ? 'q' : 'r') + i] = 1; });
-    this.wardrobe(root);
+    this.kennel(pg); this.wardrobe(root);
     const list = (title, n, note, items) => { root.append(el(`<div class="head"><h3>${title}</h3><b>${n}</b></div>`)); if (note) root.append(el(`<p class="note">${note}</p>`)); root.append(el(`<div class="card list">${items.join('')}</div>`)); };
     const item = (on, n, d, x = '') => `<div class="item ${on ? '' : 'off'}">${x ? `<span>${x}</span>` : ''}<b>${esc(n)}</b><p>${esc(d)}</p></div>`;
     list(t('relics'), `${s.relics.length}/${RELICS.length}`, '', RELICS.map((r, i) => s.relics.includes(i) ? item(1, pick(r.n), s.turn ? deep(['relics', i]) : pick(r.d), fxText(r.fx)) : '').filter(Boolean).concat(s.relics.length < RELICS.length ? [item(0, '…', t('unknown'))] : []));
     list(t('places'), `${seen + 1}/${REGIONS.length}`, '', REGIONS.map((r, i) => i <= seen ? item(1, this.place(i), !s.turn || i === 8 ? pick(r.d) : deep(['places', i, turned(s) || i > s.turn.r ? 'd' : 'w'])) : '').filter(Boolean));
     list(t('feats'), `${s.ach.length}/${ACHIEVEMENTS.length}`, `${t('featsD')} ${t('now', plus(B.achievementDew * s.ach.length))}.`, ACHIEVEMENTS.map((a, i) => item(s.ach.includes(i), pick(a.n), this.featText(a))));
     list(t('ancestors'), s.gen - 1, t('allDew', fmt(s.stats.dew)), s.ancestors.length ? [...s.ancestors].reverse().map(a => item(1, petName(a.gen), t('ancRow', fmt(a.dist, true), dur(a.time), fmt(a.mem, true)) + (a.trait ? `. ${pick(TRAITS.find(x => x.id === a.trait).n)}` : '') + (a.sea ? `. ${t('sawSea')}` : ''))) : [item(1, petName(1), t('ancNone'))]);
+  }
+  /** Pets: general ones, then one for each kind in the garden. A closed one says what brings it. */
+  kennel(pg) {
+    const s = this.s, open = PETS.filter(x => E.petOpen(s, x)), now = PETS.find(x => x.id === s.pet), fresh = open.some(x => !s.seen['p' + x.id]); open.forEach(x => { s.seen['p' + x.id] = 1; });
+    this.petsOpen ??= fresh || (open.length > 0 && !now); const box = el(`<details class="card deco pets" ${this.petsOpen ? 'open' : ''}><summary><h4>${t('pets')}${now ? `<em>${esc(pick(now.n))}</em>` : ''}</h4><b>${open.length}/${PETS.length}</b></summary><p>${t('petsD')} <span></span></p></details>`), rule = box.querySelector('p span'), pics = () => this.g.petIcons();
+    const draw = () => { if (box.open) box.querySelectorAll('img').forEach(i => { const src = pics()[i.dataset.pet]; if (src) i.src = src; else i.style.visibility = 'hidden'; }); };
+    box.ontoggle = () => { this.petsOpen = box.open; draw(); }; pg.root.append(box); pg.live.push(s => { const w = E.petWait(s); put(rule, w > 0 ? t('petNext', left(w)) : t('petRule', B.petHours)); });
+    for (const [title, list] of [['petAll', PETS.filter(x => x.k == null)], ['petKinds', PETS.filter(x => x.k != null)]]) {
+      box.append(el(`<h5>${t(title)}</h5>`)); if (title === 'petKinds') box.append(el(`<p>${t('petKindsD', ...[1, 1 + B.petUnit].map(k => fmt(k * B.unitDew * 100).replace(/0$/, '')))}</p>`));
+      for (const x of list) { const on = open.includes(x), mine = s.pet === x.id, need = x.k != null ? sub('feats_t', 'own', B.petOwn, this.visible(x.k) ? pick(PRODUCERS[x.k].n) : t('bedsWho')) : this.featText(ACHIEVEMENTS[x.a]);
+        const row = el(`<div class="row ${on ? '' : 'locked'} ${mine ? 'mine' : ''}"><img alt="" data-pet="${x.id}"><div><h4>${esc(pick(x.n))}</h4>${x.k != null && !this.visible(x.k) ? '' : `<p class="effect">${esc(petText(x))}</p>`}<p>${esc(on ? pick(x.d) : need)}</p></div></div>`); box.append(row);
+        if (mine) row.append(el(`<span class="done">${t('petOn')}</span>`)); else if (on) { const b = this.btn('', 'pet' + x.id, () => E.choosePet(this.s, x.id) && (this.g.greet(), 'find')); row.append(b); pg.live.push(s => { const w = E.petWait(s); this.setBtn(b, t('choose'), w > 0 ? t('petIn', left(w)) : '', !w); }); } }
+    }
+    draw();
   }
   /** Decorations, by place on her body. A closed one says which feat brings it. */
   wardrobe(root) {
