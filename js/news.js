@@ -1,6 +1,9 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'kofi', date: '2026-12-30', n: ['Sostieni il gioco su Ko-fi', 'Support the game on Ko-fi'], d: [
+    ['Nelle impostazioni trovi il link per offrire un caffè a chi fa il gioco. Il gioco resta gratis e il caffè non dà vantaggi.', 'In the settings you find a link to buy the author of the game a coffee. The game stays free and the coffee gives no advantage.'],
+  ] },
   { id: 'refrains', date: '2026-12-30', n: ['I canti hanno i ritornelli', 'Songs have refrains'], d: [
     ['Ogni 5 livelli un canto dà un bonus in più: foraggio meno caro, passo, storie, spiriti o un nuovo custode.', 'Every 5 levels a song gives an extra bonus: cheaper fodder, pace, stories, spirits or a new keeper.'],
     ['Vale subito anche per i canti che hai già imparato.', 'It counts right away for the songs you have already learned.'],
