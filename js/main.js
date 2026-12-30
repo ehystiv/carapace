@@ -158,6 +158,8 @@ async function homecoming(total) {
   await ui.dialog(`<h2>${deep(['endT'])}</h2><div class="tale">${deep(['end']).map(x => `<p>${x}</p>`).join('')}</div><p>${deep(['endD'], fmt(total))}</p><div class="actions"><button class="buy" data-v="go">${deep(['endGo'])}</button></div>`, 'scene');
   stage?.pod(true); stage?.shot(-.35, .1, 34, .25); await wait(11000); stage?.shot(); document.body.classList.remove('intro'); ui.show('legacy'); ui.refresh(true);
 }
+/** The Ko-fi page of the author. Empty: the settings do not show it. */
+const KOFI = 'https://ko-fi.com/ehystiv';
 function settings() {
   const low = stage ? stage.low : !!prefs.low;
   ui.dialog(`${ui.top(t('settings'))}
@@ -171,6 +173,7 @@ function settings() {
     <section class="group" id="online" hidden></section>
     <section class="group" id="copies" hidden></section>
     <section class="group" id="app-install" hidden></section>
+    ${KOFI ? `<section class="group"><h3>${t('kofi')}</h3><p class="note">${t('kofiD')}</p><a class="buy second" href="${KOFI}" target="_blank" rel="noopener">${t('kofiDo')}</a></section>` : ''}
     <details class="group"><summary>${t('backup')}</summary><p class="note">${t('saveD')}</p><button class="buy second" data-a="export">${t('exportB')}</button>
       <textarea aria-label="${t('paste')}" placeholder="${t('paste')}" spellcheck="false"></textarea><button class="buy second" data-a="import">${t('importB')}</button><p class="status" role="status"></p></details>
     <details class="group"><summary>${t('wipe')}</summary><div class="field"><span>${t('reset')}<small>${t('resetD')}</small></span><button class="buy danger" data-a="reset">${t('wipeDo')}</button></div>
