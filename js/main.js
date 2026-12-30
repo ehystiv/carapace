@@ -4,7 +4,7 @@ import * as E from './engine.js';
 import * as store from './store.js';
 import { t, sub, pick, fmt, dur, setLang, getLang, deep } from './text.js';
 import { turning, turned, beginTurn, owed, pour, DEEP_BALANCE } from './deep.js';
-import { UI, $, petName, fxText, skyText, traitHtml } from './ui.js';
+import { UI, $, petName, fxText, skyText, phaseText, traitHtml } from './ui.js';
 import { Audio } from './audio.js';
 import { Cloud } from './cloud.js';
 import { Copies } from './copies.js';
@@ -288,11 +288,11 @@ function loop(now) {
     const wall = Date.now(), gone = (wall - s.last) / 1000;
     if (gone > 5) comeBack(catchUp(s, wall)); // the tab slept
     else if (gone < 0) s.last = wall;
-    else { s.last = wall; const sky = E.skyOf(wall); if (sky !== s.sky) { s.sky = sky; if (!turning(s)) ui.toast(t('skyNew', pick(SKIES[sky].n)), `${pick(SKIES[sky].d)} ${skyText(s, sky)}.`); } E.advance(s, gone, on); if (!game.spiritHere && !s.sea && (s.spiritIn -= gone) <= 0 && (s.own[0] >= 5 || turning(s))) { game.spiritHere = true; if (stage) stage.showSpirit(B.spiritLife); else setTimeout(() => { if (game.spiritHere) { game.spiritHere = false; nextSpirit(); } }, B.spiritLife * 1000); audio.play('find'); ui.refresh(); } }
+    else { s.last = wall; const sky = E.skyOf(wall); if (sky !== s.sky) { s.sky = sky; if (!turning(s)) ui.toast(t('skyNew', pick(SKIES[sky].n)), `${pick(SKIES[sky].d)} ${skyText(s, sky)}.`); } const phase = E.phaseOf(wall); if (phase !== s.phase) { s.phase = phase; if (!turning(s)) ui.toast(t('phaseTo_' + phase), `${t('phaseD_' + phase)} ${phaseText(s, phase)}.`); } E.advance(s, gone, on); if (!game.spiritHere && !s.sea && (s.spiritIn -= gone) <= 0 && (s.own[0] >= 5 || turning(s))) { game.spiritHere = true; if (stage) stage.showSpirit(B.spiritLife); else setTimeout(() => { if (game.spiritHere) { game.spiritHere = false; nextSpirit(); } }, B.spiritLife * 1000); audio.play('find'); ui.refresh(); } }
     if (!$('#dialog').open) { if (queue.length) queue.shift()(); else if (homePending) { const v = homePending; homePending = 0; save(); homecoming(v); } else if (seaPending) { seaPending = false; save(); ending(); } else if (E.needsTrait(s)) askTrait(); }
   }
   const d = E.derive(s);
-  stage?.frame(dt, { pace: Math.min(1, Math.log10(1 + d.speed * 3600 / 27) / 2) * (d.buffSpeed > 1 ? 1.3 : 1), resting: s.sea && !awake, rain: started && !fading && d.buffDew > 1, wind: started && !fading && d.buffSpeed > 1, sky: turning(s) ? null : SKIES[s.sky]?.id }); if (document.visibilityState === 'visible' && ms < 500) stage?.adapt(ms);
+  stage?.frame(dt, { pace: Math.min(1, Math.log10(1 + d.speed * 3600 / 27) / 2) * (d.buffSpeed > 1 ? 1.3 : 1), resting: s.sea && !awake, rain: started && !fading && d.buffDew > 1, wind: started && !fading && d.buffSpeed > 1, sky: turning(s) ? null : SKIES[s.sky]?.id, dark: E.darkness(Date.now()) }); if (document.visibilityState === 'visible' && ms < 500) stage?.adapt(ms);
   ui.count();
   if ((uiClock += dt) > .2) { uiClock = 0; ui.refresh(); }
   if ((dressClock += dt) > 1) { dressClock = 0; dress(); if (started && !fading) lookAround(); }
@@ -334,6 +334,6 @@ ui.build();
 await openScene();
 requestAnimationFrame(loop);
 if (loaded.damaged) ui.toast(t('save'), t('broken'));
-if (loaded.fresh) { await intro(); game.state.last = Date.now(); game.state.created = Date.now(); game.state.sky = E.skyOf(Date.now()); } else comeBack(catchUp(game.state, Date.now()));
+if (loaded.fresh) { await intro(); game.state.last = Date.now(); game.state.created = Date.now(); E.setClock(game.state, Date.now()); } else comeBack(catchUp(game.state, Date.now()));
 started = true; lonely();
 cloud.start(found); invited();

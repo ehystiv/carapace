@@ -31,6 +31,7 @@ export const BALANCE = {
   guestTime: 28800, guestMost: 1, lentStories: 7200, // a visiting keeper stays 8 hours; the owner gets 2 hours of stories
   tripStages: 25, tripMemory: 0.05, tripMin: 3, // weekly journey: stages for each active person, share of memories as a prize
   hedgeStep: 0.5, skiesStep: 1, temperStep: 0.25, mildStep: 0.25, bandStep: 0.01, // legacy: how much each level strengthens pairs, weather, character and caravan
+  dayHour: 7, nightHour: 19, daySpeed: 0.04, nightDew: 0.2, phaseStep: 1, crossStep: 0.25, // day and night by the player's clock: when each starts, what it gives, legacy per level for its own phase and for the other one
   autoShare: 0.5, autoFeedShare: 0.12,
 };
 
@@ -150,12 +151,16 @@ export const LEGACY = [
   { id: 'graft',  b: 0, max: 4,  cost: 20, growth: 2.2,  req: ['roots', 4], n: ['Innesti', 'Grafts'], e: ['Traguardi del giardino più forti: +0,1 al moltiplicatore', 'Stronger garden milestones: +0.1 to the multiplier'] },
   { id: 'prune',  b: 0, max: 5,  cost: 10, growth: 2,    req: ['roots', 3], n: ['Potatura', 'Pruning'], e: ['Costi del giardino −20% per livello', 'Garden costs −20% per level'] },
   { id: 'hedge',  b: 0, max: 4,  cost: 5,  growth: 2,    req: ['roots', 2], n: ['Buon vicinato', 'Good neighbours'], e: ['Bonus delle coppie di aiuole +50% per livello', 'Bonuses of bed pairs +50% per level'] },
+  { id: 'dusk',   b: 0, max: 3,  cost: 4,  growth: 2,    req: ['roots', 1], n: ['Rugiada notturna', 'Night dew'], e: ['Bonus della notte alla rugiada +100% per livello', 'Night bonus to dew +100% per level'] },
+  { id: 'shade',  b: 0, max: 2,  cost: 10, growth: 2,    req: ['dusk', 1], n: ['Ombra fresca', 'Cool shade'], e: ['Di giorno vale anche il 25% del bonus della notte alla rugiada, per livello', 'By day, 25% of the night bonus to dew also counts, per level'] },
   { id: 'legs',   b: 1, max: 10, cost: 2,  growth: 1.8,  n: ['Zampe lunghe', 'Long legs'],         e: ['Passo +14% per livello', 'Pace +14% per level'] },
   { id: 'fodder', b: 1, max: 6,  cost: 4,  growth: 2,    req: ['legs', 1], n: ['Buon appetito', 'Good appetite'], e: ['Costo del foraggio −60% per livello', 'Fodder cost −60% per level'] },
   { id: 'feeder', b: 1, max: 1,  cost: 10, growth: 1,    req: ['legs', 2], n: ['Mangiatoia', 'Feeding trough'], e: ['Il foraggio si compra da solo', 'Fodder is bought automatically'] },
   { id: 'trail',  b: 1, max: 4,  cost: 6,  growth: 2.2,  req: ['legs', 1], n: ['Sentiero noto', 'Known trail'], e: ['Passo +75% per livello, fino a metà del record', 'Pace +75% per level, up to half the record'] },
   { id: 'fork',   b: 1, max: 1,  cost: 70, growth: 1,    req: ['legs', 5], n: ['Due sentieri', 'Two paths'], e: ['A ogni bivio valgono entrambe le strade', 'At every fork both routes count'] },
   { id: 'skies',  b: 1, max: 3,  cost: 4,  growth: 2,    req: ['legs', 1], n: ['Occhio al cielo', 'Eye on the sky'], e: ['Effetto del meteo +100% per livello', 'Weather effect +100% per level'] },
+  { id: 'dawn',   b: 1, max: 3,  cost: 4,  growth: 2,    req: ['legs', 1], n: ['Passo dell\'alba', 'Dawn stride'], e: ['Bonus del giorno al passo +100% per livello', 'Day bonus to pace +100% per level'] },
+  { id: 'lamps',  b: 1, max: 2,  cost: 10, growth: 2,    req: ['dawn', 1], n: ['Lanterne sul sentiero', 'Lanterns on the path'], e: ['Di notte vale anche il 25% del bonus del giorno al passo, per livello', 'At night, 25% of the day bonus to pace also counts, per level'] },
   { id: 'fire',   b: 2, max: 5,  cost: 3,  growth: 2.3,  n: ['Fuoco comune', 'Shared fire'],       e: ['+1 custode per livello', '+1 keeper per level'] },
   { id: 'voice',  b: 2, max: 8,  cost: 2,  growth: 1.9,  req: ['fire', 1], n: ['Voce alta', 'Clear voice'], e: ['Storie ×1,5 per livello', 'Stories ×1.5 per level'] },
   { id: 'sleep',  b: 2, max: 4,  cost: 4,  growth: 1.8,  req: ['fire', 1], n: ['Sonno vigile', 'Light sleep'], e: ['Assenza utile +4 ore per livello', 'Useful time away +4 hours per level'] },

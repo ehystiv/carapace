@@ -175,12 +175,12 @@ function buildChunk(index, b, bloom = 0, planted = null) {
 }
 
 const SKY_FRAG = `
-varying vec3 vDir; uniform vec3 top, mid, low, sunCol, sunDir; uniform float stars, aurora, time;
+varying vec3 vDir; uniform vec3 top, mid, low, sunCol, sunDir; uniform float stars, aurora, time, dark;
 float h(vec3 p){ return fract(sin(dot(p, vec3(12.99,78.23,37.71)))*43758.5453); }
 float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(vec3(i,0.)),h(vec3(i+vec2(1,0),0.)),f.x),mix(h(vec3(i+vec2(0,1),0.)),h(vec3(i+vec2(1,1),0.)),f.x),f.y); }
 void main(){ vec3 d=normalize(vDir); float y=max(d.y,0.);
   vec3 c=mix(low,mid,smoothstep(0.,.2,y)); c=mix(c,top,smoothstep(.12,.62,y));
-  float s=max(dot(d,sunDir),0.); c+=sunCol*(pow(s,18.)*.28+pow(s,140.)*.3); c=mix(c,vec3(1.,.96,.86),smoothstep(.9982,.9986,s));
+  float s=max(dot(d,sunDir),0.); c+=sunCol*(pow(s,18.)*.28+pow(s,140.)*.3); c=mix(c,mix(vec3(1.,.96,.86),vec3(.86,.9,1.)*(.82+.3*n2(d.xy*70.)),smoothstep(.4,.6,dark)),smoothstep(.9982,.9986,s)*smoothstep(-.01,.03,d.y));
   if(stars>.25){ float slot=floor(time/7.); float q=fract(time/7.)*7.; vec2 a=vec2(h(vec3(slot,1.,2.))*1.6-.8,.55+h(vec3(slot,5.,2.))*.25); vec2 pt=vec2(d.x,d.y)-a+vec2(.55,.3)*q*.9; float al=dot(pt,normalize(vec2(.55,.3))); float ac=length(pt-al*normalize(vec2(.55,.3))); if(d.z<0.) c+=stars*smoothstep(.0022,.0,ac)*smoothstep(.16,.0,al)*step(0.,al)*smoothstep(1.,.3,q)*1.6; }
   float cl=n2(vec2(d.x/(y+.16)*1.3+time*.006,d.z/(y+.16)*2.6)); cl=smoothstep(.55,.95,cl*.7+n2(vec2(d.x/(y+.16)*4.+time*.01,d.z/(y+.16)*6.))*.35); c=mix(c,mix(low,vec3(1.),.25),cl*.4*smoothstep(.02,.16,y)*(1.-smoothstep(.4,.8,y)));
   vec3 g=floor(d*150.); float st=step(.9972,h(g)); vec3 f=fract(d*150.)-.5; c+=stars*st*smoothstep(.45,.0,length(f))*smoothstep(.05,.35,y)*(.65+.35*sin(time*2.+h(g+3.)*40.));
@@ -194,7 +194,7 @@ export class World {
     this.scene = scene; this.reach = reach; this.x = 0; this.region = 0; this.target = 0; this.pal = null; this.chunks = []; this.time = 0; this.bloom = []; this.planted = []; this.level = this.wantLevel = -.5; this.hurry = 1;
     this.sky = new T.Mesh(new T.SphereGeometry(300, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
       vertexShader: 'varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: SKY_FRAG,
-      uniforms: { top: { value: new T.Color() }, mid: { value: new T.Color() }, low: { value: new T.Color() }, sunCol: { value: new T.Color() }, sunDir: { value: new T.Vector3(-.32, .12, -1).normalize() }, stars: { value: 0 }, aurora: { value: 0 }, time: { value: 0 } } }));
+      uniforms: { top: { value: new T.Color() }, mid: { value: new T.Color() }, low: { value: new T.Color() }, sunCol: { value: new T.Color() }, sunDir: { value: new T.Vector3(-.32, .12, -1).normalize() }, stars: { value: 0 }, aurora: { value: 0 }, time: { value: 0 }, dark: { value: 0 } } }));
     this.sky.renderOrder = -1; scene.add(this.sky);
     scene.fog = new T.Fog('#000', 40, 120);
     this.sun = new T.DirectionalLight('#fff', 2); this.sun.position.set(-16, 26, 14); this.sun.castShadow = true;

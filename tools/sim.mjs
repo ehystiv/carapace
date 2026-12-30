@@ -68,12 +68,13 @@ export function play(profile, { maxDays = 30, log = () => {}, stopAtSea = true, 
     if (k === 'region' && out.regions[v] == null) { out.regions[v] = now / H; log(`${(now / H).toFixed(2)}h  region ${v} ${REGIONS[v].n[1]} (gen ${s.gen})`); }
     if (k === 'sea' && out.end == null) out.end = now / H;
   };
+  const clock = () => { s.phase = E.phaseAt((start + now) / H % 24); }; // her days and nights follow the simulated clock
   const session = mins => {
     const end = now + mins * 60; let spirit = 60;
     while (now < end) {
       const d = E.derive(s);
       if (d.dps < 200) for (let k = 0; k < p.tapRate * 5; k++) E.tap(s);
-      E.advance(s, 5, on); now += 5; spirit -= 5;
+      clock(); E.advance(s, 5, on); now += 5; spirit -= 5;
       if (spirit <= 0) { spirit = (B.spiritMin + r() * (B.spiritMax - B.spiritMin)) / E.derive(s).mult.spirit; if (r() < p.catch) E.catchSpirit(s, r()); }
       spend(s);
       PRODUCERS.forEach((_, i) => { if (s.own[i] && out.firsts[i] == null) out.firsts[i] = now / H; });
@@ -90,12 +91,12 @@ export function play(profile, { maxDays = 30, log = () => {}, stopAtSea = true, 
   };
   session(p.first);
   while (now < maxDays * 24 * H && !(s.sea && stopAtSea)) {
-    const clock = (start + now) / H % 24;
-    const next = p.visits.find(v => v[0] > clock + 0.01) ?? [p.visits[0][0] + 24, p.visits[0][1]];
-    const gap = (next[0] - clock) * H;
+    const hour = (start + now) / H % 24;
+    const next = p.visits.find(v => v[0] > hour + 0.01) ?? [p.visits[0][0] + 24, p.visits[0][1]];
+    const gap = (next[0] - hour) * H;
     s.last = now * 1000;
     const cap = E.derive(s).offlineCap; const wake = now + gap;
-    for (let left = Math.min(gap, cap); left > 0; left -= 300) { E.advance(s, Math.min(left, 300), on, 10); now += 300; }
+    for (let left = Math.min(gap, cap); left > 0; left -= 300) { clock(); E.advance(s, Math.min(left, 300), on, 10); now += 300; }
     now = wake; session(next[1]);
     const d = E.derive(s);
     log(`   ${(now / H).toFixed(1)}h dist ${s.dist.toFixed(0)} spd ${(d.speed * H).toFixed(0)}/h dps ${d.dps.toExponential(1)} own ${s.own} vig ${s.vigour} mem ${s.memTotal}`);
