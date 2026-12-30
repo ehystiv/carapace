@@ -19,6 +19,10 @@ export function shellHeight(r) {
 }
 export const shellPoint = (r, a) => new T.Vector3(Math.cos(a) * r * RX, shellHeight(r), Math.sin(a) * r * RZ);
 
+// hanging ivy, and pebbles on the steps of rock
+const R21 = rng(21), IVY = Array.from({ length: 34 }, () => ({ a: R21() * 6.28, n: 2 + Math.floor(R21() * 4) }));
+export const PEBBLES = Array.from({ length: 26 }, (_, i) => ({ r: [.34, .66, .94][i % 3], a: R21() * 6.28, size: .13 + R21() * .16 }));
+
 /** How a character shows: height of the neck, closed eyes, looking around, tail. */
 const MOOD = { stubborn: [-.13, .12, .3, 0], brave: [.1, 0, .6, 0], generous: [0, .1, 1, .3], shy: [-.12, .2, 1.3, 0], dreamer: [.04, .5, .5, 0], curious: [.06, 0, 4.2, .3], lively: [.05, 0, 2, 1], wise: [0, .32, .5, 0], nostalgic: [-.05, .25, 2.4, 0] };
 function shellGeometry([hue, sat = .3, lum = .36]) {
@@ -42,9 +46,8 @@ function shellGeometry([hue, sat = .3, lum = .36]) {
     parts.push(part(cyl(.95, 1.4, .5, 6), base, { r: [Math.PI / 2 - .3, Math.PI / 6, 0], s: [1.04, .95, 1], shade: .06, seed: i }).applyMatrix4(m), part(cyl(.5, .86, .2, 6), light, { r: [Math.PI / 2 - .3, Math.PI / 6, 0], p: [0, .1, .32], shade: .06, seed: i }).applyMatrix4(m));
     const b = i / 14 * Math.PI * 2, m2 = new T.Matrix4().makeRotationY(Math.atan2(Math.cos(b) / RX, Math.sin(b) / RZ)).setPosition(Math.cos(b) * RX * .98, 3.32, Math.sin(b) * RZ * .98);
     parts.push(part(box(2.4, .62, .5), i % 2 ? base : dark, { r: [.35, 0, 0], jit: .05, seed: i }).applyMatrix4(m2)); }
-  const R = rng(21); // hanging ivy and pebbles
-  for (let i = 0; i < 34; i++) { const a = R() * 6.28, n = 2 + Math.floor(R() * 4); for (let k = 0; k < n; k++) parts.push(part(ico(.2 - k * .022), k % 2 ? '#5f8f55' : '#7ba65c', { p: [Math.cos(a + k * .015) * RX * 1.03, 5 - k * .28, Math.sin(a + k * .015) * RZ * 1.03], jit: .03, seed: i + k })); }
-  for (let i = 0; i < 26; i++) { const r = [.34, .66, .94][i % 3], a = R() * 6.28, p = shellPoint(r, a); parts.push(part(ico(.13 + R() * .16), '#9a8f8a', { p: [p.x, p.y + .03, p.z], jit: .03, seed: i, top: '#8fae63' })); }
+  IVY.forEach(({ a, n }, i) => { for (let k = 0; k < n; k++) parts.push(part(ico(.2 - k * .022), k % 2 ? '#5f8f55' : '#7ba65c', { p: [Math.cos(a + k * .015) * RX * 1.03, 5 - k * .28, Math.sin(a + k * .015) * RZ * 1.03], jit: .03, seed: i + k })); });
+  PEBBLES.forEach(({ r, a, size }, i) => { const p = shellPoint(r, a); parts.push(part(ico(size), '#9a8f8a', { p: [p.x, p.y + .03, p.z], jit: .03, seed: i, top: '#8fae63' })); });
   return merge(parts);
 }
 
