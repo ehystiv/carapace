@@ -34,7 +34,7 @@ node tools/pack.mjs in /tmp/deep.json      # write js/deep-text.js again
 **Rules are separate from everything else.** `js/engine.js` has no DOM and no 3D, because the browser, the tests and `tools/sim.mjs` all run it. The game is one plain state object `s` (`newGame()`), changed in place by functions that take `s` first. Actions return a falsy value when they are not allowed.
 
 - `derive(s)` computes every multiplier and rate from the state. Nothing derived is stored. `dewParts` and `speedParts` list the same bonuses for the interface, and tests check that their products match `derive`. A new bonus goes in both places.
-- `tick` cuts a time step exactly at region borders, relics and ends of buffs, so one long tick equals many short ones. `advance` adds automatic buying, and `offline` replays time away day by day, because weather changes each UTC day.
+- `tick` cuts a time step exactly at region borders, relics and ends of buffs, so one long tick equals many short ones. `advance` adds automatic buying, and `offline` replays time away in pieces, because weather changes each UTC day and day or night (`s.phase`) changes at 7 and 19 by the clock of the device. Tests of that clock must pass in any time zone.
 - The engine reports events through an `on(type, value)` callback. `on` in `js/main.js` turns them into toasts, sounds and animations.
 
 **Content and numbers live in `js/data.js`.** The arrays are also identifiers: saves store beds, relics, feats, routes and decorations by index, so reordering or inserting shifts what old saves mean. Append instead. Relics must also stay sorted by distance (`at`). After a change to numbers, run `npm run sim`; a test also limits the length of the journey. The simulator does not play beds, weather, characters or friends, so it cannot judge bonuses of those systems.
@@ -49,7 +49,7 @@ node tools/pack.mjs in /tmp/deep.json      # write js/deep-text.js again
 
 `serialize` and `deserialize` are at the end of `engine.js`. `deserialize` copies known fields one by one, so a new field in `newGame()` is lost on reload until it is read there too. Broken fields fall back to defaults.
 
-An older copy of the game silently drops legacy levels that it does not know and keeps the memories spent. For this reason a save is written as version 2 only when it holds an upgrade listed in `SINCE_2`; older games then refuse it. Do the same for any future legacy upgrade.
+An older copy of the game silently drops legacy levels that it does not know and keeps the memories spent. For this reason `serialize` marks a save with the oldest version that knows all its upgrades, from the lists in `SINCE`; older games then refuse it. For new legacy upgrades, raise `SAVE_VERSION` and add their ids to `SINCE` under that version. After such a release, do not publish an older version of the game again.
 
 ### Online save and caravan
 
