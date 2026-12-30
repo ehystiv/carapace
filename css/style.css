@@ -110,6 +110,7 @@ button[aria-disabled=true] { cursor: var(--cur-dry); }
 #tabs button[aria-selected=true] { color: var(--ink); border-color: var(--accent); }
 #tabs button.dot::after { content: ''; position: absolute; top: 8px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--dew); }
 #tabs button.faint::after { top: 10px; right: 6px; width: 6px; height: 6px; background: color-mix(in oklab, var(--soft) 65%, var(--bg)); }
+#fold { display: none; }
 #body { flex: 1; min-height: 0; position: relative; }
 .page { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; --top: 14px; --side: 16px; padding: var(--top) var(--side) 28px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .page h3 { font-size: 22px; margin-top: 14px; }
@@ -280,6 +281,21 @@ dialog a { color: var(--accent); }
   #tabs button { min-height: 52px; border-bottom: 0; border-top: 3px solid transparent; margin: -1px 0 0; }
   .page { --top: 8px; --side: 10px; padding-bottom: 18px; }
   dialog.scene h2 { font-size: 40px; } dialog.scene .tale p { font-size: 20px; }
+}
+/* the panel closes to the hint and the tabs, so the scene takes the screen. The same words are in ui.js (FOLDS) */
+@media (max-width: 900px) and (orientation: portrait), (max-height: 560px) and (orientation: landscape) {
+  #panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  #fold { display: grid; place-items: center; width: 52px; min-height: 44px; padding: 0; color: var(--soft); }
+  #fold svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+  .folded #fold svg { transform: rotate(180deg); }
+  .folded #body { display: none; }
+  .folded #app { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .folded #tabs button[aria-selected=true] { color: var(--soft); border-color: transparent; }
+}
+@media (max-width: 900px) and (orientation: portrait) { #body, #tabs { grid-column: 1 / -1; } #fold { order: 1; } }
+@media (max-height: 560px) and (orientation: landscape) {
+  #panel { grid-template-rows: auto auto minmax(0, 1fr); } #hint { grid-area: 1 / 1 / 2 / -1; } #tabs { grid-area: 2 / 1; } #fold { grid-area: 2 / 2; border-bottom: 1px solid var(--line); min-height: 40px; } #body { grid-area: 3 / 1 / 4 / -1; }
+  .folded #panel { grid-template-rows: auto; padding-bottom: env(safe-area-inset-bottom); } .folded #hint { display: none; }
 }
 /* phones on their side, and strong browser zoom: the panel always keeps its place */
 @media (max-width: 1000px) and (orientation: landscape) { #app { grid-template-columns: minmax(0, 1fr) clamp(250px, 44%, 400px); } }

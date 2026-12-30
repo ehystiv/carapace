@@ -208,7 +208,7 @@ export class Stage {
   /** Splash from the button: somewhere on the garden. */
   tapAnywhere() { const p = shellPoint(.3 + Math.random() * .5, (40 + Math.random() * 100) * D).add(new T.Vector3(0, .5 + this.pet.body.position.y, 0)); this.pet.root.localToWorld(p); this.splash(p); return this.project(p); }
   // ---- frame ----
-  resize() { const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w / h < 1 ? 50 : 38; this.w = w; this.h = h; this.camera.updateProjectionMatrix(); }
+  resize() { const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; const tall = document.body.classList.contains('intro') ? 1 : Math.max(1, .85 * h / w); /* closed panel on a phone: step back, so she fits the width */ this.back = Math.sqrt(tall); this.camera.fov = w / h < 1 ? 2 * Math.atan(Math.tan(25 * D) * this.back) / D : 38; this.w = w; this.h = h; this.camera.updateProjectionMatrix(); }
   grow() { this.size = .28; }
   frame(dt, { pace = 1, resting = false, rain = false, wind = false, sky = null } = {}) {
     if (this.canvas.clientWidth !== this.w || this.canvas.clientHeight !== this.h) this.resize();
@@ -233,7 +233,7 @@ export class Stage {
   }
   aim(dt) {
     const o = this.orbit; o.idle += dt; if (o.idle > 25) o.ta += dt * .012 * Math.sin(this.t * .05); const k = 1 - Math.exp(-dt * this.shotK); o.a += (o.ta - o.a) * k; o.h += (o.th - o.h) * k; o.d += (o.td - o.d) * k;
-    const narrow = this.w / this.h < 1 ? 1.12 : 1, d = o.d * narrow * (.22 + .78 * this.size), y = 6 * this.size + (this.egg.root.visible && !this.egg.open ? .6 : 0), c = this.camera;
+    const narrow = (this.w / this.h < 1 ? 1.12 : 1) * (this.back || 1), d = o.d * narrow * (.22 + .78 * this.size), y = 6 * this.size + (this.egg.root.visible && !this.egg.open ? .6 : 0), c = this.camera;
     c.position.set(1 + Math.sin(o.a) * Math.cos(o.h) * d, Math.max(1.4, y + Math.sin(o.h) * d), Math.cos(o.a) * Math.cos(o.h) * d); c.position.x += this.dir < 0 ? -2 : 0; c.lookAt(this.dir < 0 ? -1 : 1, y, -5 * this.dip);
     // keep the tortoise centred in the part of the canvas the panel does not cover
     const { x, y: sy } = this.shift; if (x || sy) c.setViewOffset(this.w, this.h, x / 2, sy / 2, this.w, this.h); else if (c.view) c.clearViewOffset();
