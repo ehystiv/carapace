@@ -109,12 +109,16 @@ button[aria-disabled=true] { cursor: var(--cur-dry); }
 #tabs button { flex: 1; min-height: 46px; padding: 4px 2px; font-weight: 700; font-size: 16px; color: var(--soft); position: relative; border-bottom: 3px solid transparent; margin-bottom: -1px; }
 #tabs button[aria-selected=true] { color: var(--ink); border-color: var(--accent); }
 #tabs button.dot::after { content: ''; position: absolute; top: 8px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--dew); }
+#tabs button.faint::after { top: 10px; right: 6px; width: 6px; height: 6px; background: color-mix(in oklab, var(--soft) 65%, var(--bg)); }
 #body { flex: 1; min-height: 0; position: relative; }
-.page { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 28px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.page { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; --top: 14px; --side: 16px; padding: var(--top) var(--side) 28px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .page h3 { font-size: 22px; margin-top: 14px; }
 .page h3:first-child { margin-top: 0; }
 .note { color: var(--soft); font-size: 16px; }
 .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+/* stays in view while the page scrolls */
+.stick { position: sticky; top: calc(-1 * var(--top)); z-index: 2; margin: calc(-1 * var(--top)) calc(-1 * var(--side)) 0; padding: var(--top) var(--side) 6px; background: var(--bg); }
+.page:has(> .stick) { scroll-padding-top: 64px; }
 .seg { display: inline-flex; background: var(--card); border-radius: 10px; padding: 3px; }
 .seg button { min-height: 36px; padding: 2px 12px; border-radius: 8px; font-size: 16px; color: var(--soft); }
 .seg button[aria-pressed=true] { background: var(--accent); color: var(--dark); font-weight: 700; }
@@ -274,7 +278,7 @@ dialog a { color: var(--accent); }
   #hint { order: 1; min-height: 44px; padding: 7px 16px; font-size: 16px; line-height: 1.2; }
   #body { order: 2; } #tabs { order: 3; border: 0; border-top: 1px solid var(--line); padding: 0 4px env(safe-area-inset-bottom); }
   #tabs button { min-height: 52px; border-bottom: 0; border-top: 3px solid transparent; margin: -1px 0 0; }
-  .page { padding: 8px 10px 18px; }
+  .page { --top: 8px; --side: 10px; padding-bottom: 18px; }
   dialog.scene h2 { font-size: 40px; } dialog.scene .tale p { font-size: 20px; }
 }
 /* phones on their side, and strong browser zoom: the panel always keeps its place */
@@ -286,12 +290,12 @@ dialog a { color: var(--accent); }
 }
 @media (max-height: 440px) and (orientation: landscape) {
   #hint { display: none; }
-  .page { padding: 8px 8px 16px; } .page h3 { font-size: 19px; }
+  .page { --top: 8px; --side: 8px; padding-bottom: 16px; } .page h3 { font-size: 19px; }
   .row { grid-template-columns: 40px minmax(0, 1fr) auto; } .row img { width: 40px; height: 40px; } .buy { min-width: 72px; padding: 4px 8px; }
 }
 @media (max-width: 760px) and (orientation: landscape) {
   #tabs { overflow-x: auto; scrollbar-width: none; } #tabs button { flex: 1 0 auto; font-size: 14px; padding: 4px 6px; }
-  .head { flex-wrap: wrap; } .seg button { padding: 2px 8px; font-size: 14px; } .two { grid-template-columns: 1fr; }
+  .head { flex-wrap: wrap; } .stick h3 { display: none; } .seg button { padding: 2px 8px; font-size: 14px; } .two { grid-template-columns: 1fr; }
   .where { display: block; } .where span { display: block; text-align: left; font-size: 14px; } .coins { display: block; }
 }
 @media (prefers-reduced-motion: reduce) {
