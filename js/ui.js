@@ -24,9 +24,9 @@ const share = x => fmt(Math.round(x * B.unitDew * 1e5) / 1000).replace(/([.,]\d*
 /** What a pet does, with the legacy that makes it stronger. */
 export const petText = (s, x) => { if (x.k != null) return t('petKind', pick(PRODUCERS[x.k].n), fmt(Math.round((E.petKind(s) - 1) * 1000) / 10), share(E.petUnit(s)), share(1)); const fx = Object.entries(E.petPlain(s, x)).map(pct).join(', '); return x.night ? t('petNight', fx) : fx; };
 const plus = x => `+${fmt(x * 100, true)}%`;
-/** Total effect of `n` levels, in words. */
+/** Total effect of `n` levels, in words. `hands` is the song: the legacy with that id has one level and shows no total. */
 const TOTAL = {
-  roots: n => mult(1.6 ** n), seeds: n => t('nowSeeds', n), graft: n => mult(B.milestoneMult + .1 * n), prune: n => less(.8 ** n), legs: n => plus(.14 * n), fodder: n => less(.4 ** n), trail: n => plus(.75 * n),
+  roots: n => mult(1.6 ** n), seeds: n => t(n > 1 ? 'nowSeeds' : 'nowSeed', n), graft: n => mult(B.milestoneMult + .1 * n), prune: n => less(.8 ** n), legs: n => plus(.14 * n), fodder: n => less(.4 ** n), trail: n => plus(.75 * n),
   fire: n => `+${n}`, voice: n => mult(1.5 ** n), sleep: n => t('nowHours', B.offlineHours + 4 * n), kin: n => plus(.25 * n), recall: n => plus(.1 * n),
   hedge: n => plus(B.hedgeStep * n), skies: n => plus(B.skiesStep * n), temper: n => plus(B.temperStep * n), mild: n => less(1 - B.mildStep * n), band: n => t('nowBand', Math.round((B.bandDew + B.bandStep * n) * 100)),
   tame: n => plus(B.tameStep * n), herd: n => t('nowHerd', B.herdStep * 100 * n), door: n => t('nowHours', B.petHours - B.doorStep * n),
@@ -258,7 +258,7 @@ export class UI {
       pg.live.push(s => { put(n[0], fmt(s.memTotal, true)); put(n[1], fmt(s.memTotal - s.memories, true)); put(n[2], fmt(s.memories, true)); put(bonus, t('memBonus', memBonus(s.memTotal))); pearls.hidden = !s.pearls; put(pearls, t('pearlsNow', s.pearls, times(B.pearlDew ** s.pearls), times(B.pearlSpeed ** s.pearls))); }); }
     root.append(el(`<p class="note">${t('eggPassive')}</p>`));
     BRANCHES.forEach((br, k) => { root.append(el(`<h3>${pick(br)}</h3>`)); for (const l of LEGACY.filter(x => x.b === k)) { const lv = s.legacy[l.id], open = E.legacyOpen(s, l.id);
-      const row = el(`<div class="row text ${open ? '' : 'locked'}"><div><h4>${esc(pick(l.n))}<em>${l.max > 1 ? `${lv}/${l.max}` : ''}</em></h4><p>${esc(pick(l.e))}</p>${lv && TOTAL[l.id] ? `<p class="effect">${t('now', TOTAL[l.id](lv))}</p>` : ''}</div></div>`); root.append(row);
+      const row = el(`<div class="row text ${open ? '' : 'locked'}"><div><h4>${esc(pick(l.n))}<em>${l.max > 1 ? `${lv}/${l.max}` : ''}</em></h4><p>${esc(pick(l.e))}</p>${lv && l.max > 1 && TOTAL[l.id] ? `<p class="effect">${t('now', TOTAL[l.id](lv))}</p>` : ''}</div></div>`); root.append(row);
       if (!open) { row.firstChild.append(el(`<p>${esc(t('needs', pick(LEGACY.find(x => x.id === l.req[0]).n), l.req[1]))}</p>`)); continue; }
       if (lv >= l.max) { row.append(el(`<span class="done">${t('maxed')}</span>`)); continue; }
       const b = this.btn('memory', 'l' + l.id, () => E.buyLegacy(this.s, l.id) && 'find'); row.append(b); pg.live.push(s => { const c = E.legacyCost(s, l.id); this.setBtn(b, fmt(c, true), t('memories'), c <= s.memories); }); } });
