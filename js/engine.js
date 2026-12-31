@@ -57,6 +57,9 @@ export const regionAt = dist => {
   return r;
 };
 
+/** Rain falls as snow here. Only the look and the words change: the bonus is the same. Where the land is green again, it rains. */
+export const snowing = s => REGIONS[regionAt(s.dist)].id === 'snow' && !s.turn;
+
 /** Position on the road in stages: one stage from each place to the next. */
 export const stagesAt = dist => { const r = regionAt(dist), a = REGIONS[r].at, b = REGIONS[r + 1]?.at; return r + (b ? (dist - a) / (b - a) : 0); };
 /** Keepers at work in a role. A guest sent by a friend helps in all three. */

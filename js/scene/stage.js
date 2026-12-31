@@ -168,13 +168,13 @@ export class Stage {
     this.wind.update(dt, move, on ? 1 : this.air.breeze * .26, this.dir, this.world.under()); const g = this.wind.gust; gustUniform.value = g; this.swing += dt * (1 + g * 1.6); windUniform.value = this.swing; lowUniform.value.x += dt * (1 + g * .25); lowUniform.value.y = g * this.dir; this.world.gust = g * this.dir;
     if (g > .3 && !this.swim && Math.random() < dt * (this.low ? 5 : 16)) { const x = Math.random() * 34 - 20 * this.dir - 8, z = Math.random() * 16 - 6; this.motes.add(x, this.world.heightAt(x, z) + .3, z, { v: [this.dir * (6 + Math.random() * 5), .5, 0], life: 1.3, size: .8, grow: 1.4, color: '#' + this.world.pal.g1.clone().lerp(World.white, .4).getHexString(), alpha: .26 }); }
   }
-  /** Rain over the garden: darker sky, drops that bounce on the shell. */
-  pour(dt, move, on) {
-    const W = this.world, S = this.shower; S.update(dt, move, on ? 1 : 0, (x, z) => { const y = W.heightAt(x, z); return W.water.visible ? Math.max(y, W.level + .08) : y; }, this.wind.gust * this.dir, this.camera.position);
+  /** Rain over the garden: darker sky, drops that bounce on the shell. In the cold it is snow: flakes that fall slowly, without a splash. */
+  pour(dt, move, on, snow) {
+    const W = this.world, S = this.shower; S.update(dt, move, on ? 1 : 0, (x, z) => { const y = W.heightAt(x, z); return W.water.visible ? Math.max(y, W.level + .08) : y; }, this.wind.gust * this.dir, this.camera.position, snow);
     const w = S.wet; if (w < .001) return; const u = W.sky.material.uniforms, grey = this.grey ??= new T.Color('#6d7394');
     for (const k of ['top', 'mid', 'low']) u[k].value.lerp(grey, w * .38); u.sunCol.value.multiplyScalar(1 - w * .45); u.stars.value *= 1 - w * .8; u.aurora.value *= 1 - w * .5;
     W.sun.intensity *= 1 - w * .34; W.back.intensity *= 1 - w * .3; this.scene.fog.color.lerp(grey, w * .3); this.scene.fog.near *= 1 - w * .2; this.scene.fog.far *= 1 - w * .14;
-    if (Math.random() < dt * w * (this.low ? 14 : 46) && this.pet.root.visible) { const a = Math.random() * 6.28, p = shellPoint(Math.sqrt(Math.random()) * .97, a); this.pet.root.localToWorld(p); for (let i = 0; i < 2; i++) this.motes.add(p.x, p.y + .1, p.z, { v: [(Math.random() - .5) * 1.8, 1.4 + Math.random(), (Math.random() - .5) * 1.8], g: -7, life: .45, size: .11, color: '#d3efff' }); }
+    if (Math.random() < dt * w * (1 - S.snow) * (this.low ? 14 : 46) && this.pet.root.visible) { const a = Math.random() * 6.28, p = shellPoint(Math.sqrt(Math.random()) * .97, a); this.pet.root.localToWorld(p); for (let i = 0; i < 2; i++) this.motes.add(p.x, p.y + .1, p.z, { v: [(Math.random() - .5) * 1.8, 1.4 + Math.random(), (Math.random() - .5) * 1.8], g: -7, life: .45, size: .11, color: '#d3efff' }); }
   }
   /** Night over the land. Each region keeps a part of its own colours. The sun goes down, the moon comes up in its place. */
   nightfall(dark) {
@@ -236,7 +236,7 @@ export class Stage {
   // ---- frame ----
   resize() { const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; const tall = document.body.classList.contains('intro') ? 1 : Math.max(1, .85 * h / w); /* closed panel on a phone: step back, so she fits the width */ this.back = Math.sqrt(tall); this.camera.fov = w / h < 1 ? 2 * Math.atan(Math.tan(25 * D) * this.back) / D : 38; this.w = w; this.h = h; this.camera.updateProjectionMatrix(); }
   grow() { this.size = .28; }
-  frame(dt, { pace = 1, resting = false, rain = false, wind = false, sky = null, dark = 0 } = {}) {
+  frame(dt, { pace = 1, resting = false, rain = false, snow = false, wind = false, sky = null, dark = 0 } = {}) {
     if (this.canvas.clientWidth !== this.w || this.canvas.clientHeight !== this.h) this.resize();
     this.t += dt; const t = this.t;
     const rest = resting && !this.swim && this.world.under() === this.world.target;
@@ -245,7 +245,7 @@ export class Stage {
     this.pet.root.scale.setScalar(this.size);
     const R = this.pet.root, want = this.dir > 0 ? 0 : Math.PI, turnBy = want - R.rotation.y; R.rotation.y += Math.sign(turnBy) * Math.min(Math.abs(turnBy), dt * .55);
     this.dip += ((this.swim ? 1 : 0) - this.dip) * (1 - Math.exp(-dt * .35)); R.position.set(0, -2.9 * this.dip + Math.sin(t * .9) * .18 * this.dip, -17 * this.dip);
-    const held = this.egg.root.visible && !this.egg.open, move = held || Math.abs(turnBy) > .05 ? 0 : this.speed * dt * this.dir * (1 - this.dip); if (held) this.size = .16; this.world.update(dt, move); this.pet.update(dt, t, this.stride, move * this.dir / this.size, (x, z) => this.world.landAt(x * this.dir * this.size, z * this.dir * this.size) / this.size, this.dip); this.mates.update(dt, t, move, this.world, this.camera); this.nightfall(dark); this.blow(dt, move, wind); this.pour(dt, move, rain); this.climate(dt, sky); this.small(dt, t, move);
+    const held = this.egg.root.visible && !this.egg.open, move = held || Math.abs(turnBy) > .05 ? 0 : this.speed * dt * this.dir * (1 - this.dip); if (held) this.size = .16; this.world.update(dt, move); this.pet.update(dt, t, this.stride, move * this.dir / this.size, (x, z) => this.world.landAt(x * this.dir * this.size, z * this.dir * this.size) / this.size, this.dip); this.mates.update(dt, t, move, this.world, this.camera); this.nightfall(dark); this.blow(dt, move, wind); this.pour(dt, move, rain, snow); this.climate(dt, sky); this.small(dt, t, move);
     glowUniform.value = .8 + Math.max(this.world.pal.stars, dark) * .55 + dark * .25 + Math.sin(t * 1.7) * .05;
     this.warm.intensity = 60 + dark * 50;
     this.blades.forEach((b, i) => { b.rotation.z -= dt * (.8 + this.stride * 2.4 + i * .1 + this.wind.gust * 6); });

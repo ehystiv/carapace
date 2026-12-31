@@ -131,6 +131,13 @@ test('every kind keeps its worth: shares add up, and the first kinds still matte
   d.rates.slice(0, 8).forEach((r, i) => assert.ok(r / d.baseDps > .05, `${i}: ${r / d.baseDps}`));
 });
 
+test('rain is snow in the Snow Pass only, with the same bonus', () => {
+  const i = REGIONS.findIndex(x => x.id === 'snow'), at = dist => { const s = E.newGame(0); s.own[0] = 20; s.dist = dist; return s; };
+  assert.deepEqual(REGIONS.map((x, k) => E.snowing(at(x.at)) ? k : -1).filter(k => k >= 0), [i]);
+  assert.ok(!E.snowing(at(REGIONS[i].at - .01))); assert.ok(E.snowing(at(REGIONS[i + 1].at - .01)));
+  const s = at(REGIONS[i].at); assert.equal(E.catchSpirit(s, .5).k, 'rain'); assert.equal(E.derive(s).buffDew, 3);
+});
+
 test('weather: same for a whole UTC day, all kinds in five days, never twice in a row', () => {
   const D = 864e5; assert.equal(E.skyOf(100 * D), E.skyOf(101 * D - 1));
   for (let k = 4000; k < 4040; k++) assert.equal(new Set([0, 1, 2, 3, 4].map(i => E.skyOf((k * 5 + i) * D))).size, SKIES.length);

@@ -37,7 +37,7 @@ const game = {
   catchSpirit(x, y) {
     if (!this.spiritHere) return; cloud.touch(); this.spiritHere = false; const back = turning(this.state), r = back ? { k: 'pour', v: pour(this.state, DEEP_BALANCE.spiritSeconds, on) } : E.catchSpirit(this.state, Math.random()); if (back) this.state.stats.spirits++; nextSpirit();
     if (stage && x == null) ({ x, y } = stage.project(stage.spirit.position)); stage?.hideSpirit(true); audio.play('spirit');
-    const n = r.k === 'rain' || r.k === 'wind' ? dur(r.v) : fmt(r.v); const text = back ? deep(['gift'], n) : t({ dew: 'gDew', rain: 'gRain', wind: 'gWind', story: 'gStory' }[r.k], n); ui.toast(text, ''); ui.refresh();
+    const n = r.k === 'rain' || r.k === 'wind' ? dur(r.v) : fmt(r.v); const text = back ? deep(['gift'], n) : t({ dew: 'gDew', rain: E.snowing(this.state) ? 'gSnow' : 'gRain', wind: 'gWind', story: 'gStory' }[r.k], n); ui.toast(text, ''); ui.refresh();
   },
   /** Pictures of the pets, by id. Drawn the first time somebody looks at them. */
   petIcons() { if (!stage) return {}; if (!this.pets) { const l = stage.icons(PETS.map(x => x.id)); this.pets = Object.fromEntries(PETS.map((x, i) => [x.id, l[i]])); } return this.pets; },
@@ -243,7 +243,7 @@ const band = new Band(cloud, {
 const caravan = new Caravan({
   cloud, band, ui, place: i => ui.place(i), invite: '',
   async signIn() { if (await signIn()) await settled(); caravan.open(); },
-  gift(x) { cloud.touch(); const s = game.state; let text; if (x.kind === 'helper' && !turning(s)) { E.welcome(s, x.name); dress(); audio.play('find'); save(); return t('guestIn', x.name); } if (turning(s)) text = deep(['gift'], fmt(pour(s, DEEP_BALANCE.spiritSeconds, on))); else { const r = E.openGift(s, x.kind); text = t({ rain: 'gRain', wind: 'gWind', story: 'giftStory' }[r.k], r.k === 'story' ? fmt(r.v) : dur(r.v)); } audio.play('spirit'); save(); return text; },
+  gift(x) { cloud.touch(); const s = game.state; let text; if (x.kind === 'helper' && !turning(s)) { E.welcome(s, x.name); dress(); audio.play('find'); save(); return t('guestIn', x.name); } if (turning(s)) text = deep(['gift'], fmt(pour(s, DEEP_BALANCE.spiritSeconds, on))); else { const r = E.openGift(s, x.kind); text = t({ rain: E.snowing(s) ? 'gSnow' : 'gRain', wind: 'gWind', story: 'giftStory' }[r.k], r.k === 'story' ? fmt(r.v) : dur(r.v)); } audio.play('spirit'); save(); return text; },
 });
 if (cloud.on) game.caravan = caravan;
 /** Resolves when the online save is in step. */
@@ -312,7 +312,7 @@ function loop(now) {
     if (!$('#dialog').open) { if (queue.length) queue.shift()(); else if (homePending) { const v = homePending; homePending = 0; save(); homecoming(v); } else if (seaPending) { seaPending = false; save(); ending(); } else if (E.needsTrait(s)) askTrait(); }
   }
   const d = E.derive(s);
-  stage?.frame(dt, { pace: Math.min(1, Math.log10(1 + d.speed * 3600 / 27) / 2) * (d.buffSpeed > 1 ? 1.3 : 1), resting: s.sea && !awake, rain: started && !fading && d.buffDew > 1, wind: started && !fading && d.buffSpeed > 1, sky: turning(s) ? null : SKIES[s.sky]?.id, dark: E.darkness(Date.now()) }); if (document.visibilityState === 'visible' && ms < 500) stage?.adapt(ms);
+  stage?.frame(dt, { pace: Math.min(1, Math.log10(1 + d.speed * 3600 / 27) / 2) * (d.buffSpeed > 1 ? 1.3 : 1), resting: s.sea && !awake, rain: started && !fading && d.buffDew > 1, snow: E.snowing(s), wind: started && !fading && d.buffSpeed > 1, sky: turning(s) ? null : SKIES[s.sky]?.id, dark: E.darkness(Date.now()) }); if (document.visibilityState === 'visible' && ms < 500) stage?.adapt(ms);
   ui.count();
   if ((uiClock += dt) > .2) { uiClock = 0; ui.refresh(); }
   if ((dressClock += dt) > 1) { dressClock = 0; dress(); mates(); if (started && !fading) lookAround(); }

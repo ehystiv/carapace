@@ -1,6 +1,6 @@
 // The caravan window: friends, requests and gifts. The data comes from friends.js.
 import { BALANCE as B, REGIONS, DECOR } from './data.js';
-import { regionAt, stagesAt, LAST_REGION, bandDew, canLend, lend, tripPrize, birthHue } from './engine.js';
+import { regionAt, snowing, stagesAt, LAST_REGION, bandDew, canLend, lend, tripPrize, birthHue } from './engine.js';
 import { turning } from './deep.js';
 import { t, sub, fmt, dur, getLang } from './text.js';
 import { $, el } from './ui.js';
@@ -45,7 +45,7 @@ export class Caravan {
   fill() {
     const o = $('#band'); if (!o || this.busy) return; const { cloud, band, invite } = this.app, b = band;
     const s = this.app.ui.s, g = s.band;
-    const key = JSON.stringify([!!cloud.user, cloud.linked, b.status, b.card?.name, b.friends, b.gifts, b.asks, b.today(), invite, this.naming, this.adding, this.picked, this.host, getLang(), this.laying, b.old, b.traces, g.guests.map(x => [x.name, Math.ceil(x.t / 60)]), g.lent && Math.ceil(g.lent.t / 60), g.week, Math.floor(g.walk), g.prize, g.laid, canLend(s), s.sea, s.gen, s.legacy.band]);
+    const key = JSON.stringify([!!cloud.user, cloud.linked, b.status, b.card?.name, b.friends, b.gifts, b.asks, b.today(), invite, this.naming, this.adding, this.picked, this.host, getLang(), this.laying, b.old, b.traces, g.guests.map(x => [x.name, Math.ceil(x.t / 60)]), g.lent && Math.ceil(g.lent.t / 60), g.week, Math.floor(g.walk), g.prize, g.laid, canLend(s), snowing(s), s.sea, s.gen, s.legacy.band]);
     if (key === this.key || (this.key && o.contains(document.activeElement) && document.activeElement.value)) return; this.key = key;
     o.replaceChildren(); let box; const group = title => { box = el(`<section class="group">${title ? `<h3>${title}</h3>` : ''}</section>`); o.append(box); }; group();
     const add = html => { const n = el(html); box.append(n); return n; }, p = (x, c = '') => add(`<p class="${c}">${x}</p>`);
@@ -76,7 +76,7 @@ export class Caravan {
     if (b.asks.length) group(t('bandAsks'));
     for (const x of b.asks) { const r = this.row(box, x.name, t('bandWants')); button(r, t('bandYes'), () => this.run(() => b.accept(x))); button(r, t('bandNo'), () => this.run(() => b.refuse(x)), 'plain'); }
     if (b.gifts.length) group(t('gifts'));
-    for (const x of b.gifts) button(this.row(box, x.name, x.kind === 'helper' ? t('guestD', B.guestTime / 3600) : t('giftFrom', sub('giftK', x.kind))), t('giftOpen'), () => this.run(async () => (x.kind === 'helper' && !turning(s) && g.guests.length >= B.guestMost ? t('guestFull') : await b.take(x) ? this.app.gift(x) : t('giftGone'))));
+    for (const x of b.gifts) button(this.row(box, x.name, x.kind === 'helper' ? t('guestD', B.guestTime / 3600) : t('giftFrom', sub('giftK', x.kind === 'rain' && snowing(s) ? 'snow' : x.kind))), t('giftOpen'), () => this.run(async () => (x.kind === 'helper' && !turning(s) && g.guests.length >= B.guestMost ? t('guestFull') : await b.take(x) ? this.app.gift(x) : t('giftGone'))));
     if (!b.old && b.friends.length) {
       const j = trip(g.walk, this.list, g.week, b.now(), B.tripStages), done = g.prize >= g.week; group(t('trip'));
       if (!j.on && !done) p(t('tripAlone'), 'note'); else { add(`<p><b>${t('tripNow', fmt(j.sum, true), j.goal)}</b></p>`); add(`<div class="meter"><i style="width:${done ? 100 : Math.min(100, j.sum / j.goal * 100)}%"></i></div>`); const who = p('', 'note'); who.textContent = [[t('tripYou'), g.walk], ...j.parts.map(x => [x.name, x.n])].map(([n, v]) => `${n} ${fmt(v, true)}`).join(', '); }

@@ -104,7 +104,7 @@ export class UI {
       const T = s.turn, q = ((T.r + 1 - T.p) / last * 100).toFixed(1) + '%'; if (this.pet._l !== q) { this.pet.style.left = this.pet._l = q; this.fillBar.style.left = q; } this.dots.forEach((u, i) => u.classList.toggle('on', i > T.r));
       put($('.where span'), deep(['until'], dur((1 - T.p) / flow(s))));
     } else if (this.fillBar.style.left) { this.fillBar.style.left = ''; this.fillBar._w = null; }
-    const bf = s.buffs.map(x => `${t(x.k === 'dew' ? 'bDew' : 'bSpeed')}  ${x.t > 120 ? dur(Math.ceil(x.t / 60) * 60) : Math.ceil(x.t) + ' s'}`).join('|'); if (this.bf !== bf) { this.bf = bf; $('#buffs').innerHTML = bf ? bf.split('|').map(x => `<span class="buff">${x}</span>`).join('') : ''; }
+    const bf = s.buffs.map(x => `${t(x.k !== 'dew' ? 'bSpeed' : E.snowing(s) ? 'bSnow' : 'bDew')}  ${x.t > 120 ? dur(Math.ceil(x.t / 60) * 60) : Math.ceil(x.t) + ' s'}`).join('|'); if (this.bf !== bf) { this.bf = bf; $('#buffs').innerHTML = bf ? bf.split('|').map(x => `<span class="buff">${x}</span>`).join('') : ''; }
     $('.spirit').hidden = !this.g.spiritHere;
 
     const open = this.tabsOpen(d), free = E.freeKeepers(s, d), routes = REGIONS[r].routes;
