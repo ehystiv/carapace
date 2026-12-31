@@ -6,6 +6,7 @@ import { Tortoise, shellPoint, shellHeight, STEP } from './tortoise.js';
 import { openGround, share } from './paths.js';
 import { petBody, petWings, gait } from './pets.js';
 import { World } from './world.js';
+import { Mates } from './mates.js';
 import { Motes, Birds, Prints, Egg, Rain, Wind, Butterflies } from './life.js';
 
 const COUNTS = [1, 10, 30, 75, 150]; // units owned at which another copy appears on the shell
@@ -44,7 +45,7 @@ export class Stage {
     this.maxRatio = low ? 1 : Math.min(2, devicePixelRatio || 1); this.ratio = this.maxRatio; this.slow = 0; this.fast = 0;
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(38, 1, .5, 420);
     this.world = new World(this.scene, 2048, low ? 100 : 150);
-    this.pet = new Tortoise(); this.scene.add(this.pet.root); this.pet.onStep = (x, z, y) => { this.puff(x, z, y); this.onStep?.(); };
+    this.mates = new Mates(this.scene, low ? 1 : 3); this.pet = new Tortoise(); this.scene.add(this.pet.root); this.pet.onStep = (x, z, y) => { this.puff(x, z, y); this.onStep?.(); };
     this.garden = new T.Group(); this.pet.body.add(this.garden); this.items = GARDEN.map(() => []); this.blades = []; this.pops = [];
     this.keepers = []; this.stride = .3; this.t = 0; this.size = 1; this.dir = 1; this.swim = false; this.dip = 0; this.air = { clear: 0, mist: 0, breeze: 0, stars: 0, seeds: 0 };
     this.orbit = { a: .35, h: .17, d: 29, ta: .35, th: .17, td: 29, idle: 0 };
@@ -226,7 +227,8 @@ export class Stage {
     const r = this.canvas.getBoundingClientRect(), v = new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), ray = new T.Raycaster(); ray.setFromCamera(v, this.camera);
     if (this.spirit.visible) { const s = this.project(this.spirit.position); if (Math.hypot(s.x - e.clientX, s.y - e.clientY) < Math.max(56, r.height * .09)) return this.onSpirit?.(e.clientX, e.clientY); }
     const hit = ray.intersectObjects([this.pet.root], true)[0];
-    if (hit) { this.splash(hit.point); let o = hit.object; if (o.userData.pet || o.parent.userData.pet) { const k = this.keepers.find(x => x.gait); if (k) k.joy = 1.5; } if (this.pet.head === o.parent) this.pet.happy = 1.2; while (o && o.userData.kind == null) o = o.parent; if (o) { this.pops = this.pops.filter(p => p.m !== o); o.position.y = o.userData.y; this.pops.push({ m: o, t: .55, k: o.userData.k }); } this.onTap?.(e.clientX, e.clientY); }
+    if (hit) { this.splash(hit.point); let o = hit.object; if (o.userData.pet || o.parent.userData.pet) { const k = this.keepers.find(x => x.gait); if (k) k.joy = 1.5; } if (this.pet.head === o.parent) this.pet.happy = 1.2; while (o && o.userData.kind == null) o = o.parent; if (o) { this.pops = this.pops.filter(p => p.m !== o); o.position.y = o.userData.y; this.pops.push({ m: o, t: .55, k: o.userData.k }); } this.onTap?.(e.clientX, e.clientY); return; }
+    const mate = this.mates.at(e.clientX, e.clientY, p => this.project(p)); if (mate) this.onMate?.(mate);
   }
   project(p) { const v = p.clone().project(this.camera), r = this.canvas.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, front: v.z < 1 }; }
   /** Splash from the button: somewhere on the garden. */
@@ -243,7 +245,7 @@ export class Stage {
     this.pet.root.scale.setScalar(this.size);
     const R = this.pet.root, want = this.dir > 0 ? 0 : Math.PI, turnBy = want - R.rotation.y; R.rotation.y += Math.sign(turnBy) * Math.min(Math.abs(turnBy), dt * .55);
     this.dip += ((this.swim ? 1 : 0) - this.dip) * (1 - Math.exp(-dt * .35)); R.position.set(0, -2.9 * this.dip + Math.sin(t * .9) * .18 * this.dip, -17 * this.dip);
-    const held = this.egg.root.visible && !this.egg.open, move = held || Math.abs(turnBy) > .05 ? 0 : this.speed * dt * this.dir * (1 - this.dip); if (held) this.size = .16; this.world.update(dt, move); this.pet.update(dt, t, this.stride, move * this.dir / this.size, (x, z) => this.world.landAt(x * this.dir * this.size, z * this.dir * this.size) / this.size, this.dip); this.nightfall(dark); this.blow(dt, move, wind); this.pour(dt, move, rain); this.climate(dt, sky); this.small(dt, t, move);
+    const held = this.egg.root.visible && !this.egg.open, move = held || Math.abs(turnBy) > .05 ? 0 : this.speed * dt * this.dir * (1 - this.dip); if (held) this.size = .16; this.world.update(dt, move); this.pet.update(dt, t, this.stride, move * this.dir / this.size, (x, z) => this.world.landAt(x * this.dir * this.size, z * this.dir * this.size) / this.size, this.dip); this.mates.update(dt, t, move, this.world, this.camera); this.nightfall(dark); this.blow(dt, move, wind); this.pour(dt, move, rain); this.climate(dt, sky); this.small(dt, t, move);
     glowUniform.value = .8 + Math.max(this.world.pal.stars, dark) * .55 + dark * .25 + Math.sin(t * 1.7) * .05;
     this.warm.intensity = 60 + dark * 50;
     this.blades.forEach((b, i) => { b.rotation.z -= dt * (.8 + this.stride * 2.4 + i * .1 + this.wind.gust * 6); });

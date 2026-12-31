@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BALANCE as B } from '../js/data.js';
 import * as E from '../js/engine.js';
-import { cleanName, cleanCode, newCode, activeCount, toFields, fromDoc, readTraces, trip, weekOf, DAY } from '../js/friends.js';
+import { cleanName, cleanCode, newCode, activeCount, toFields, fromDoc, readTraces, trip, weekOf, nearby, DAY } from '../js/friends.js';
 
 test('caravan: friends raise dew and pace, and the lists of bonuses agree', () => {
   const s = E.newGame(0); s.own[0] = 20; s.vigour = 3; const a = E.derive(s); s.band.n = 5; const b = E.derive(s);
@@ -41,4 +41,11 @@ test('caravan: weekly journey', () => {
   assert.equal(weekOf(Date.UTC(2026, 11, 28)), weekOf(Date.UTC(2027, 0, 3, 23))); assert.equal(weekOf(Date.UTC(2027, 0, 4)), weekOf(Date.UTC(2026, 11, 28)) + 1);
   const now = 10 * DAY, j = trip(10, [{ at: now, week: 3, walk: 155, name: 'a' }, { at: now, week: 2, walk: 900 }, { at: 1, week: 3, walk: 20, name: 'b' }], 3, now, 25); assert.equal(j.goal, 75); assert.equal(j.sum, 27.5); assert.equal(trip(9, [], 3, now, 25).on, false);
   const s = E.newGame(0); s.own[0] = 10; E.tick(s, 5e4); assert.ok(Math.abs(s.band.walk - E.stagesAt(s.dist)) < 1e-6); assert.equal(E.takePrize(s, 3), B.tripMin); assert.equal(E.takePrize(s, 3), 0); assert.equal(s.memTotal, 3);
+});
+
+test('caravan: a friend is in sight within a quarter of a region, also across a border', () => {
+  const at = (id, dist, more) => ({ id, dist, ...more }), ids = (l, d) => nearby(l, d).map(x => x.f.id); // the second region goes from 10 to 80
+  assert.deepEqual(ids([at('far', 63), at('ahead', 62), at('close', 46), at('behind', 28), at('late', 27), at('asked', undefined, { waiting: true })], 45), ['close', 'ahead', 'behind']);
+  assert.deepEqual(ids([at('next', 100)], 75), ['next']); assert.deepEqual(ids([at('sea', B.seaDistance)], B.seaDistance), ['sea']);
+  const [a] = nearby([at('a', 62)], 45), [b] = nearby([at('b', 28)], 45); assert.ok(a.gap > .9 && a.gap <= 1); assert.ok(b.gap < -.9 && b.gap >= -1);
 });
