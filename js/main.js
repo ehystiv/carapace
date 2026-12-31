@@ -10,6 +10,7 @@ import { Audio } from './audio.js';
 import { Cloud } from './cloud.js';
 import { Copies } from './copies.js';
 import { Band, ACTIVE, cleanCode, weekOf, trip, nearby } from './friends.js';
+import { lookOf } from './look.js';
 import { Caravan, tint, shellOf } from './caravan.js';
 
 // The host ignores ?v=, so an old page kept by the browser can receive this newer code. Get the matching page and style.
@@ -79,7 +80,7 @@ function tide() { // what the land looks like, and how high the water stands
 }
 function dress(animate = true) { if (!stage) return; if (!fading) tide(); stage.wear(outfit(game.state), animate && started && !fading); stage.setGarden(game.state.own, animate, game.state.beds); stage.setKeepers(game.state.roles, turning(game.state) ? 0 : game.state.band.guests.length, game.state.pet); }
 /** Friends close to us on the journey: their tortoises show in the distance. */
-function mates() { const s = game.state; stage?.mates.set(turning(s) ? [] : nearby(band.friends, s.dist).map(({ f, gap }) => ({ id: f.id, gap, color: shellOf(f) }))); }
+function mates() { const s = game.state; stage?.mates.set(turning(s) ? [] : nearby(band.friends, s.dist).map(({ f, gap }) => ({ id: f.id, gap, look: f.look, wear: { color: shellOf(f), ...f.look, lamp: DECOR[4].items[f.look?.lamp ?? 0].c } }))); }
 const nextSpirit = () => { game.state.spiritIn = (B.spiritMin + Math.random() * (B.spiritMax - B.spiritMin)) / E.derive(game.state).mult.spirit; };
 
 const newPet = x => ui.toast(t('petCame', pick(x.n)), `${petText(game.state, x)}. ${t('petGo')}`);
@@ -236,7 +237,7 @@ const band = new Band(cloud, {
   found(names) { const s = game.state; for (const n of names) ui.toast(t('traceSeen', n), turning(s) ? deep(['gift'], fmt(pour(s, B.thanksTime, on))) : gained(E.tales(s, B.traceStories))); save(); },
   trip() { const s = game.state, j = trip(s.band.walk, band.friends, s.band.week, band.now(), B.tripStages); if (!band.old && j.on && j.sum >= j.goal) { const n = E.takePrize(s, s.band.week); if (n) { ui.toast(t('trip'), t('tripWon', fmt(n, true))); audio.play('big'); stage?.celebrate(); save(); } } },
   band: () => game.state.band, count: company, changed: () => { caravan.changed(); },
-  place() { const s = game.state; return { dist: Math.floor(s.sea || turning(s) ? B.seaDistance : s.dist), gen: s.gen, week: s.band.week, walk: Math.min(1e4, Math.floor(s.band.walk * 10)), shell: s.deco.shell }; },
+  place() { const s = game.state; return { dist: Math.floor(s.sea || turning(s) ? B.seaDistance : s.dist), gen: s.gen, week: s.band.week, walk: Math.min(1e4, Math.floor(s.band.walk * 10)), shell: s.deco.shell, ...(!turning(s) && { look: lookOf(s) }) }; },
   thanks(names) { const s = game.state; for (const n of names) ui.toast(t('bandThanks', n), turning(s) ? deep(['gift'], fmt(pour(s, B.thanksTime, on))) : t('bandThanksD', fmt(E.giftThanks(s, 1)))); save(); },
   news(gifts, asks) { for (const x of asks) ui.toast(t('bandHello', x.name), t('bandGo')); for (const x of gifts) ui.toast(t(x.kind === 'helper' ? 'bandKeeper' : 'bandGift', x.name), t('bandGo')); if (gifts.length + asks.length) audio.play('find'); },
 });
