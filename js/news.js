@@ -1,6 +1,9 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'snowfall', date: '2026-12-31', n: ['Al Passo delle Nevi nevica', 'It snows in the Snow Pass'], d: [
+    ['Nel Passo delle Nevi, al posto della pioggia scende la neve. Il bonus è lo stesso: rugiada ×3.', 'In the Snow Pass, snow falls instead of rain. The bonus is the same: dew ×3.'],
+  ] },
   { id: 'friends-in-sight', date: '2026-12-31', n: ['Gli amici vicini si vedono', 'Friends nearby are in sight'], d: [
     ['Quando un amico della carovana è vicino a te nel viaggio, vedi la sua tartaruga in lontananza, con il colore del suo guscio.', 'When a friend of the caravan is close to you on the journey, you see their tortoise in the distance, with the colour of its shell.'],
     ['È davanti se è più avanti di te, dietro se è più indietro. Toccala per sapere di chi è.', 'It walks ahead if your friend is further on, and behind if not. Tap it to see whose it is.'],
