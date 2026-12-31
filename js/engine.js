@@ -123,6 +123,10 @@ export function decorate(s, id, i) { const k = DECOR.find(x => x.id === id); if 
 export const refrains = (s, id) => Math.floor(s.songs[id] / B.refrainEvery);
 /** The walking song: its levels, times its refrains. */
 const paceSong = s => (1 + SONG.pace.step * s.songs.pace) * (1 + B.refrainPace * refrains(s, 'pace'));
+/** Bonuses of each route in a region. With "Two paths" both count, but without what they take away: the upgrade must never do worse than one route. */
+export const routeFx = (s, region) => (REGIONS[region].routes ?? []).map(r => (s.legacy.fork ? Object.fromEntries(Object.entries(r.fx).filter(([, v]) => v >= 1)) : r.fx));
+/** The ones that count now. */
+const activeRoutes = (s, region) => routeFx(s, region).filter((_, i) => s.legacy.fork || s.routes[region] === i);
 /** All multipliers that follow from the current state. */
 export function derive(s) {
   const L = s.legacy, region = regionAt(s.dist);
@@ -131,11 +135,7 @@ export function derive(s) {
   for (const i of s.relics) apply(RELICS[i].fx);
   apply(skyFx(s)); apply(phaseFx(s)); apply(traitFx(s)); apply(petFx(s));
   for (const p of helping(s)) apply(pairFx(s, p));
-  const routes = REGIONS[region].routes;
-  if (routes) {
-    if (L.fork) routes.forEach(r => apply(r.fx));
-    else if (s.routes[region] != null) apply(routes[s.routes[region]].fx);
-  }
+  activeRoutes(s, region).forEach(apply);
   const work = 1 + SONG.work.step * s.songs.work;
   const gardeners = 1 + B.gardener * crew(s, 'gardener') * work;
   const guides = 1 + B.guide * crew(s, 'guide') * work;
@@ -177,8 +177,8 @@ export function derive(s) {
 
 const dayParts = (s, key) => [['trait', traitFx(s)[key] ?? 1], ['beds', helping(s).reduce((a, p) => a * (pairFx(s, p)[key] ?? 1), 1)], ['sky', skyFx(s)[key] ?? 1], ['phase', phaseFx(s)[key] ?? 1], ['pet', petFx(s)[key] ?? 1]];
 function foundParts(s, key) {
-  const region = regionAt(s.dist), routes = REGIONS[region].routes, of = list => list.reduce((a, x) => a * (x?.fx[key] ?? 1), 1);
-  return [['relics', of(s.relics.map(i => RELICS[i]))], ['road', routes ? of(s.legacy.fork ? routes : [routes[s.routes[region]]]) : 1]];
+  const of = list => list.reduce((a, fx) => a * (fx[key] ?? 1), 1);
+  return [['relics', of(s.relics.map(i => RELICS[i].fx))], ['road', of(activeRoutes(s, regionAt(s.dist)))]];
 }
 /** The same for the pace, vigour and wind included. Times `speedBase`, their product is `derive(s).speed`. */
 export function speedParts(s) {

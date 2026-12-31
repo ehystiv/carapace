@@ -1,6 +1,10 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'two-paths', date: '2026-12-31', n: ['Due sentieri non rallenta più', 'Two paths no longer slows her down'], d: [
+    ['Con Due sentieri, nella Palude degli Specchi il passo ora è ×1,4 e non ×1,26. La rugiada resta ×3.', 'With Two paths, the pace in the Mirror Marsh is now ×1.4, not ×1.26. Dew stays ×3.'],
+    ['Senza il potenziamento, le due strade della palude non cambiano.', 'Without the upgrade, the two routes of the marsh do not change.'],
+  ] },
   { id: 'friends-dressed', date: '2026-12-31', n: ['Le decorazioni degli amici', 'The decorations of friends'], d: [
     ['La tartaruga di un amico vicino ora mostra le sue decorazioni e le piante del suo giardino.', 'The tortoise of a friend nearby now shows their decorations and the plants of their garden.'],
     ['Le vedi quando anche il tuo amico ha aperto il gioco aggiornato.', 'You see them once your friend has opened the updated game too.'],
