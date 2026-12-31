@@ -10,10 +10,11 @@ test('caravan: friends raise dew and pace, and the lists of bonuses agree', () =
   assert.ok(Math.abs(b.dps / a.dps - (1 + 5 * B.bandDew)) < 1e-9); assert.ok(Math.abs(b.speed / a.speed - (1 + 5 * B.bandSpeed)) < 1e-9);
   for (const f of [E.dewParts, E.speedParts]) assert.ok(f(s).some(([k, v]) => k === 'band' && Math.abs(v - 1.25) < 1e-9));
 });
-test('caravan: gifts add up, stories need tellers, thanks give dew', () => {
+test('caravan: gifts add up, stories come even without tellers, thanks give dew', () => {
   const s = E.newGame(0); s.own[0] = 20; assert.equal(E.openGift(s, 'rain').k, 'rain'); E.openGift(s, 'rain'); assert.equal(s.buffs[0].t, 2 * B.giftTime);
-  assert.equal(E.openGift(s, 'story').k, 'rain', 'no tellers yet: rain'); E.openGift(s, 'wind'); assert.equal(s.buffs.length, 2);
-  const d = s.dew; assert.ok(E.giftThanks(s, 1) > 0 && s.dew > d); s.roles.teller = 1; const r = E.openGift(s, 'story'); assert.ok(r.k === 'story' ? s.stories > 0 : s.buffs.length);
+  assert.equal(E.openGift(s, 'story').k, 'story', 'no tellers yet: still stories'); E.openGift(s, 'wind'); assert.equal(s.buffs.length, 2);
+  const d = s.dew; assert.ok(E.giftThanks(s, 1) > 0 && s.dew > d); assert.ok(s.stories > 0);
+  s.band.lent = { name: 'x', t: 60, gen: s.gen }; assert.equal(E.openGift(s, 'story').k, 'rain', 'the only keeper is away: rain');
 });
 test('caravan: saves keep it, old and broken saves are safe', () => {
   const s = E.newGame(0); s.band = { n: 3, at: 9, sent: { a: 5 }, got: { b: 4 }, no: ['c'], d: 5, found: ['a:9_1_2'], laid: 3, guests: [{ name: 'x', t: 60 }], lent: { name: 'y', t: 9, gen: 1 }, week: 2, walk: 1.5, prize: 1 }; assert.deepEqual(E.deserialize(E.serialize(s)).band, s.band);

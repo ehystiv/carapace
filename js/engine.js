@@ -287,9 +287,14 @@ export function tap(s) {
   return v;
 }
 
+/** What gifts are measured on: every keeper at work, split evenly over the three tasks. So moving keepers just before a gift gains nothing. */
+export function evenly(s) {
+  const n = (derive(s).keepers - (s.band.lent?.gen === s.gen ? 1 : 0)) / 3;
+  return derive({ ...s, roles: { gardener: n, guide: n, teller: n } });
+}
 /** A spirit was caught. `roll` in [0,1) picks the gift. */
 export function catchSpirit(s, roll) {
-  const d = derive(s);
+  const d = evenly(s);
   s.stats.spirits++;
   const tellers = d.storyRate > 0;
   if (roll < 0.4) {
@@ -310,19 +315,19 @@ function addBuff(s, k, m, t) {
 
 /** A gift from a friend. Time adds up when more gifts are opened together. */
 export function openGift(s, kind) {
-  const d = derive(s);
+  const d = evenly(s);
   if (kind === 'story' && d.storyRate > 0) { const v = d.storyRate * B.giftStories; s.stories += v; return { k: 'story', v }; }
   const k = kind === 'wind' ? 'speed' : 'dew', b = s.buffs.find(x => x.k === k);
   if (b) b.t += B.giftTime; else s.buffs.push({ k, m: 3, t: B.giftTime });
   return { k: kind === 'wind' ? 'wind' : 'rain', v: B.giftTime };
 }
 /** Friends opened `n` of our gifts. */
-export function giftThanks(s, n) { const v = Math.max(50, derive(s).baseDps * B.thanksTime) * n; gain(s, v); return v; }
+export function giftThanks(s, n) { const v = Math.max(50, evenly(s).baseDps * B.thanksTime) * n; gain(s, v); return v; }
 
-/** Stories for some seconds of telling, or dew when nobody tells stories yet. */
-export function tales(s, sec) { const d = derive(s); if (d.storyRate > 0) { const v = d.storyRate * sec; s.stories += v; return { k: 'story', v }; } const v = Math.max(50, d.baseDps * B.traceDew); gain(s, v); return { k: 'dew', v }; }
+/** Stories for some seconds of telling, or dew when there is no keeper at all. */
+export function tales(s, sec) { const d = evenly(s); if (d.storyRate > 0) { const v = d.storyRate * sec; s.stories += v; return { k: 'story', v }; } const v = Math.max(50, d.baseDps * B.traceDew); gain(s, v); return { k: 'dew', v }; }
 /** A friend's trace was found on the road. */
-export function traceFound(s) { const v = Math.max(20, derive(s).baseDps * B.traceDew); gain(s, v); return v; }
+export function traceFound(s) { const v = Math.max(20, evenly(s).baseDps * B.traceDew); gain(s, v); return v; }
 export function welcome(s, name) { if (s.band.guests.length >= B.guestMost) return false; s.band.guests.push({ name, t: B.guestTime }); return true; }
 export const canLend = s => !turning(s) && !s.band.lent && freeKeepers(s) > 0;
 export function lend(s, name) { if (!canLend(s)) return false; s.band.lent = { name, t: B.guestTime, gen: s.gen }; return true; }

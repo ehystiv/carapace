@@ -137,6 +137,13 @@ test('every kind keeps its worth: shares add up, and the first kinds still matte
   d.rates.slice(0, 8).forEach((r, i) => assert.ok(r / d.baseDps > .05, `${i}: ${r / d.baseDps}`));
 });
 
+test('gifts do not depend on where the keepers are', () => {
+  const at = (gardener, guide, teller) => { const s = E.newGame(0); s.own[0] = 200; s.dist = REGIONS[5].at; s.songs.work = 3; s.roles = { gardener, guide, teller }; return s; };
+  const gifts = { dew: s => E.catchSpirit(s, 0).v, story: s => E.catchSpirit(s, .9).v, friend: s => E.openGift(s, 'story').v, thanks: s => E.giftThanks(s, 1), trace: E.traceFound, tales: s => E.tales(s, 60).v };
+  for (const [k, give] of Object.entries(gifts)) for (const r of [[6, 0, 0], [0, 6, 0], [0, 0, 6], [0, 0, 0]]) near(give(at(...r)), give(at(2, 2, 2)));
+  const s = at(2, 2, 2), d = E.derive(s); assert.equal(d.keepers, 6); near(gifts.dew(s), d.baseDps * 480 * d.gift); near(gifts.story(s), d.storyRate * 420 * d.gift); assert.deepEqual(s.roles, { gardener: 2, guide: 2, teller: 2 });
+});
+
 test('rain is snow in the Snow Pass only, with the same bonus', () => {
   const i = REGIONS.findIndex(x => x.id === 'snow'), at = dist => { const s = E.newGame(0); s.own[0] = 20; s.dist = dist; return s; };
   assert.deepEqual(REGIONS.map((x, k) => E.snowing(at(x.at)) ? k : -1).filter(k => k >= 0), [i]);

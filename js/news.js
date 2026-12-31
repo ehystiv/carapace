@@ -1,6 +1,10 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'even-gifts', date: '2026-12-31', n: ['Doni uguali per ogni scelta', 'Gifts no longer depend on tasks'], d: [
+    ['I doni di rugiada e di storie ora contano tutti i custodi, divisi in parti uguali tra i tre compiti. Vale per gli spiriti e per gli amici.', 'Gifts of dew and stories now count all your keepers, split evenly over the three tasks. This goes for spirits and for friends.'],
+    ['Non serve più spostare i custodi prima di un dono. Se ne tieni molti sulle storie, i doni di storie sono più piccoli di prima.', 'You no longer need to move keepers before a gift. If you keep many of them on stories, gifts of stories are smaller than before.'],
+  ] },
   { id: 'two-paths', date: '2026-12-31', n: ['Due sentieri non rallenta più', 'Two paths no longer slows her down'], d: [
     ['Con Due sentieri, nella Palude degli Specchi il passo ora è ×1,4 e non ×1,26. La rugiada resta ×3.', 'With Two paths, the pace in the Mirror Marsh is now ×1.4, not ×1.26. Dew stays ×3.'],
     ['Senza il potenziamento, le due strade della palude non cambiano.', 'Without the upgrade, the two routes of the marsh do not change.'],
