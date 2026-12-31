@@ -1,6 +1,6 @@
 // The giant tortoise: body, stepped shell, four walking legs, neck and head.
 import * as T from '../../vendor/three.min.js';
-import { part, merge, MAT, cyl, cone, ico, ball, box, rng, hash } from './kit.js';
+import { part, merge, sway, MAT, cyl, cone, ico, ball, box, rng, hash } from './kit.js';
 import { GEAR, lamp } from './gear.js';
 
 const RX = 6.6, RZ = 5.2; // shell radii
@@ -46,9 +46,11 @@ function shellGeometry([hue, sat = .3, lum = .36]) {
     parts.push(part(cyl(.95, 1.4, .5, 6), base, { r: [Math.PI / 2 - .3, Math.PI / 6, 0], s: [1.04, .95, 1], shade: .06, seed: i }).applyMatrix4(m), part(cyl(.5, .86, .2, 6), light, { r: [Math.PI / 2 - .3, Math.PI / 6, 0], p: [0, .1, .32], shade: .06, seed: i }).applyMatrix4(m));
     const b = i / 14 * Math.PI * 2, m2 = new T.Matrix4().makeRotationY(Math.atan2(Math.cos(b) / RX, Math.sin(b) / RZ)).setPosition(Math.cos(b) * RX * .98, 3.32, Math.sin(b) * RZ * .98);
     parts.push(part(box(2.4, .62, .5), i % 2 ? base : dark, { r: [.35, 0, 0], jit: .05, seed: i }).applyMatrix4(m2)); }
-  IVY.forEach(({ a, n }, i) => { for (let k = 0; k < n; k++) parts.push(part(ico(.2 - k * .022), k % 2 ? '#5f8f55' : '#7ba65c', { p: [Math.cos(a + k * .015) * RX * 1.03, 5 - k * .28, Math.sin(a + k * .015) * RZ * 1.03], jit: .03, seed: i + k })); });
+  sway(parts.slice(1), 0); // a green shell is not a leaf
+  const ivy = [];
+  IVY.forEach(({ a, n }, i) => { for (let k = 0; k < n; k++) ivy.push(part(ico(.2 - k * .022), k % 2 ? '#5f8f55' : '#7ba65c', { p: [Math.cos(a + k * .015) * RX * 1.03, 5 - k * .28, Math.sin(a + k * .015) * RZ * 1.03], jit: .03, seed: i + k })); });
   PEBBLES.forEach(({ r, a, size }, i) => { const p = shellPoint(r, a); parts.push(part(ico(size), '#9a8f8a', { p: [p.x, p.y + .03, p.z], jit: .03, seed: i, top: '#8fae63' })); });
-  return merge(parts);
+  return merge([...parts, ...sway(ivy, y => Math.min(1, Math.max(0, 5.2 - y) / 1.4) * .7)]); // held at the top, free at the bottom
 }
 
 export class Tortoise {
@@ -84,7 +86,7 @@ export class Tortoise {
     // moss on the brow, like eyebrows
     for (const z of [-1, 1]) for (let k = 0; k < 4; k++) head.push(part(ico(.19), k % 2 ? '#7ba65c' : '#98bb68', { p: [.8 + k * .19, .86 - k * .04, z * (.72 + k * .04)], jit: .03, seed: k }));
     this.head = new T.Group(); this.head.position.set(1.2, .1, 0); at.add(this.head);
-    const hm = new T.Mesh(merge(head), MAT); hm.castShadow = true; this.head.add(hm);
+    const hm = new T.Mesh(merge(sway(head, 0)), MAT); hm.castShadow = true; this.head.add(hm);
     this.jaw = new T.Mesh(merge([part(ico(.75, 1), '#c2b78e', { p: [.85, -.12, 0], s: [1.15, .42, .82] }), part(box(.9, .05, .7), '#a8505a', { p: [.8, .1, 0] })]), MAT); this.jaw.position.set(.6, -.38, 0); this.head.add(this.jaw); this.chew = 0; this.look = 0; this.lookY = 0; this.gaze = null;
     this.lids = [-1, 1].map(z => { const m = new T.Mesh(part(ball(.34, 9, 6), '#87856a', { p: [0, 0, 0] }), MAT); m.position.set(1.12, .4, z * .82); m.scale.set(1, .01, 1); this.head.add(m); return m; });
     this.lantern = new T.Group(); // hangs from the chin on a strap

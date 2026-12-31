@@ -1,6 +1,10 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'calm-moss', date: '2026-12-31', n: ['Muschio più calmo nel vento', 'Calmer moss in the wind'], d: [
+    ['Con il vento il muschio, l\'edera e gli orti si piegano piano, invece di agitarsi.', 'In the wind, moss, ivy and vegetable plots lean slowly instead of shaking.'],
+    ['Il guscio color Muschio e la lanterna verde ora restano fermi.', 'The Moss shell colour and the green lantern now stay still.'],
+  ] },
   { id: 'fodder-discount', date: '2026-12-31', n: ['Sconto del foraggio più preciso', 'Clearer fodder discount'], d: [
     ['In Eredità, Buon appetito al livello 6 ora mostra −99,6% e non −100%. Il foraggio costa come prima: molto poco, ma non è gratis.', 'In Legacy, Good appetite at level 6 now shows −99.6%, not −100%. Fodder costs the same as before: very little, but it is not free.'],
   ] },

@@ -1,6 +1,6 @@
 // Puts everything on stage: tortoise, garden, keepers, spirit, camera and effects.
 import * as T from '../../vendor/three.min.js';
-import { MAT, seeUniform, wideUniform, glowUniform, windUniform, gustUniform, part, merge, ico, cone, ball, oct, cyl, dome, toon, hash } from './kit.js';
+import { MAT, seeUniform, wideUniform, glowUniform, windUniform, gustUniform, lowUniform, part, merge, ico, cone, ball, oct, cyl, dome, toon, hash } from './kit.js';
 import { GARDEN, millBlades, bellBody, keeper } from './models.js';
 import { Tortoise, shellPoint, shellHeight, STEP } from './tortoise.js';
 import { openGround, share } from './paths.js';
@@ -164,7 +164,7 @@ export class Stage {
   }
   /** Wind at her back: everything light goes with it. */
   blow(dt, move, on) {
-    this.wind.update(dt, move, on ? 1 : this.air.breeze * .26, this.dir, this.world.under()); const g = this.wind.gust; gustUniform.value = g; this.swing += dt * (1 + g * 1.6); windUniform.value = this.swing; this.world.gust = g * this.dir;
+    this.wind.update(dt, move, on ? 1 : this.air.breeze * .26, this.dir, this.world.under()); const g = this.wind.gust; gustUniform.value = g; this.swing += dt * (1 + g * 1.6); windUniform.value = this.swing; lowUniform.value.x += dt * (1 + g * .25); lowUniform.value.y = g * this.dir; this.world.gust = g * this.dir;
     if (g > .3 && !this.swim && Math.random() < dt * (this.low ? 5 : 16)) { const x = Math.random() * 34 - 20 * this.dir - 8, z = Math.random() * 16 - 6; this.motes.add(x, this.world.heightAt(x, z) + .3, z, { v: [this.dir * (6 + Math.random() * 5), .5, 0], life: 1.3, size: .8, grow: 1.4, color: '#' + this.world.pal.g1.clone().lerp(World.white, .4).getHexString(), alpha: .26 }); }
   }
   /** Rain over the garden: darker sky, drops that bounce on the shell. */
