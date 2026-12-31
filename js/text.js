@@ -116,4 +116,9 @@ export function dur(sec) {
   sec = Math.max(0, Math.round(sec)); const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60, g = lang ? 'd' : 'g';
   return d ? `${d} ${g} ${h} h` : h ? `${h} h${m ? ` ${m} min` : ''}` : m ? `${m} min${m < 10 && s ? ` ${s} s` : ''}` : `${s} s`;
 }
+/** A cost times `x`, as a discount: −60%. It gets the decimals it needs, so a cost that is left never reads −100%. */
+export function less(x) {
+  let d = 0; while (x > 0 && d < 9 && +((1 - x) * 100).toFixed(d) >= 100) d++;
+  return `−${sep(((1 - x) * 100).toFixed(d))}%`;
+}
 export const mult = x => '×' + sep(String(Math.round(x * 100) / 100));
