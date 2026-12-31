@@ -67,6 +67,12 @@ test('keepers and forks', () => {
   assert.equal(E.chooseRoute(s, 0), false); s.dist = 12; const v = E.derive(s).speed; assert.ok(E.chooseRoute(s, 0)); near(E.derive(s).speed, v * 1.35); assert.equal(E.chooseRoute(s, 1), false);
 });
 
+test('two paths: both routes together are never worse than one alone', () => {
+  const at = (r, fork, c) => { const s = E.newGame(0); s.dist = r.at; s.legacy.fork = fork; if (c != null) s.routes[REGIONS.indexOf(r)] = c; return E.derive(s).mult; };
+  for (const r of REGIONS.filter(r => r.routes)) for (const c of [0, 1]) for (const k of ['dew', 'speed', 'story', 'spirit']) assert.ok(at(r, 1)[k] >= at(r, 0, c)[k], `${r.id} ${k}`);
+  const marsh = REGIONS.find(r => r.id === 'marsh'); near(at(marsh, 1).speed, 1.4); near(at(marsh, 1).dew, 3); near(at(marsh, 0, 0).speed, .9);
+});
+
 test('time away: capped, and safe when the clock goes back', () => {
   const s = E.newGame(0); s.own[0] = 10; const r = E.offline(s, 48 * 3600e3); assert.equal(r.used, B.offlineHours * 3600); near(s.time, r.used); assert.equal(s.last, 48 * 3600e3);
   const dew = s.dew; assert.equal(E.offline(s, 1000), null); assert.equal(s.dew, dew);
