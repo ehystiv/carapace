@@ -5,6 +5,9 @@ export const NEWS = [
     ['La tartaruga di un amico vicino ora mostra le sue decorazioni e le piante del suo giardino.', 'The tortoise of a friend nearby now shows their decorations and the plants of their garden.'],
     ['Le vedi quando anche il tuo amico ha aperto il gioco aggiornato.', 'You see them once your friend has opened the updated game too.'],
   ] },
+  { id: 'desert-dust', date: '2026-12-31', n: ['Il vento solleva la polvere', 'The wind raises dust'], d: [
+    ['Nelle Dune di Rame e nella Città Sepolta il vento solleva un po\' di polvere dalla sabbia. I bonus non cambiano.', 'In the Copper Dunes and the Buried City, the wind raises a little dust from the sand. The bonuses do not change.'],
+  ] },
   { id: 'snowfall', date: '2026-12-31', n: ['Al Passo delle Nevi nevica', 'It snows in the Snow Pass'], d: [
     ['Nel Passo delle Nevi, al posto della pioggia scende la neve. Il bonus è lo stesso: rugiada ×3.', 'In the Snow Pass, snow falls instead of rain. The bonus is the same: dew ×3.'],
   ] },
