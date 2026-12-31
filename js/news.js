@@ -1,6 +1,9 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'fodder-discount', date: '2026-12-31', n: ['Sconto del foraggio più preciso', 'Clearer fodder discount'], d: [
+    ['In Eredità, Buon appetito al livello 6 ora mostra −99,6% e non −100%. Il foraggio costa come prima: molto poco, ma non è gratis.', 'In Legacy, Good appetite at level 6 now shows −99.6%, not −100%. Fodder costs the same as before: very little, but it is not free.'],
+  ] },
   { id: 'kofi', date: '2026-12-30', n: ['Sostieni il gioco su Ko-fi', 'Support the game on Ko-fi'], d: [
     ['Nelle impostazioni trovi il link per offrire un caffè a chi fa il gioco. Il gioco resta gratis e il caffè non dà vantaggi.', 'In the settings you find a link to buy the author of the game a coffee. The game stays free and the coffee gives no advantage.'],
   ] },

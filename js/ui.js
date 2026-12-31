@@ -1,7 +1,7 @@
 // The interface. Pages are built once, then `refresh` only touches what changed.
 import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, BRANCHES, ROLES, ACHIEVEMENTS, TORTOISES, SKIES, TRAITS, PAIRS, DECOR, PETS } from './data.js';
 import * as E from './engine.js';
-import { t, sub, getLang, pick, fmt, dur, mult, deep, DEEP } from './text.js';
+import { t, sub, getLang, pick, fmt, dur, mult, less, deep, DEEP } from './text.js';
 import { unread } from './news.js';
 import { turning, turned, owed, owedRate, flow, plant, settle, LOVES, DEEP_BALANCE } from './deep.js';
 
@@ -23,7 +23,7 @@ export const phaseText = (s, p) => Object.entries(E.phaseFx(s, p)).map(pct).join
 const share = x => fmt(Math.round(x * B.unitDew * 1e5) / 1000).replace(/([.,]\d*?)0+$/, '$1').replace(/[.,]$/, '');
 /** What a pet does, with the legacy that makes it stronger. */
 export const petText = (s, x) => { if (x.k != null) return t('petKind', pick(PRODUCERS[x.k].n), fmt(Math.round((E.petKind(s) - 1) * 1000) / 10), share(E.petUnit(s)), share(1)); const fx = Object.entries(E.petPlain(s, x)).map(pct).join(', '); return x.night ? t('petNight', fx) : fx; };
-const plus = x => `+${fmt(x * 100, true)}%`, less = x => `−${Math.round((1 - x) * 100)}%`;
+const plus = x => `+${fmt(x * 100, true)}%`;
 /** Total effect of `n` levels, in words. */
 const TOTAL = {
   roots: n => mult(1.6 ** n), seeds: n => t('nowSeeds', n), graft: n => mult(B.milestoneMult + .1 * n), prune: n => less(.8 ** n), legs: n => plus(.14 * n), fodder: n => less(.4 ** n), trail: n => plus(.75 * n),
