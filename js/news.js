@@ -5,6 +5,10 @@ export const NEWS = [
     ['Con il vento il muschio, l\'edera e gli orti si piegano piano, invece di agitarsi.', 'In the wind, moss, ivy and vegetable plots lean slowly instead of shaking.'],
     ['Il guscio color Muschio e la lanterna verde ora restano fermi.', 'The Moss shell colour and the green lantern now stay still.'],
   ] },
+  { id: 'legacy-words', date: '2026-12-31', n: ['Descrizioni più chiare in Eredità', 'Clearer descriptions in Legacy'], d: [
+    ['Otto potenziamenti, come Passo dell\'alba, ora dicono da quale valore partono o come si sommano i livelli. Così la descrizione corrisponde al valore di «Ora».', 'Eight upgrades, such as Dawn stride, now say which value they start from or how their levels add up. The description now matches the value after “Now”.'],
+    ['Giardinieri esperti non mostra più il valore di un canto. Gli effetti non cambiano.', 'Skilled gardeners no longer shows the value of a song. The effects do not change.'],
+  ] },
   { id: 'fodder-discount', date: '2026-12-31', n: ['Sconto del foraggio più preciso', 'Clearer fodder discount'], d: [
     ['In Eredità, Buon appetito al livello 6 ora mostra −99,6% e non −100%. Il foraggio costa come prima: molto poco, ma non è gratis.', 'In Legacy, Good appetite at level 6 now shows −99.6%, not −100%. Fodder costs the same as before: very little, but it is not free.'],
   ] },
