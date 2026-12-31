@@ -4,7 +4,8 @@
 //   codes/{code}           whose invitation it is.
 //   inbox/{uid}/items/...  requests, gifts and thanks waiting for a player.
 import config from './cloud-config.js';
-export const DAY = 864e5, ACTIVE = 3 * DAY, MOST = 10, KINDS = ['rain', 'wind', 'story'], PHRASES = 6;
+import { stagesAt } from './engine.js';
+export const DAY = 864e5, ACTIVE = 3 * DAY, MOST = 10, NEAR = .25, KINDS = ['rain', 'wind', 'story'], PHRASES = 6;
 const EVERY = 600, RETRY = 90, KEEP = 14 * DAY, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 /** A nickname: no control or direction characters, one line, 16 characters. */
@@ -23,6 +24,9 @@ export function trip(mine, friends, week, now, each) {
 }
 /** Friends who opened the game in the last three days. */
 export const activeCount = (list, now) => list.filter(f => f.at && now - f.at < ACTIVE).length;
+
+/** Friends within a quarter of a region from here, the nearest first. `gap`: -1 is as far behind as we can see, 1 as far ahead. */
+export const nearby = (friends, dist) => friends.filter(f => !f.waiting).map(f => ({ f, gap: (stagesAt(f.dist) - stagesAt(dist)) / NEAR })).filter(x => Math.abs(x.gap) <= 1).sort((a, b) => Math.abs(a.gap) - Math.abs(b.gap));
 
 const enc = v => (typeof v === 'number' ? { integerValue: String(Math.floor(v)) } : Array.isArray(v) ? { arrayValue: { values: v.map(enc) } } : { stringValue: v });
 const dec = v => (v.integerValue != null ? +v.integerValue : v.doubleValue != null ? v.doubleValue : v.arrayValue ? (v.arrayValue.values ?? []).map(dec) : v.stringValue ?? '');

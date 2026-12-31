@@ -9,8 +9,8 @@ import { NEWS, latest, unread } from './news.js';
 import { Audio } from './audio.js';
 import { Cloud } from './cloud.js';
 import { Copies } from './copies.js';
-import { Band, ACTIVE, cleanCode, weekOf, trip } from './friends.js';
-import { Caravan, tint } from './caravan.js';
+import { Band, ACTIVE, cleanCode, weekOf, trip, nearby } from './friends.js';
+import { Caravan, tint, shellOf } from './caravan.js';
 
 // The host ignores ?v=, so an old page kept by the browser can receive this newer code. Get the matching page and style.
 const BUILD = 'dev', styled = () => getComputedStyle(document.documentElement).getPropertyValue('--build').includes(BUILD);
@@ -57,6 +57,7 @@ async function openScene() {
     game.icons = stage.icons();
     stage.onTap = (x, y) => game.tap(x, y); stage.onSpirit = (x, y) => game.catchSpirit(x, y);
     stage.onSpiritGone = () => { game.spiritHere = false; nextSpirit(); ui.refresh(); };
+    stage.onMate = id => { const f = band.friends.find(x => x.id === id); if (f) ui.toast(f.name, t('bandAt', fmt(f.dist, true), ui.place(E.regionAt(f.dist)))); };
     stage.onStep = () => audio.play('step');
   } catch (err) { console.error(err); document.body.classList.add('noscene'); ui.toast('3D', t('noGL')); }
   look(true); dress(false); ui.refresh(true);
@@ -77,6 +78,8 @@ function tide() { // what the land looks like, and how high the water stands
   w.wantLevel = s.sea && !turned(s) ? -.5 - Math.min(1, s.shore / 1800) * 1.1 : -.5;
 }
 function dress(animate = true) { if (!stage) return; if (!fading) tide(); stage.wear(outfit(game.state), animate && started && !fading); stage.setGarden(game.state.own, animate, game.state.beds); stage.setKeepers(game.state.roles, turning(game.state) ? 0 : game.state.band.guests.length, game.state.pet); }
+/** Friends close to us on the journey: their tortoises show in the distance. */
+function mates() { const s = game.state; stage?.mates.set(turning(s) ? [] : nearby(band.friends, s.dist).map(({ f, gap }) => ({ id: f.id, gap, color: shellOf(f) }))); }
 const nextSpirit = () => { game.state.spiritIn = (B.spiritMin + Math.random() * (B.spiritMax - B.spiritMin)) / E.derive(game.state).mult.spirit; };
 
 const newPet = x => ui.toast(t('petCame', pick(x.n)), `${petText(game.state, x)}. ${t('petGo')}`);
@@ -312,7 +315,7 @@ function loop(now) {
   stage?.frame(dt, { pace: Math.min(1, Math.log10(1 + d.speed * 3600 / 27) / 2) * (d.buffSpeed > 1 ? 1.3 : 1), resting: s.sea && !awake, rain: started && !fading && d.buffDew > 1, wind: started && !fading && d.buffSpeed > 1, sky: turning(s) ? null : SKIES[s.sky]?.id, dark: E.darkness(Date.now()) }); if (document.visibilityState === 'visible' && ms < 500) stage?.adapt(ms);
   ui.count();
   if ((uiClock += dt) > .2) { uiClock = 0; ui.refresh(); }
-  if ((dressClock += dt) > 1) { dressClock = 0; dress(); if (started && !fading) lookAround(); }
+  if ((dressClock += dt) > 1) { dressClock = 0; dress(); mates(); if (started && !fading) lookAround(); }
   if (started && (saveClock += dt) > 10) { saveClock = 0; lonely(); save(); }
   if (started && !fading) { cloud.tick(dt); copies.tick(dt); band.tick(dt); }
 }

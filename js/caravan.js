@@ -6,10 +6,12 @@ import { t, sub, fmt, dur, getLang } from './text.js';
 import { $, el } from './ui.js';
 import { MOST, KINDS, cleanName, cleanCode, activeCount, trip, PHRASES, DAY } from './friends.js';
 const PAL = '<svg viewBox="0 0 34 24"><path d="M5 16a10 9 0 0 1 20 0z"/><path d="M4 16h22l-1.500 2.500h-19z" fill="#6b5a4c"/><path d="M7 18h4v4.500H7zM19 18h4v4.500h-4zM24 15c1-5 7-5.500 7.500-2.500.300 2.500-3 3.500-6 4.500z" fill="#c9b98a"/></svg>';
+/** The shell of a friend, as [hue, saturation, light]. */
+export const shellOf = f => DECOR[0].items[f.shell]?.c ?? [birthHue(f.gen)];
 /** The colour of a friend: her shell, a little brighter to stand out. Until her game sends it, a colour made from the id. */
 export function tint(f) {
   if (f.shell == null) return `hsl(${[...f.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)}, 55%, 68%)`;
-  const [h, s = .3, l = .36] = DECOR[0].items[f.shell]?.c ?? [birthHue(f.gen)]; return `hsl(${Math.round(h * 360)}, ${Math.round(s * 100 + 15)}%, ${Math.round(Math.min(.86, Math.max(.56, l + .2)) * 100)}%)`;
+  const [h, s = .3, l = .36] = shellOf(f); return `hsl(${Math.round(h * 360)}, ${Math.round(s * 100 + 15)}%, ${Math.round(Math.min(.86, Math.max(.56, l + .2)) * 100)}%)`;
 }
 const spot = d => stagesAt(d) / LAST_REGION * 100;
 

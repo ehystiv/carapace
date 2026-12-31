@@ -48,7 +48,7 @@ Facoltativo. Usa Firebase: accesso con Google e un documento Firestore per gioca
 
 Se due browser vanno avanti ognuno per conto suo, vale la partita online. L'altra diventa una copia (`js/copies.js`), nel browser e online, e si recupera dalle impostazioni. Restano le ultime 5.
 
-La carovana (`js/friends.js`, `js/caravan.js`) usa lo stesso accesso. Gli amici attivi danno un bonus, si mandano doni e custodi, lasciano tracce e fanno insieme il viaggio della settimana.
+La carovana (`js/friends.js`, `js/caravan.js`) usa lo stesso accesso. Gli amici attivi danno un bonus, si mandano doni e custodi, lasciano tracce e fanno insieme il viaggio della settimana. Quando un amico è entro un quarto di regione, la scena mostra la sua tartaruga in lontananza (`js/scene/mates.js`).
 
 1. Incolla `firebaseConfig` in `js/cloud-config.js`. Finché vale `null`, la funzione resta nascosta.
 2. Pubblica `firestore.rules` nella console di Firebase. Ripeti il passo quando il file cambia.

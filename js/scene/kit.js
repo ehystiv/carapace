@@ -78,15 +78,18 @@ export const MAT = toon();
  * `spot`: x, top, z and radius of the thing (radius < 0: too low to hide anything). `uSee`: her centre as the camera sees it, and her size; `uWide`: how wide she looks.
  */
 export const seeUniform = { value: new T.Vector4(0, 0, -30, 1) }, wideUniform = { value: 8 };
+/** Friends' tortoises far off: x, z, and 1 when there is one. Tall things step aside for them, more so in front. */
+export const palsUniform = { value: [0, 1, 2].map(() => new T.Vector3()) };
 export const PROP = toon({ transparent: true }); {
   const base = PROP.onBeforeCompile;
   PROP.onBeforeCompile = sh => {
-    base(sh); sh.uniforms.uSee = seeUniform; sh.uniforms.uWide = wideUniform;
-    sh.vertexShader = 'attribute vec4 spot; uniform vec4 uSee; uniform float uWide; varying float vClear;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    base(sh); sh.uniforms.uSee = seeUniform; sh.uniforms.uWide = wideUniform; sh.uniforms.uPals = palsUniform;
+    sh.vertexShader = 'attribute vec4 spot; uniform vec4 uSee; uniform float uWide; uniform vec3 uPals[3]; varying float vClear;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vClear = 1.; if (spot.w > 0.) { vec3 o = (modelViewMatrix * vec4(spot.xyz, 1.)).xyz; float far = -uSee.z, z = max(-o.z, .5), k = far / z;
         float x = abs(o.x * k - uSee.x) - spot.w * k - uWide * uSee.w, y = o.y * k - uSee.y + 5. * uSee.w;
-        vClear = 1. - .8 * smoothstep(3., 0., x) * smoothstep(0., 2., y) * smoothstep(1., 5., far - z - uSee.w * 3.); }`);
-    sh.fragmentShader = 'varying float vClear;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a *= vClear;');
+        vClear = 1. - .8 * smoothstep(3., 0., x) * smoothstep(0., 2., y) * smoothstep(1., 5., far - z - uSee.w * 3.);
+        vec2 at = (modelMatrix * vec4(spot.xyz, 1.)).xz; for (int i = 0; i < 3; i++) { vec2 d = at - uPals[i].xy; d.y *= d.y > 0. ? .5 : 1.; vClear *= 1. - uPals[i].z * smoothstep(12., 9., length(d) - min(spot.w, 3.)); } }`);
+    sh.fragmentShader = 'varying float vClear;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n if (vClear < .02) discard; gl_FragColor.a *= vClear;');
   };
   PROP.customProgramCacheKey = () => 'prop';
 }
