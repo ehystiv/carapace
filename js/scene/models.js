@@ -1,5 +1,5 @@
 // The ten garden models, the keepers and the spirit. Units: 1 ≈ one keeper's height × 2.5.
-import { part, merge, box, cyl, cone, ico, ball, dome, torus, oct, rng } from './kit.js';
+import { part, merge, sway, box, cyl, cone, ico, ball, dome, torus, oct, rng } from './kit.js';
 
 const W = '#7a5236', W2 = '#5d3f2c', GR = '#5f8f55', GR2 = '#8fb562', STONE = '#8b8791', WARM = '#ffc46b';
 const cache = {};
@@ -11,7 +11,7 @@ const moss = once('moss', () => {
   spots.forEach(([x, z, r], i) => a.push(part(ico(r, 1), i % 2 ? '#5b9b5a' : '#79b35c', { p: [x, r * .3, z], s: [1, .75, 1], jit: .03, seed: i, top: '#a8d46f' })));
   for (let i = 0; i < 6; i++) { const [x, z, r] = spots[i], h = .16 + R() * .14;
     a.push(part(cyl(.012, .016, h, 4), '#a5c977', { p: [x, r + h / 2, z] }), part(ico(.045), '#b9fff0', { p: [x, r + h + .02, z], glow: 1.3 })); }
-  return merge(a);
+  return merge(sway(a, y => Math.min(1, Math.max(0, y) / .7) * .8)); // all of it, so that the lights stay on their stalks
 });
 
 const mushroom = once('mushroom', () => {
@@ -42,7 +42,7 @@ const plot = once('plot', () => {
     a.push(part(ico(.13, 1), '#7fb35f', { p: [x, .3, -.3], jit: .02, top: '#c4e08a', seed: i })); for (let k = 0; k < 4; k++) a.push(part(cone(.07, .2, 3), '#5f9455', { p: [x + Math.cos(k * 1.57) * .13, .27, -.3 + Math.sin(k * 1.57) * .13], r: [Math.sin(k * 1.57) * .9, 0, -Math.cos(k * 1.57) * .9] })); }
   for (const [x, z, r] of [[-.45, .26, .17], [-.1, .32, .12], [.18, .22, .14]]) a.push(part(ball(r, 7, 5), '#e88b3a', { p: [x, .22 + r * .7, z], s: [1, .78, 1] }), part(cyl(.015, .02, .09, 4), GR, { p: [x, .24 + r * 1.45, z] }));
   for (let i = 0; i < 3; i++) { const x = .42 + i * .12; a.push(part(cyl(.012, .012, .8, 4), W2, { p: [x, .58, .25] })); for (let k = 0; k < 4; k++) a.push(part(ico(.07), GR2, { p: [x + (R() - .5) * .1, .35 + k * .17, .25 + (R() - .5) * .1] })); }
-  return merge(a);
+  return merge(sway(a, y => Math.min(1, Math.max(0, y - .2) / .7) * .8));
 });
 
 const hive = once('hive', () => {
@@ -50,8 +50,9 @@ const hive = once('hive', () => {
   for (let i = 0; i < 4; i++) { const t = i * 1.57 + .78; a.push(part(cyl(.035, .035, .42, 4), W2, { p: [Math.cos(t) * .24, .2, Math.sin(t) * .24] })); }
   [.32, .33, .29, .22, .12].forEach((r, i) => a.push(part(torus(r * .72, .085, 5, 10), i % 2 ? '#e5b04e' : '#d59b3d', { p: [0, .52 + i * .125, 0], r: [Math.PI / 2, 0, 0] })));
   a.push(part(cone(.26, .56, 9), '#dba845', { p: [0, .76, 0] }), part(ball(.07, 6, 5), '#3b2417', { p: [0, .56, .3], s: [1, 1, .4] }), part(cyl(.02, .02, .1, 4), W2, { p: [0, 1.1, 0] }));
-  for (const [x, z] of [[.45, .2], [-.42, .25], [.3, -.4]]) { a.push(part(cyl(.012, .012, .24, 4), GR, { p: [x, .12, z] })); for (let k = 0; k < 5; k++) a.push(part(ico(.045), '#f4a6c5', { p: [x + Math.cos(k * 1.256) * .06, .26, z + Math.sin(k * 1.256) * .06] })); a.push(part(ico(.04), WARM, { p: [x, .275, z], glow: .5 })); }
-  return merge(a);
+  const flowers = [];
+  for (const [x, z] of [[.45, .2], [-.42, .25], [.3, -.4]]) { flowers.push(part(cyl(.012, .012, .24, 4), GR, { p: [x, .12, z] })); for (let k = 0; k < 5; k++) flowers.push(part(ico(.045), '#f4a6c5', { p: [x + Math.cos(k * 1.256) * .06, .26, z + Math.sin(k * 1.256) * .06] })); flowers.push(part(ico(.04), WARM, { p: [x, .275, z], glow: .5 })); }
+  return merge([...a, ...sway(flowers, y => Math.max(0, y) * 1.2)]);
 });
 
 const mill = once('mill', () => {
@@ -77,7 +78,7 @@ const glass = once('glass', () => {
   for (const x of [-.72, .72]) a.push(part(box(.015, .6, .9), G, { p: [x, .48, 0], glow: .32 }), part(cyl(.01, .47, .4, 3), G, { p: [x, .99, 0], r: [0, x > 0 ? Math.PI / 2 : -Math.PI / 2, 0], s: [1, 1, .05], glow: .25 }));
   for (let i = 0; i < 5; i++) a.push(part(ico(.17, 0), i % 2 ? '#ff9d6e' : '#6fae5a', { p: [-.56 + i * .28, .42 + (i % 2) * .12, (i % 3 - 1) * .2], glow: .35, jit: .03, seed: i }));
   a.push(part(cyl(.05, .05, .5, 6), '#4c4650', { p: [.52, 1.2, -.24] }));
-  return merge(a);
+  return merge(sway(a, 0)); // no wind behind glass
 });
 
 const tree = once('tree', () => {
