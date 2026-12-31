@@ -1,6 +1,9 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'desert-dust', date: '2026-12-31', n: ['Il vento solleva la polvere', 'The wind raises dust'], d: [
+    ['Nelle Dune di Rame e nella Città Sepolta il vento solleva un po\' di polvere dalla sabbia. I bonus non cambiano.', 'In the Copper Dunes and the Buried City, the wind raises a little dust from the sand. The bonuses do not change.'],
+  ] },
   { id: 'snowfall', date: '2026-12-31', n: ['Al Passo delle Nevi nevica', 'It snows in the Snow Pass'], d: [
     ['Nel Passo delle Nevi, al posto della pioggia scende la neve. Il bonus è lo stesso: rugiada ×3.', 'In the Snow Pass, snow falls instead of rain. The bonus is the same: dew ×3.'],
   ] },
