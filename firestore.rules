@@ -28,7 +28,7 @@ service cloud.firestore {
     match /cards/{uid} {
       function mine() { return request.auth != null && request.auth.uid == uid; }
       function valid(d) {
-        return d.keys().hasOnly(['name', 'code', 'friends', 'dist', 'gen', 'week', 'walk', 'traces', 'shell']) && d.keys().hasAll(['name', 'code', 'friends', 'dist', 'gen'])
+        return d.keys().hasOnly(['name', 'code', 'friends', 'dist', 'gen', 'week', 'walk', 'traces', 'shell', 'look']) && d.keys().hasAll(['name', 'code', 'friends', 'dist', 'gen'])
           && named(d) && d.code is string && d.code.size() == 10
           && d.friends is list && d.friends.size() <= 10 && d.friends.join(',').size() < 1500
           && d.dist is int && d.dist >= 0 && d.dist <= 80000
@@ -36,6 +36,7 @@ service cloud.firestore {
           && (!('week' in d) || (d.week is int && d.week >= 0 && d.week < 1000000))
           && (!('walk' in d) || (d.walk is int && d.walk >= 0 && d.walk <= 1000000))
           && (!('shell' in d) || (d.shell is int && d.shell >= 0 && d.shell <= 30))
+          && (!('look' in d) || (d.look is string && d.look.matches('^[0-9a-z]{4,8}_[0-9a-z]{10,16}_[0-9a-z]{10,16}$')))
           && (!('traces' in d) || (d.traces is list && d.traces.size() <= 3 && d.traces.join(',').matches('^([0-9]{1,5}_[0-9]_[0-9]{1,6}(,|$)){0,3}$')));
       }
       allow get: if mine() || (request.auth != null && request.auth.uid in resource.data.friends);

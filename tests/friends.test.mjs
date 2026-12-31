@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { copiesFor, lookOf, readLook } from '../js/look.js';
 import { BALANCE as B } from '../js/data.js';
 import * as E from '../js/engine.js';
-import { cleanName, cleanCode, newCode, activeCount, toFields, fromDoc, readTraces, trip, weekOf, nearby, DAY } from '../js/friends.js';
+import { cleanName, cleanCode, newCode, activeCount, toFields, fromDoc, readTraces, trip, weekOf, nearby, Band, DAY } from '../js/friends.js';
 
 test('caravan: friends raise dew and pace, and the lists of bonuses agree', () => {
   const s = E.newGame(0); s.own[0] = 20; s.vigour = 3; const a = E.derive(s); s.band.n = 5; const b = E.derive(s);
@@ -48,4 +49,18 @@ test('caravan: a friend is in sight within a quarter of a region, also across a 
   assert.deepEqual(ids([at('far', 63), at('ahead', 62), at('close', 46), at('behind', 28), at('late', 27), at('asked', undefined, { waiting: true })], 45), ['close', 'ahead', 'behind']);
   assert.deepEqual(ids([at('next', 100)], 75), ['next']); assert.deepEqual(ids([at('sea', B.seaDistance)], B.seaDistance), ['sea']);
   const [a] = nearby([at('a', 62)], 45), [b] = nearby([at('b', 28)], 45); assert.ok(a.gap > .9 && a.gap <= 1); assert.ok(b.gap < -.9 && b.gap >= -1);
+});
+
+test('caravan: the look of a tortoise goes to a friend and back', () => {
+  const s = E.newGame(); s.own = [400, 10, 1, 0, 30, 0, 0, 0, 0, 150]; Object.assign(s.deco, { rim: 2, head: 4, neck: 1, lamp: 3 }); E.swapBeds(s, 0, 9);
+  const x = readLook(lookOf(s)); assert.deepEqual([x.rim, x.head, x.neck, x.lamp], [2, 4, 1, 3]); assert.deepEqual(x.beds, s.beds); assert.deepEqual(x.copies, s.own.map((n, i) => copiesFor(i, n)));
+  for (const bad of [undefined, '', 5, '0000', '0000_0000000000_0000000000', '0000_012345678z_0000000000']) assert.equal(readLook(bad), null);
+  const odd = readLook('z9z9_0123456789_zzzzzzzzzz'); assert.deepEqual([odd.rim, odd.head, odd.neck, odd.lamp], [0, 0, 0, 0]); assert.ok(odd.copies.every((n, i) => n === copiesFor(i, 1e9))); assert.ok(readLook('00005_0123456789_0000000000'), 'a later game may add to it');
+});
+test('caravan: older rules refuse the newest fields first, and are asked only once', async () => {
+  const at = { dist: 5, gen: 1, week: 2, walk: 3, shell: 4, look: 'x' }, sent = [];
+  for (const [knows, back] of [[['look', 'shell', 'week'], 0], [['shell', 'week'], 1], [['week'], 2], [[], 3]]) {
+    const b = new Band({ user: { uid: 'me' } }, {}); b.commit = async w => { sent.push(w.updateMask.fieldPaths); return { status: w.updateMask.fieldPaths.every(k => ['dist', 'gen', 'walk', ...knows].includes(k)) ? 200 : 403 }; };
+    assert.equal((await b.show(at)).status, 200); assert.equal(b.back, back); assert.equal(b.plain, back > 1); assert.equal(b.old, back > 2); const n = sent.length; await b.show(at); assert.equal(sent.length, n + 1);
+  }
 });

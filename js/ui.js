@@ -295,7 +295,7 @@ export class UI {
     box.ontoggle = () => { this.decoOpen = box.open; }; root.append(box);
     for (const k of DECOR) { const g = el('<div class="chips" role="group"></div>'); g.setAttribute('aria-label', pick(k.n)); box.append(el(`<h5>${esc(pick(k.n))}</h5>`), g);
       k.items.forEach((x, i) => { const open = E.decorOpen(s, x), c = Array.isArray(x.c) ? `hsl(${x.c[0] * 360} ${x.c[1] * 100 + 8}% ${Math.min(.8, x.c[2] + .12) * 100}%)` : x.c, b = el(`<button data-f="d${k.id}${i}" aria-pressed="${s.deco[k.id] === i}" ${open ? '' : 'disabled'}>${c ? `<i style="background:${c}"></i>` : ''}<span>${esc(pick(x.n))}${open ? '' : `<small>${esc(this.featText(ACHIEVEMENTS[x.a]))}</small>`}</span></button>`);
-        b.onclick = () => this.g.act(() => { const ok = E.decorate(this.s, k.id, i); if (ok && k.id === 'shell') this.g.seen(); return ok && 'tap'; }); g.append(b); }); }
+        b.onclick = () => this.g.act(() => { const ok = E.decorate(this.s, k.id, i); if (ok) this.g.seen(); return ok && 'tap'; }); g.append(b); }); }
   }
   featText(a) { const x = a.t === 'own' ? pick(PRODUCERS[a.p].n) : a.t === 'region' ? this.place(a.v) : ''; return sub('feats_t', a.t, a.v, x); }
 
