@@ -5,7 +5,7 @@ import { GARDEN, millBlades, bellBody, keeper } from './models.js';
 import { Tortoise, shellPoint, shellHeight, STEP } from './tortoise.js';
 import { openGround, share } from './paths.js';
 import { petBody, petWings, gait } from './pets.js';
-import { World } from './world.js';
+import { World, paletteOf } from './world.js';
 import { Mates } from './mates.js';
 import { Motes, Birds, Prints, Egg, Rain, Wind, Butterflies } from './life.js';
 
@@ -167,6 +167,17 @@ export class Stage {
   blow(dt, move, on) {
     this.wind.update(dt, move, on ? 1 : this.air.breeze * .26, this.dir, this.world.under()); const g = this.wind.gust; gustUniform.value = g; this.swing += dt * (1 + g * 1.6); windUniform.value = this.swing; lowUniform.value.x += dt * (1 + g * .25); lowUniform.value.y = g * this.dir; this.world.gust = g * this.dir;
     if (g > .3 && !this.swim && Math.random() < dt * (this.low ? 5 : 16)) { const x = Math.random() * 34 - 20 * this.dir - 8, z = Math.random() * 16 - 6; this.motes.add(x, this.world.heightAt(x, z) + .3, z, { v: [this.dir * (6 + Math.random() * 5), .5, 0], life: 1.3, size: .8, grow: 1.4, color: '#' + this.world.pal.g1.clone().lerp(World.white, .4).getHexString(), alpha: .26 }); }
+    this.raise(dt, g);
+  }
+  /** Wind over sand: low clouds of dust that follow the dunes, and bright grains close to the ground. It comes in waves. Rain keeps it down. */
+  raise(dt, g) {
+    const W = this.world, b = W.under(), dry = g * (1 - this.shower.wet); if (dry < .02 || this.swim || paletteOf(b, W.bloom[b]).drift !== 'sand') return;
+    const t = this.t, wave = .55 + .45 * Math.sin(t * .8) * Math.sin(t * .37 + 1), r = Math.random, D = this.dir, C = this.sand ??= { cloud: new T.Color(), grain: new T.Color(), night: new T.Color('#2b3157') };
+    C.cloud.copy(W.pal.g1).lerp(World.white, .55).lerp(C.night, this.dark * .5); C.grain.copy(W.pal.g1).lerp(World.white, .7).lerp(C.night, this.dark * .5);
+    this.sandDue = (this.sandDue ?? 0) + dt * dry * wave * (this.low ? 24 : 60);
+    while (this.sandDue > 1) { this.sandDue--;
+      const grain = r() < .45, life = grain ? 1 + r() * .6 : 2 + r() * 1.2, v = D * (grain ? 9 + r() * 5 : 4 + r() * 3.5) * (.5 + g * .5), x = r() * 48 - 24 - D * 8, z = r() * 32 - 21, y = W.heightAt(x, z), rise = (W.heightAt(x + v * life, z) - y) / life; // climbs and falls with the land
+      this.motes.add(x, y + (grain ? .15 + r() * .5 : .5), z, grain ? { v: [v, rise + .1, 0], life, size: .15 + r() * .12, color: C.grain, alpha: .85, drag: 1 } : { v: [v, rise + .25 + r() * .3, r() * .6 - .3], life, size: 1.8 + r() * 1.8, grow: 1.4, color: C.cloud, alpha: (.36 + r() * .2) * (1 - this.dark * .4), drag: 1 }); }
   }
   /** Rain over the garden: darker sky, drops that bounce on the shell. In the cold it is snow: flakes that fall slowly, without a splash. */
   pour(dt, move, on, snow) {
