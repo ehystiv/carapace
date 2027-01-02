@@ -13,7 +13,7 @@ export const TEXT = {
   keepers: ['Custodi', 'Keepers'], keepersD: ['Si spostano quando vuoi, senza costo. Ne arriva uno a ogni nuova regione e a ogni ritornello dei costruttori.', 'Move them whenever you like, for free. One joins at every new region and at every refrain of the builders.'], freeK: ['Liberi: {0}', 'Free: {0}'], add: ['Aggiungi: {0}', 'Add: {0}'], remove: ['Togli: {0}', 'Remove: {0}'],
   gardenD: ['Ogni unità, di qualsiasi tipo, dà +0,5% di rugiada a tutto il giardino.', 'Every unit, of any kind, gives +0.5% dew to the whole garden.'],
   songsD: ['I narratori raccolgono storie. Le storie diventano canti, che durano una vita.', 'Storytellers gather stories. Stories become songs, which last one life.'], noTeller: ['Nessun narratore al lavoro. Assegnane uno nel Cammino.', 'No storyteller at work. Assign one under Path.'], refrain: ['Ritornello ogni {0} livelli: {1}.', 'Refrain every {0} levels: {1}.'], refrainAt: ['Attivi: {0}. Prossimo al livello {1}.', 'Active: {0}. Next at level {1}.'], refrainNew: ['Nuovo ritornello: {0}', 'New refrain: {0}'], level: ['Livello {0}', 'Level {0}'], learn: ['Impara', 'Learn'],
-  egg: ['L\'uovo', 'The egg'], eggLocked: ['Potrà deporre un uovo dopo {0} leghe.', 'She can lay an egg after {0} leagues.'], eggD: ['Deponi un uovo: ricomincia una nuova vita dalla Piana di Cenere. Perdi giardino, canti, vigore e strada. Restano ricordi, eredità, reperti e diario.', 'Lay an egg: a new life starts from the Ash Plain. You lose garden, songs, vigour and distance. Memories, legacy, relics and diary stay.'],
+  egg: ['L\'uovo', 'The egg'], eggLocked: ['Potrà deporre un uovo dopo {0} leghe.', 'She can lay an egg after {0} leagues.'], eggD: ['Deponi un uovo: ricomincia una nuova vita dall\'inizio della strada. Perdi giardino, canti, vigore e strada. Restano ricordi, eredità, reperti e diario.', 'Lay an egg: a new life starts from the beginning of the road. You lose garden, songs, vigour and distance. Memories, legacy, relics and diary stay.'],
   eggGain: ['Lasci {0} ricordi', 'You leave {0} memories'], eggNext: ['Prossimo ricordo a {0} leghe', 'Next memory at {0} leagues'], eggDo: ['Deponi l\'uovo', 'Lay the egg'], cancel: ['Non ancora', 'Not yet'], eggPassive: ['Ogni ricordo ottenuto dà +3% di rugiada, anche dopo che lo spendi.', 'Every memory earned gives +3% dew, even after you spend it.'], eggPearl: ['Lascerai anche una perla: rugiada ×3 e passo ×1,15, per sempre.', 'You will also leave a pearl: dew ×3 and pace ×1.15, forever.'],
   eggTip: ['Consiglio: aspetta di guadagnare almeno {0} ricordi.', 'Tip: wait until you gain at least {0} memories.'],
   maxed: ['Completo', 'Complete'], needs: ['Serve {0}, livello {1}', 'Needs {0}, level {1}'],
@@ -92,6 +92,8 @@ let lang = 0;
 export const setLang = l => { lang = l; document.documentElement.lang = l ? 'en' : 'it'; };
 export const getLang = () => lang;
 export const pick = pair => pair[lang];
+/** The name of a place inside a sentence: its article loses the capital. */
+export const midway = name => name.replace(/^(Il|La|I|Le|The) /, x => x.toLowerCase());
 const fill = (s, a) => s.replace(/\{(\d)\}/g, (_, i) => a[i]);
 export const t = (key, ...a) => { const v = TEXT[key][lang]; return Array.isArray(v) ? v.map(x => fill(x, a)) : fill(v, a); };
 export const sub = (group, key, ...a) => fill(TEXT[group][key][lang], a);

@@ -59,3 +59,7 @@ test('hidden part: the numbers shown to the player are true', () => {
   assert.equal(D.share(s), 12); E.tick(s, wait(s) + 1); assert.equal(s.turn.r, 6); assert.equal(D.boost(s), 1); assert.equal(D.share(s), 14);
   s.turn.lots = s.turn.lots.map(() => 0); assert.equal(D.share(s), 0);
 });
+test('hidden part: the sentence for each place agrees with its article', () => {
+  const end = { Il: 'è tornato vivo', La: 'è tornata viva', I: 'sono tornati vivi', Le: 'sono tornate vive' };
+  for (const p of DEEP.places) { assert.equal(p.h[0], `${p.n[0]} ${end[p.n[0].split(' ')[0]]}`); assert.match(p.h[1], /Meadows|Fields|Lagoons/.test(p.n[1]) ? / are alive again$/ : / is alive again$/); assert.ok(p.h[1].startsWith(p.n[1])); }
+});

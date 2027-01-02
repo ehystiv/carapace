@@ -77,34 +77,34 @@ export const UPGRADES = PRODUCERS.flatMap((p, i) => UPGRADE_STEPS.map((s, k) => 
 
 // Regions, in leagues from the start. Each one (except the first and the sea) opens with a fork.
 export const REGIONS = [
-  { id: 'ash', at: 0, n: ['Piana di Cenere', 'The Ash Plain'],
+  { id: 'ash', at: 0, n: ['La Piana di Cenere', 'The Ash Plain'],
     d: ['Qui un tempo c\'era un lago. Lei lo ricorda, e gira intorno all\'acqua che non c\'è.', 'There was a lake here once. She remembers it, and walks around water that is gone.'] },
-  { id: 'copper', at: 10, n: ['Dune di Rame', 'The Copper Dunes'],
+  { id: 'copper', at: 10, n: ['Le Dune di Rame', 'The Copper Dunes'],
     d: ['La sabbia suona sotto le zampe. Una nota bassa, sempre la stessa.', 'The sand hums under her feet. One low note, always the same.'],
     routes: [
       { n: ['La cresta', 'The crest'], d: ['Vento forte, sabbia dura.', 'Strong wind, hard sand.'], fx: { speed: 1.35 } },
       { n: ['La valle in ombra', 'The shaded valley'], d: ['L\'umidità resta fino a mezzogiorno.', 'The damp lingers until noon.'], fx: { dew: 2 } } ] },
-  { id: 'petrified', at: 80, n: ['Bosco Pietrificato', 'The Petrified Wood'],
+  { id: 'petrified', at: 80, n: ['Il Bosco Pietrificato', 'The Petrified Wood'],
     d: ['Gli alberi sono diventati pietra mentre aspettavano la pioggia.', 'The trees turned to stone while they waited for rain.'],
     routes: [
       { n: ['Sotto i rami', 'Under the branches'], d: ['Gli spiriti dormono tra le pietre.', 'Spirits sleep among the stones.'], fx: { spirit: 2, story: 1.5 } },
       { n: ['La vecchia strada', 'The old road'], d: ['Lastricata da qualcuno che aveva fretta.', 'Paved by someone in a hurry.'], fx: { speed: 1.35 } } ] },
-  { id: 'marsh', at: 320, n: ['Palude degli Specchi', 'The Mirror Marsh'],
+  { id: 'marsh', at: 320, n: ['La Palude degli Specchi', 'The Mirror Marsh'],
     d: ['L\'acqua è ferma da così tanto che riflette ancora il cielo di allora.', 'The water has been still so long it reflects the sky of years ago.'],
     routes: [
       { n: ['Tra le canne', 'Through the reeds'], d: ['Lento, ma tutto beve.', 'Slow, but everything drinks.'], fx: { dew: 3, speed: 0.9 } },
       { n: ['Le pietre asciutte', 'The dry stones'], d: ['Un sentiero che qualcuno ha contato.', 'A path someone has counted.'], fx: { speed: 1.4 } } ] },
-  { id: 'city', at: 1200, n: ['Città Sepolta', 'The Buried City'],
+  { id: 'city', at: 1200, n: ['La Città Sepolta', 'The Buried City'],
     d: ['Solo le torri escono dalla sabbia. Alcune finestre sono ancora accese.', 'Only the towers rise from the sand. Some windows are still lit.'],
     routes: [
       { n: ['La piazza', 'The square'], d: ['Chi abita qui ha molto da raccontare.', 'Those who live here have much to tell.'], fx: { story: 2.5 } },
       { n: ['I tetti', 'The rooftops'], d: ['Cisterne piene, dimenticate.', 'Full cisterns, forgotten.'], fx: { dew: 3 } } ] },
-  { id: 'snow', at: 4200, n: ['Passo delle Nevi', 'The Snow Pass'],
+  { id: 'snow', at: 4200, n: ['Il Passo delle Nevi', 'The Snow Pass'],
     d: ['Fa freddo. Tutti sul guscio dormono vicini, e lei cammina più piano per non svegliarli.', 'It is cold. Everyone on the shell sleeps close, and she treads softly not to wake them.'],
     routes: [
       { n: ['Il ghiacciaio', 'The glacier'], d: ['Scivola, e per una volta le piace.', 'She slides, and for once enjoys it.'], fx: { speed: 1.45 } },
       { n: ['Le sorgenti calde', 'The hot springs'], d: ['Il vapore entra in ogni foglia.', 'Steam gets into every leaf.'], fx: { dew: 4 } } ] },
-  { id: 'crystal', at: 13000, n: ['Campi di Vetro', 'The Glass Fields'],
+  { id: 'crystal', at: 13000, n: ['I Campi di Vetro', 'The Glass Fields'],
     d: ['Un fulmine cadde qui per cent\'anni. Ora la notte ha un pavimento.', 'Lightning struck here for a hundred years. Now the night has a floor.'],
     routes: [
       { n: ['Sotto l\'aurora', 'Under the aurora'], d: ['Il cielo scende a guardare.', 'The sky comes down to look.'], fx: { spirit: 2, dew: 3 } },

@@ -1,7 +1,7 @@
 // The interface. Pages are built once, then `refresh` only touches what changed.
 import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, BRANCHES, ROLES, ACHIEVEMENTS, TORTOISES, SKIES, TRAITS, PAIRS, DECOR, PETS } from './data.js';
 import * as E from './engine.js';
-import { t, sub, getLang, pick, fmt, dur, mult, less, deep, DEEP } from './text.js';
+import { t, sub, getLang, pick, midway, fmt, dur, mult, less, deep, DEEP } from './text.js';
 import { unread } from './news.js';
 import { turning, turned, owed, owedRate, flow, full, boost, saves, share as portion, plant, settle, LOVES, DEEP_BALANCE } from './deep.js';
 
@@ -137,7 +137,7 @@ export class UI {
     if (dot.garden) return t('h11');
     if (E.canHatch(s) && E.memoriesFor(s, s.dist, d) >= Math.max(8, s.memTotal * .6)) return t('h8');
     if (s.gen === 1 && d.region === 0) return t('h4');
-    return t('h10', this.place(d.region + 1), fmt(REGIONS[d.region + 1].at - s.dist));
+    return t('h10', midway(this.place(d.region + 1)), fmt(REGIONS[d.region + 1].at - s.dist));
   }
 
   // helper: a purchase button that never moves and says why it waits

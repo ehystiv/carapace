@@ -90,7 +90,7 @@ function on(k, v) {
   if (k === 'relic') { ui.toast(`${t('foundRelic')}: ${pick(RELICS[v].n)}`, `${pick(RELICS[v].d)} ${fxText(RELICS[v].fx)}`); audio.play('find'); }
   if (k === 'ach') { const x = DECOR.flatMap(d => d.items.filter(i => i.a === v).map(i => `${pick(d.n)}, ${pick(i.n)}`))[0]; ui.toast(`${t('feat')}: ${pick(ACHIEVEMENTS[v].n)}`, ui.featText(ACHIEVEMENTS[v]) + (x ? `. ${t('decoNew', x)}` : '')); PETS.filter(p => p.a === v).forEach(newPet); }
   if (k === 'pet') newPet(PETS.find(p => p.id === v));
-  if (k === 'healed' && v > 0) { look(); ui.banner(deep(['healed'], deep(['places', v, 'n'])), deep(['healedD'])); audio.play('find'); stage?.celebrate(); }
+  if (k === 'healed' && v > 0) { look(); ui.banner(deep(['places', v, 'h']), deep(['healedD'])); audio.play('find'); stage?.celebrate(); }
   if (k === 'back') ui.toast(t('guestBack', v.name), gained(v));
   if (k === 'home') homePending = v;
   if (k === 'sea') { if (v) seaPending = true; else { look(); ui.banner(ui.place(8), pick(REGIONS[8].d)); }; }
@@ -104,7 +104,7 @@ async function comeBack(sum) {
   if (sum.small) { for (const [k, v] of sum.events) on(k, v); return; }
   for (const [k, v] of sum.events) { if (k === 'sea' && v) seaPending = true; if (k === 'home') homePending = v; if (k === 'back') on(k, v); }
   // A message that goes away by itself: what she gained, how far she walked, what she found.
-  if (sum.back != null) { const live = sum.events.filter(e => e[0] === 'healed').map(e => deep(['healed'], deep(['places', e[1], 'n']))); if (!homePending) ui.toast(t('away'), [deep(['away'], dur(sum.away)), deep(['back'], fmt(sum.back)), ...live].join(' ')); return; }
+  if (sum.back != null) { const live = sum.events.filter(e => e[0] === 'healed').map(e => deep(['places', e[1], 'h'])); if (!homePending) ui.toast(t('away'), [deep(['away'], dur(sum.away)), deep(['back'], fmt(sum.back)), ...live].join(' ')); return; }
   const rel = sum.events.filter(e => e[0] === 'relic').map(e => pick(RELICS[e[1]].n)), reg = sum.events.filter(e => e[0] === 'region').map(e => pick(REGIONS[e[1]].n)), found = [...reg, ...rel];
   ui.toast(t('away'), [t('awayD', dur(sum.away)), sum.away > sum.used + 60 && t('awayCap', dur(sum.used)), `+${fmt(sum.dew)} ${t('dew')}.`, sum.stories >= .1 && `+${fmt(sum.stories)} ${t('stories')}.`, `${t('awayWalk', fmt(sum.dist))}.`, found.length && `${t('awayFound', found.join(', '))}.`].filter(Boolean).join(' '));
 }
