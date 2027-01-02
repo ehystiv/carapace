@@ -32,7 +32,7 @@ If the player sees no difference (tests, tools, documents, internal code), add n
 
 ## Surprises
 
-`js/deep.js`, `js/deep-text.js` and `tests/deep.test.mjs` hold a hidden part of the game. Do not describe it in the README, pull requests or other public text. `deep-text.js` is encoded on purpose; edit it through JSON:
+`js/deep.js`, `js/deep-text.js`, `js/commons.js`, `tests/deep.test.mjs` and `tests/commons.test.mjs` hold a hidden part of the game. Do not describe it in the README, pull requests or other public text. `deep-text.js` is encoded on purpose; edit it through JSON:
 
 ```sh
 node tools/pack.mjs out /tmp/deep.json     # unpack, then edit the JSON

@@ -66,7 +66,7 @@ export function turnTick(s, dt, on = () => {}) {
 function finish(s, on) {
   const T = s.turn; T.done = true; T.lots = T.lots.map(() => 0); T.crew = 0;
   s.dist = REGIONS.at(-1).at; s.sea = true; s.own = s.own.map(() => 0); s.dew = 0; s.stats.dew = 0; s.roles = { gardener: 0, guide: 0, teller: 0 };
-  on('home', T.debt);
+  s.world.pool = Math.max(s.world.pool, WORLD.gift); on('home', T.debt);
 }
 /** Pour by hand, or with a spirit. Returns the amount shown. */
 export function pour(s, seconds = D.tapSeconds, on) { const before = owed(s); const t = s.time, u = s.stats.time; turnTick(s, seconds, on); s.time = t; s.stats.time = u; return before - owed(s); }
@@ -80,6 +80,31 @@ function refund(T) {
   let n = kinds.reduce((a, i) => a + Math.max(0, room(i)), 0) - D.perLand * (START - T.r);
   for (; n > 0; n--) T.lots[kinds.reduce((a, i) => (room(i) > 0 && (room(a) <= 0 || T.lots[i] < T.lots[a]) ? i : a))]++;
 }
+// ---- the world: after her own road, every player waters the rest of the land together ----
+// Counted in drops, one for each region walked, and at most some a day: lives after the return grow so fast that their dew would say nothing.
+/** `gift`: drops of the return itself. `day`: most drops a day, `flask` more for each level. `most`: the limit in firestore.rules. `each`: own drops asked for the reward of each land. */
+export const WORLD = { gift: 8, day: 8, flask: 2, most: 16, first: 240, grow: 1.6, each: 8 };
+/** Drops that each land asks for. The last one is the end of it all. Only ever add to this: the online total counts from zero. */
+export const LANDS = Array.from({ length: 11 }, (_, i) => Math.round(WORLD.first * WORLD.grow ** i));
+/** Lands alive with this total. */
+export const alive = total => { let n = 0; while (n < LANDS.length && total >= LANDS[n]) total -= LANDS[n++]; return n; };
+/** Drops in the land at hand. */
+export const inLand = total => LANDS.slice(0, alive(total)).reduce((a, x) => a - x, total);
+export const dropsDay = s => WORLD.day + WORLD.flask * s.legacy.flask;
+export const dropsEach = s => 1 + s.legacy.brook;
+/** Room in the flasks. */
+export const dropsMost = s => dropsDay(s) * (1 + s.legacy.cistern);
+/** She walked this many regions. */
+export function gather(s, regions) { if (turned(s)) s.world.pool = Math.max(s.world.pool, Math.min(dropsMost(s), s.world.pool + regions * dropsEach(s))); }
+/** Own drops asked for the reward of land `i`. */
+export const landPrice = i => WORLD.each * (i + 1);
+export const landPrize = (s, i) => turned(s) && alive(s.world.total) > i && s.world.given >= landPrice(i);
+export function readWorld(raw, s) {
+  const n = k => (Number.isFinite(raw?.[k]) && raw[k] >= 0 ? raw[k] : 0), w = s.world; if (!turned(s)) return;
+  if (!raw) { w.pool = WORLD.gift; return; } // back home before there was a world
+  w.pool = Math.min(dropsMost(s), n('pool')); w.given = Math.floor(n('given')); w.total = Math.floor(n('total')); w.lands = Math.min(LANDS.length, Math.floor(n('lands')));
+}
+
 const n01 = v => (typeof v === 'number' && v >= 0 && v < 1 ? v : 0), int = (v, m) => (Number.isInteger(v) && v >= 0 && v <= m ? v : 0);
 export function readTurn(raw, s) {
   if (!raw || typeof raw !== 'object') return;

@@ -1,10 +1,10 @@
 // Pure game rules: no DOM, no 3D. Used by the browser, the tests and the simulator.
 import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, ACHIEVEMENTS, SKIES, TRAITS, BEDS, FIRST_BEDS, PAIRS, DECOR, PETS } from './data.js';
-import { turning, turnTick, readTurn, DEEP_BALANCE } from './deep.js';
+import { turning, turned, turnTick, readTurn, readWorld, gather, alive, landPrize, DEEP_BALANCE } from './deep.js';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 /** Legacy by the first save version that knows it. An older game would drop the levels and keep the memories spent. */
-const SINCE = { 4: ['tame', 'herd', 'door'], 3: ['dawn', 'dusk', 'lamps', 'shade'], 2: ['hedge', 'skies', 'temper', 'mild', 'band'] };
+const SINCE = { 5: ['flask', 'brook', 'cistern'], 4: ['tame', 'herd', 'door'], 3: ['dawn', 'dusk', 'lamps', 'shade'], 2: ['hedge', 'skies', 'temper', 'mild', 'band'] };
 const SONG = Object.fromEntries(SONGS.map(s => [s.id, s]));
 const NODE = Object.fromEntries(LEGACY.map(s => [s.id, s]));
 /** Weather for a moment in time (UTC days). Every five days all five come up once, never the same twice in a row. */
@@ -46,6 +46,7 @@ export function newGame(now = Date.now()) {
     auto: { garden: true, upgrades: true, feed: true }, spiritIn: 60, autoT: 0,
     seen: {}, turn: null, shore: 0, sky: -1, phase: null, // weather of the day, and day or night: set from the clock
     pet: null, petAt: 0, pets: [], // the pet on the shell, when it was chosen, and which animals of the garden have come
+    world: { pool: 0, given: 0, total: 0, lands: 0 }, // see deep.js: drops to give, drops given, all drops as last heard, lands already told
     trait: null, beds: [...FIRST_BEDS], deco: Object.fromEntries(DECOR.map(x => [x.id, 0])),
     band: { n: 0, at: 0, sent: {}, got: {}, no: [], d: 0, found: [], laid: 0, guests: [], lent: null, week: 0, walk: 0, prize: 0 }, // caravan: active friends and when we knew, last gift sent to and opened from each, refused requests
   };
@@ -117,7 +118,7 @@ const good = t => Object.keys(t.fx)[0];
 export function chooseTrait(s, id) { if (!needsTrait(s) || !traitsFor(s).some(t => t.id === id)) return false; s.trait = id; return true; }
 /** Shade of the shell by birth: each generation has its own. */
 export const birthHue = gen => (.08 + (gen - 1) * .137) % 1;
-export const decorOpen = (s, x) => x.a == null || s.ach.includes(x.a);
+export const decorOpen = (s, x) => (x.w != null ? landPrize(s, x.w) : x.a == null || s.ach.includes(x.a));
 export function decorate(s, id, i) { const k = DECOR.find(x => x.id === id); if (!k?.items[i] || !decorOpen(s, k.items[i])) return false; s.deco[id] = i; return true; }
 /** Refrains reached by a song in this life. They follow from its level, so the save does not hold them. */
 export const refrains = (s, id) => Math.floor(s.songs[id] / B.refrainEvery);
@@ -223,7 +224,9 @@ export const legacyCost = (s, id) => Math.ceil(NODE[id].cost * Math.pow(NODE[id]
 // ---- availability ------------------------------------------------------
 export const producerUnlocked = (s, i, region = regionAt(s.dist)) => region >= PRODUCERS[i].region;
 export const upgradeVisible = (s, u) => !s.upg[u.id] && s.own[u.p] >= u.owned;
-export const legacyOpen = (s, id) => { const r = NODE[id].req; return !r || s.legacy[r[0]] >= r[1]; };
+export const legacyOpen = (s, id) => { const r = NODE[id].req; return (!r || s.legacy[r[0]] >= r[1]) && (!NODE[id].lands || turned(s) && alive(s.world.total) >= landsFor(s, id)); };
+/** Lands that must be alive for the next level. */
+export const landsFor = (s, id) => NODE[id].lands?.[s.legacy[id]] ?? 0;
 export const freeKeepers = (s, d = derive(s)) => d.keepers - s.roles.gardener - s.roles.guide - s.roles.teller - (s.band.lent?.gen === s.gen ? 1 : 0);
 export const canHatch = s => s.dist >= B.hatchDistance && !turning(s);
 export function memoriesFor(s, dist = s.dist, d = derive(s)) {
@@ -414,7 +417,7 @@ export function tick(s, dt, on = () => {}) {
     step = Math.max(step, 1e-6);
     gain(s, d.dps * step);
     s.stories += d.storyRate * step;
-    const from = stagesAt(s.dist); s.dist += d.speed * step; s.band.walk += stagesAt(s.dist) - from;
+    const from = stagesAt(s.dist); s.dist += d.speed * step; const gone = stagesAt(s.dist) - from; s.band.walk += gone; gather(s, gone);
     s.time += step; s.stats.time += step;
     for (const b of s.buffs) b.t -= step;
     s.buffs = s.buffs.filter(b => b.t > 1e-6);
@@ -466,7 +469,7 @@ export function offline(s, now) {
 
 // ---- saves -------------------------------------------------------------
 /** Marked with the oldest version that knows all it holds, so older games refuse it instead of damaging it. */
-export const serialize = s => JSON.stringify({ ...s, v: [4, 3, 2].find(v => SINCE[v].some(id => s.legacy[id] > 0)) ?? 1 });
+export const serialize = s => JSON.stringify({ ...s, v: [5, 4, 3, 2].find(v => SINCE[v].some(id => s.legacy[id] > 0)) ?? 1 });
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : d);
 /** Parse a save. Unknown or broken fields fall back to defaults; throws if it is not a save. */
 export function deserialize(text, now = Date.now()) {
@@ -495,7 +498,6 @@ export function deserialize(text, now = Date.now()) {
   s.pets = PETS.filter(x => x.k != null && Array.isArray(raw.pets) && raw.pets.includes(x.id)).map(x => x.id);
   if (Object.hasOwn(PET, raw.pet) && petOpen(s, PET[raw.pet])) { s.pet = raw.pet; s.petAt = Math.min(now, num(raw.petAt, 0)); }
   if (Array.isArray(raw.beds) && raw.beds.length === s.beds.length && idx(raw.beds, s.beds.length).length === s.beds.length) s.beds = [...raw.beds];
-  for (const x of DECOR) { const i = raw.deco?.[x.id]; if (x.items[i] && decorOpen(s, x.items[i])) s.deco[x.id] = i; }
   for (const k in s.auto) if (typeof raw.auto?.[k] === 'boolean') s.auto[k] = raw.auto[k];
   if (raw.seen && typeof raw.seen === 'object') for (const k in raw.seen) s.seen[k] = 1;
   const g = raw.band ?? {}, days = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([, v]) => Number.isInteger(v) && v > 0).slice(-40));
@@ -504,7 +506,8 @@ export function deserialize(text, now = Date.now()) {
     guests: Array.isArray(g.guests) ? g.guests.filter(x => x && num(x.t, 0) > 0).slice(0, B.guestMost).map(x => ({ name: String(x.name).slice(0, 32), t: Math.min(B.guestTime, x.t) })) : [],
     lent: g.lent && num(g.lent.t, 0) > 0 ? { name: String(g.lent.name).slice(0, 32), t: Math.min(B.guestTime, g.lent.t), gen: num(g.lent.gen, 0) } : null };
   s.sea = s.dist >= B.seaDistance; s.ended = !!raw.ended || s.sea;
-  readTurn(raw.turn, s);
+  readTurn(raw.turn, s); readWorld(raw.world, s);
+  for (const x of DECOR) { const i = raw.deco?.[x.id]; if (x.items[i] && decorOpen(s, x.items[i])) s.deco[x.id] = i; }
   if (!turning(s) && freeKeepers(s) < 0) s.roles = { gardener: 0, guide: 0, teller: 0 };
   return s;
 }

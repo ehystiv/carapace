@@ -3,7 +3,7 @@ import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, BRAN
 import * as E from './engine.js';
 import { t, sub, getLang, pick, midway, fmt, dur, mult, less, deep, DEEP } from './text.js';
 import { unread } from './news.js';
-import { turning, turned, owed, owedRate, flow, full, boost, saves, share as portion, plant, settle, LOVES, DEEP_BALANCE } from './deep.js';
+import { turning, turned, owed, owedRate, flow, full, boost, saves, share as portion, plant, settle, LOVES, DEEP_BALANCE, WORLD, LANDS, alive, inLand, dropsDay, dropsEach, dropsMost, landPrice } from './deep.js';
 
 export const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -29,6 +29,7 @@ const TOTAL = {
   roots: n => mult(1.6 ** n), seeds: n => t(n > 1 ? 'nowSeeds' : 'nowSeed', n), graft: n => mult(B.milestoneMult + .1 * n), prune: n => less(.8 ** n), legs: n => plus(.14 * n), fodder: n => less(.4 ** n), trail: n => plus(.75 * n),
   fire: n => `+${n}`, voice: n => mult(1.5 ** n), sleep: n => t('nowHours', B.offlineHours + 4 * n), kin: n => plus(.25 * n), recall: n => plus(.1 * n),
   hedge: n => plus(B.hedgeStep * n), skies: n => plus(B.skiesStep * n), temper: n => plus(B.temperStep * n), mild: n => less(1 - B.mildStep * n), band: n => t('nowBand', Math.round((B.bandDew + B.bandStep * n) * 100)),
+  flask: n => String(WORLD.day + WORLD.flask * n), brook: n => String(1 + n), cistern: n => String(1 + n),
   tame: n => plus(B.tameStep * n), herd: n => t('nowHerd', B.herdStep * 100 * n), door: n => t('nowHours', B.petHours - B.doorStep * n),
   dawn: n => plus(B.daySpeed * (1 + B.phaseStep * n)), dusk: n => plus(B.nightDew * (1 + B.phaseStep * n)), lamps: n => `${B.crossStep * n * 100}%`, shade: n => `${B.crossStep * n * 100}%`,
   rain: n => mult(1.35 ** n), pace: n => plus(.07 * n), work: n => plus(.12 * n), hands: n => t('nowHands', n, 20 * n), build: n => less(.92 ** n),
@@ -85,7 +86,7 @@ export class UI {
   newsDot() { const b = $('.set'), on = unread(this.g.prefs.news) > 0; b.classList.toggle('dot', on); b.setAttribute('aria-label', t(on ? 'newsDot' : 'settings')); }
   show(k) { this.tab = k; for (const b of $('#tabs').children) { const on = b.dataset.k === k; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; } for (const n in this.pages) { const p = this.pages[n].root, hide = n !== k; if (p.hidden && !hide) { p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter'); } p.hidden = hide; } if (this.dots) this.refresh(); }
 
-  tabsOpen(d) { const s = this.s, again = s.gen > 1; if (turning(s)) return { garden: true, diary: true }; return { garden: true, path: again || s.own[0] >= 5 || s.vigour > 0, songs: again || d.region >= 1, legacy: again || s.record >= REGIONS[2].at * .5, diary: again || s.relics.length > 0 }; }
+  tabsOpen(d) { const s = this.s, again = s.gen > 1; if (turning(s)) return { garden: true, diary: true }; return { garden: true, path: again || turned(s) || s.own[0] >= 5 || s.vigour > 0, songs: again || d.region >= 1, legacy: again || s.record >= REGIONS[2].at * .5, diary: again || s.relics.length > 0 }; }
 
   refresh(force) {
     const s = this.s, d = E.derive(s), back = turning(s);
@@ -108,7 +109,7 @@ export class UI {
     $('.spirit').hidden = !this.g.spiritHere;
 
     const open = this.tabsOpen(d), free = E.freeKeepers(s, d), routes = REGIONS[r].routes;
-    const dot = { path: open.path && (free > 0 || (routes && s.routes[r] == null && !s.legacy.fork)), songs: SONGS.some(x => E.songCost(s, x.id) <= s.stories), legacy: LEGACY.some(l => E.legacyOpen(s, l.id) && s.legacy[l.id] < l.max && E.legacyCost(s, l.id) <= s.memories),
+    const dot = { path: open.path && (free > 0 || this.g.world?.commons.ready(s) > 0 || (routes && s.routes[r] == null && !s.legacy.fork)), songs: SONGS.some(x => E.songCost(s, x.id) <= s.stories), legacy: LEGACY.some(l => E.legacyOpen(s, l.id) && s.legacy[l.id] < l.max && E.legacyCost(s, l.id) <= s.memories),
       garden: UPGRADES.some(u => E.upgradeVisible(s, u) && E.upgradeCost(s, u, d) <= s.dew), diary: s.relics.some(i => !s.seen[(s.turn ? 'q' : 'r') + i]) || PETS.some(x => E.petOpen(s, x) && !s.seen['p' + x.id]) };
     if (back) dot.garden = !s.turn.here.some(Boolean);
     // full mark: a choice waits for the player; faint mark: something to buy or to read
@@ -126,6 +127,7 @@ export class UI {
   hint(d, dot, free, open) {
     const s = this.s;
     if (turning(s)) { const T = s.turn; return deep(['hints', !T.here.some(Boolean) ? (T.r === 7 ? 0 : 2) : T.crew && T.stay < DEEP_BALANCE.perRegion ? 3 : 1]); }
+    if (this.g.world && turned(s) && s.world.pool >= dropsMost(s) && this.g.world.commons.ready(s)) return deep(['world', 'hint']);
     if (s.sea) return turned(s) && !s.own[0] ? deep(['after']) : t('arrived');
     if (!s.turn && s.gen > 3 && d.region >= 3 && s.stats.time % 700 < 14) return deep(['whispers', Math.floor(s.stats.time / 700) % 5]);
     if (s.gen === 1 && !s.own[0]) return s.dew < 10 ? t('h0') : t('h1');
@@ -216,7 +218,23 @@ export class UI {
   autoBox(root, ...rows) { const c = el(`<div class="card"><h4>${t('auto')}</h4>${rows[0][0] === 'garden' ? `<p>${t('autoD')}</p>` : ''}</div>`); for (const [k, n] of rows) { const l = el(`<label class="check"><input type="checkbox" data-f="auto${k}" ${this.s.auto[k] ? 'checked' : ''}> ${t(n)}</label>`); l.firstChild.onchange = e => { this.s.auto[k] = e.target.checked; }; c.append(l); } root.append(c); }
 
   // ---- path ----
-  sig_path(d) { const s = this.s; return [s.gen, d.region, s.routes[d.region], s.legacy.fork, s.legacy.feeder, s.sea, d.keepers, s.sky, s.phase, s.trait, s.legacy.dawn, s.legacy.dusk, s.legacy.lamps, s.legacy.shade, s.legacy.skies, s.legacy.temper, s.legacy.mild].join(); }
+  sig_path(d) { const s = this.s; return [s.gen, d.region, s.routes[d.region], s.legacy.fork, s.legacy.feeder, s.sea, d.keepers, s.sky, s.phase, s.trait, s.legacy.dawn, s.legacy.dusk, s.legacy.lamps, s.legacy.shade, s.legacy.skies, s.legacy.temper, s.legacy.mild, this.worldSig()].join(); }
+  worldSig() { const s = this.s, w = this.g.world; return w && turned(s) ? [alive(s.world.total), s.world.given >= landPrice(LANDS.length - 1) ? 'all' : s.world.given, w.commons.status, !!w.commons.cloud.user].join() : ''; }
+  /** The land that everybody waters, for who has come home. */
+  page_world(pg) {
+    const s = this.s, root = pg.root, C = this.g.world.commons, w = s.world, now = alive(w.total), i = Math.min(now, LANDS.length - 1), T = (k, ...a) => deep(['world', ...[k].flat()], ...a), gift = k => DECOR.flatMap(x => x.items).find(x => x.w === k).n, n = x => Math.floor(x).toLocaleString(getLang() ? 'en' : 'it');
+    root.append(el(`<h3>${T('title')}</h3>`), el(`<p class="note">${esc(T(now < LANDS.length ? 'intro' : 'after'))}</p>`));
+    const prize = k => (w.given >= landPrice(k) ? T('prize', pick(gift(k))) : T('price', pick(gift(k)), landPrice(k), n(w.given)));
+    const card = el(`<div class="card world"><h4>${esc(T(['lands', i, 'n']))}</h4><b class="count">${now}/${LANDS.length}</b><p class="tale">${esc(T(['lands', i, now > i ? 'd' : 'w']))}</p><div class="meter"><i></i></div><p class="bar"></p><p class="effect">${esc(prize(i))}</p><p class="flasks"></p><p class="each"></p><p class="left"></p><p class="mine"></p></div>`), q = x => card.querySelector(x); root.append(card);
+    pg.live.push(s => { const w = s.world; wide(q('.meter i'), now > i ? 100 : inLand(w.total) / LANDS[i] * 100); put(q('.bar'), T('bar', n(now > i ? LANDS[i] : inLand(w.total)), n(LANDS[i]))); for (const k of ['.meter', '.bar', '.mine']) q(k).hidden = !w.total && C.status !== 'ok'; put(q('.flasks'), `${T('flasks', n(w.pool + 1e-9), dropsMost(s))}.`); put(q('.each'), `${T('each', dropsEach(s))}.`); q('.left').hidden = C.status !== 'ok' || !C.on; put(q('.left'), `${T('left', C.room(s))}.`); put(q('.mine'), T('mine', n(w.given), n(w.total))); });
+    if (!C.cloud.user) { const b = el(`<button class="buy" data-f="worldin">${t('onIn')}</button>`); b.onclick = () => this.g.world.signIn(); card.append(el(`<p>${esc(T('sign'))}</p>`), b); }
+    else {
+      if (C.status === 'closed' || C.status === 'error') card.append(el(`<p>${esc(T(C.status))}</p>`));
+      const b = el('<button class="buy" data-f="pour"><span></span><small></small></button>'); b.onclick = () => this.g.world.pour(b); card.append(b);
+      pg.live.push(s => { const x = C.ready(s); this.setBtn(b, T('pour'), C.busy ? T('wait') : x ? T('drops', x) : C.status === 'ok' && !C.room(s) ? T('tomorrow') : C.status === 'ok' ? T('walk') : '…', x > 0 && !C.busy); });
+    }
+    const list = el(`<details class="card deco" ${this.worldOpen ? 'open' : ''}><summary><h4>${T('list')}</h4><b>${now}/${LANDS.length}</b></summary>${LANDS.map((x, k) => `<div class="item ${k < now ? '' : 'off'}"><b>${esc(k <= now ? T(['lands', k, 'n']) : T('far'))}</b>${k < now ? `<p>${esc(T(['lands', k, 'd']))}</p><p class="need">${esc(prize(k))}</p>` : `<p class="need">${esc(T('need', k))}</p>`}</div>`).slice(0, Math.min(LANDS.length, now + 3)).join('')}</details>`); list.ontoggle = () => { this.worldOpen = list.open; }; root.append(list);
+  }
   page_path(pg, d) {
     const s = this.s, root = pg.root, routes = REGIONS[d.region].routes;
     const top = el(`<div class="card"><h4>${esc(t('gen', petName(s.gen), s.gen))}</h4><div class="big"></div><div class="counts">${['walked', 'record', 'toSea'].map(k => `<div><b></b><span>${t(k)}</span></div>`).join('')}</div></div>`), way = top.querySelectorAll('.counts b'), who = TRAITS.find(x => x.id === s.trait), choose = routes && !s.legacy.fork && s.routes[d.region] == null;
@@ -232,6 +250,7 @@ export class UI {
     if (SKIES[s.sky]) { const n = E.skyOf(Date.now() + 864e5), now = new Date(); now.setUTCHours(24, 0, 0, 0); root.append(el(`<div class="card today"><h4>${t('sky')}: ${esc(pick(SKIES[s.sky].n))}</h4><p>${esc(pick(SKIES[s.sky].d))}</p><p class="effect">${skyText(s, s.sky)}</p><p>${t('skyNext', now.toLocaleTimeString(getLang() ? 'en' : 'it', { timeStyle: 'short' }), `${esc(pick(SKIES[n].n))}, ${skyText(s, n)}`)}</p></div>`)); }
     if (s.phase) { const n = s.phase === 'day' ? 'night' : 'day', at = new Date(E.phaseEnd(Date.now())).toLocaleTimeString(getLang() ? 'en' : 'it', { timeStyle: 'short' }); root.append(el(`<div class="card today"><h4>${t('phase_' + s.phase)}</h4><p>${t('phaseD_' + s.phase)}</p><p class="effect">${phaseText(s, s.phase)}</p><p>${t('phaseNext', at, `${t('phase_' + n)}, ${phaseText(s, n)}`)}</p></div>`)); }
     if (routes && !choose) fork();
+    if (this.g.world && turned(s)) this.page_world(pg);
     if (!s.sea) { root.append(el(`<h3>${t('feed')}</h3>`)); const row = el(`<div class="row text"><div><h4></h4><p>${t('feedD')}</p></div></div>`), b = this.btn('', 'feed', () => E.feed(this.s) && 'buy'); row.append(b); root.append(row); const h = row.querySelector('h4');
       pg.live.push(s => { const c = E.feedCost(s); put(h, t('vigour', s.vigour)); this.setBtn(b, fmt(c, true), t('dew'), c <= s.dew); }); if (s.legacy.feeder) this.autoBox(root, ['feed', 'autoFeed']); }
     if (d.region > 0 || s.gen > 1 || s.time > 240) {
@@ -252,7 +271,7 @@ export class UI {
       pg.live.push((s, d) => { const c = E.songCost(s, x.id), left = c - s.stories; const lv = s.songs[x.id]; put(em, String(lv)); sum.hidden = !lv; put(sum, lv ? t('now', TOTAL[x.id](lv)) : ''); const n = E.refrains(s, x.id); put(ref, `${t('refrain', B.refrainEvery, pick(x.r))} ${t('refrainAt', n, (n + 1) * B.refrainEvery)}`); this.setBtn(b, fmt(c), left > 0 && d.storyRate > 0 ? dur(left / d.storyRate) : t('stories'), left <= 0); }); }
   }
   // ---- legacy ----
-  sig_legacy(d) { const s = this.s; return [s.gen, E.canHatch(s), s.sea, Object.values(s.legacy)].join(); }
+  sig_legacy(d) { const s = this.s; return [s.gen, turned(s) && alive(s.world.total), E.canHatch(s), s.sea, Object.values(s.legacy)].join(); }
   page_legacy(pg) {
     const s = this.s, root = pg.root, can = E.canHatch(s), egg = el(`<div class="card eggcard"><h4>${t('egg')}</h4><div class="big"></div><p></p></div>`), [, big, note] = egg.children; root.append(egg);
     if (can) { const gain = el('<p></p>'); egg.append(gain); const b = this.btn('memory', 'egg', () => { this.g.askHatch(); return 'tap'; }); this.setBtn(b, t('eggDo'), '', true); egg.append(b); pg.live.push((s, d) => { put(big, t('eggGain', fmt(E.memoriesFor(s, s.dist, d), true))); put(note, s.sea ? t('eggPearl') : t('eggNext', fmt(E.nextMemoryAt(s, d), true))); put(gain, t('memAfter', memBonus(s.memTotal), memBonus(s.memTotal + E.memoriesFor(s, s.dist, d)))); }); }
@@ -260,14 +279,15 @@ export class UI {
     if (s.memTotal) { const c = el(`<div class="card"><h4>${t('memories')}</h4><div class="counts">${['memEarned', 'memSpent', 'memFree'].map(k => `<div><b></b><span>${t(k)}</span></div>`).join('')}</div><p class="effect"></p><p class="pearls"></p></div>`), n = c.querySelectorAll('.counts b'), [bonus, pearls] = c.querySelectorAll('p'); root.append(c);
       pg.live.push(s => { put(n[0], fmt(s.memTotal, true)); put(n[1], fmt(s.memTotal - s.memories, true)); put(n[2], fmt(s.memories, true)); put(bonus, t('memBonus', memBonus(s.memTotal))); pearls.hidden = !s.pearls; put(pearls, t('pearlsNow', s.pearls, times(B.pearlDew ** s.pearls), times(B.pearlSpeed ** s.pearls))); }); }
     root.append(el(`<p class="note">${t('eggPassive')}</p>`));
-    BRANCHES.forEach((br, k) => { root.append(el(`<h3>${pick(br)}</h3>`)); for (const l of LEGACY.filter(x => x.b === k)) { const lv = s.legacy[l.id], open = E.legacyOpen(s, l.id);
+    BRANCHES.forEach((br, k) => { if (k > 2 && !turned(s)) return; root.append(el(`<h3>${pick(br)}</h3>`)); for (const l of LEGACY.filter(x => x.b === k)) { const lv = s.legacy[l.id], open = E.legacyOpen(s, l.id);
       const row = el(`<div class="row text ${open ? '' : 'locked'}"><div><h4>${esc(pick(l.n))}<em>${l.max > 1 ? `${lv}/${l.max}` : ''}</em></h4><p>${esc(pick(l.e))}</p>${lv && l.max > 1 && TOTAL[l.id] ? `<p class="effect">${t('now', TOTAL[l.id](lv))}</p>` : ''}</div></div>`); root.append(row);
+      if (!open && l.lands) { row.firstChild.append(el(`<p>${esc(deep(['world', 'need'], E.landsFor(s, l.id)))}</p>`)); continue; }
       if (!open) { row.firstChild.append(el(`<p>${esc(t('needs', pick(LEGACY.find(x => x.id === l.req[0]).n), l.req[1]))}</p>`)); continue; }
       if (lv >= l.max) { row.append(el(`<span class="done">${t('maxed')}</span>`)); continue; }
       const b = this.btn('memory', 'l' + l.id, () => E.buyLegacy(this.s, l.id) && 'find'); row.append(b); pg.live.push(s => { const c = E.legacyCost(s, l.id); this.setBtn(b, fmt(c, true), t('memories'), c <= s.memories); }); } });
   }
   // ---- diary ----
-  sig_diary() { const s = this.s; return [s.gen, s.relics.length, s.ach.length, E.regionAt(s.record), !!s.turn, turned(s), Object.values(s.deco), s.pet, s.pets.length, s.legacy.tame].join(); }
+  sig_diary() { const s = this.s; return [s.gen, s.relics.length, s.ach.length, E.regionAt(s.record), !!s.turn, turned(s), Object.values(s.deco), DECOR.flatMap(k => k.items).filter(x => x.w != null && E.decorOpen(s, x)).length, s.pet, s.pets.length, s.legacy.tame].join(); }
   page_diary(pg) {
     const s = this.s, root = pg.root, seen = E.regionAt(s.record); s.relics.forEach(i => { s.seen[(s.turn ? 'q' : 'r') + i] = 1; });
     this.kennel(pg); this.wardrobe(root);
@@ -294,10 +314,10 @@ export class UI {
   }
   /** Decorations, by place on her body. A closed one says which feat brings it. */
   wardrobe(root) {
-    const s = this.s, all = DECOR.flatMap(k => k.items.filter(x => x.a != null)), box = el(`<details class="card deco" ${this.decoOpen ? 'open' : ''}><summary><h4>${t('deco')}</h4><b>${all.filter(x => E.decorOpen(s, x)).length}/${all.length}</b></summary><p>${t('decoD')}</p></details>`);
+    const s = this.s, here = x => x.w == null || turned(s), need = x => (x.w == null ? this.featText(ACHIEVEMENTS[x.a]) : (x.w <= alive(s.world.total) ? deep(['world', 'lands', x.w, 'n']) : deep(['world', 'far']))), all = DECOR.flatMap(k => k.items.filter(x => (x.a ?? x.w) != null && here(x))), box = el(`<details class="card deco" ${this.decoOpen ? 'open' : ''}><summary><h4>${t('deco')}</h4><b>${all.filter(x => E.decorOpen(s, x)).length}/${all.length}</b></summary><p>${t('decoD')}</p></details>`);
     box.ontoggle = () => { this.decoOpen = box.open; }; root.append(box);
     for (const k of DECOR) { const g = el('<div class="chips" role="group"></div>'); g.setAttribute('aria-label', pick(k.n)); box.append(el(`<h5>${esc(pick(k.n))}</h5>`), g);
-      k.items.forEach((x, i) => { const open = E.decorOpen(s, x), c = Array.isArray(x.c) ? `hsl(${x.c[0] * 360} ${x.c[1] * 100 + 8}% ${Math.min(.8, x.c[2] + .12) * 100}%)` : x.c, b = el(`<button data-f="d${k.id}${i}" aria-pressed="${s.deco[k.id] === i}" ${open ? '' : 'disabled'}>${c ? `<i style="background:${c}"></i>` : ''}<span>${esc(pick(x.n))}${open ? '' : `<small>${esc(this.featText(ACHIEVEMENTS[x.a]))}</small>`}</span></button>`);
+      k.items.forEach((x, i) => { if (!here(x)) return; const open = E.decorOpen(s, x), c = Array.isArray(x.c) ? `hsl(${x.c[0] * 360} ${x.c[1] * 100 + 8}% ${Math.min(.8, x.c[2] + .12) * 100}%)` : x.c, b = el(`<button data-f="d${k.id}${i}" aria-pressed="${s.deco[k.id] === i}" ${open ? '' : 'disabled'}>${c ? `<i style="background:${c}"></i>` : ''}<span>${esc(pick(x.n))}${open ? '' : `<small>${esc(need(x))}</small>`}</span></button>`);
         b.onclick = () => this.g.act(() => { const ok = E.decorate(this.s, k.id, i); if (ok) this.g.seen(); return ok && 'tap'; }); g.append(b); }); }
   }
   featText(a) { const x = a.t === 'own' ? pick(PRODUCERS[a.p].n) : a.t === 'region' ? this.place(a.v) : ''; return sub('feats_t', a.t, a.v, x); }

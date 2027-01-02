@@ -186,7 +186,7 @@ test('beds: pairs help only side by side and with something growing, all twelve 
 });
 test('decorations: feats open them, they give nothing, a broken save falls back', () => {
   const s = E.newGame(0); s.own[0] = 5; const d = E.derive(s).dps, hat = DECOR.find(x => x.id === 'head').items[1]; assert.ok(!E.decorate(s, 'head', 1)); s.ach = [hat.a]; const with1 = E.derive(s).dps; assert.ok(E.decorate(s, 'head', 1)); assert.equal(E.derive(s).dps, with1); assert.ok(with1 > d);
-  for (const k of DECOR) k.items.forEach((x, i) => assert.ok(i ? FEATS[x.a] : x.a == null));
+  for (const k of DECOR) k.items.forEach((x, i) => assert.ok(!i ? x.a == null : x.w != null ? x.a == null : FEATS[x.a]));
   const r = JSON.parse(E.serialize(s)); assert.equal(E.deserialize(JSON.stringify(r)).deco.head, 1); r.deco = { head: 'x', neck: 2, rim: -1 }; r.beds = [1, 1, 2]; r.trait = 'nope'; const b = E.deserialize(JSON.stringify(r)); assert.deepEqual(Object.values(b.deco), [0, 0, 0, 0, 0]); assert.equal(b.trait, null); assert.equal(new Set(b.beds).size, 10);
 });
 

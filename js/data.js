@@ -1,6 +1,6 @@
 // Game content and every balance number. Texts are [italian, english].
 // Tune numbers here, then run `npm run sim` to check the pacing.
-
+import { DEEP } from './deep-text.js';
 export const BALANCE = {
   tapBase: 1,            // dew per tap
   tapShare: 0.02,        // plus this share of one second of production
@@ -176,8 +176,12 @@ export const LEGACY = [
   { id: 'tame',   b: 2, max: 3,  cost: 5,  growth: 2,    req: ['fire', 1], n: ['Cuccia calda', 'Warm nest'], e: ['Bonus del pet attivo +50% per livello', 'Bonus of the active pet +50% per level'] },
   { id: 'herd',   b: 2, max: 3,  cost: 5,  growth: 2,    req: ['tame', 1], n: ['Famiglia numerosa', 'Big family'], e: ['Rugiada +1% per ogni pet sbloccato, per livello. Vale anche per i pet non attivi', 'Dew +1% for each unlocked pet, per level. Pets that are not active count too'] },
   { id: 'door',   b: 2, max: 3,  cost: 4,  growth: 2,    req: ['tame', 1], n: ['Porta aperta', 'Open door'], e: ['Puoi cambiare pet ogni 24 ore. Ogni livello toglie 6 ore', 'You can change your pet every 24 hours. Each level takes away 6 hours'] },
+  // These open late, one level after the other: `lands`, see deep.js.
+  { id: 'flask',   b: 3, max: 4, cost: 150, growth: 2, lands: [1, 3, 5, 7], ...DEEP.world.legacy.flask },
+  { id: 'brook',   b: 3, max: 3, cost: 200, growth: 2, lands: [2, 4, 6], ...DEEP.world.legacy.brook },
+  { id: 'cistern', b: 3, max: 3, cost: 100, growth: 2, lands: [2, 5, 8], ...DEEP.world.legacy.cistern },
 ];
-export const BRANCHES = [['Giardino', 'Garden'], ['Cammino', 'Path'], ['Voci', 'Voices']];
+export const BRANCHES = [['Giardino', 'Garden'], ['Cammino', 'Path'], ['Voci', 'Voices'], DEEP.world.title];
 
 // Weather of the day, the same for everybody. Small on purpose.
 export const SKIES = [
@@ -219,15 +223,16 @@ export const PAIRS = [
   { k: [0, 7], fx: { tap: 1.05 }, d: ['Il muschio sale sui tronchi.', 'Moss climbs the trunks.'] },
 ];
 
-// Decorations: only for the eye. `a` is the feat that brings each one (its place in ACHIEVEMENTS); none means always there.
+// Decorations: only for the eye. `a` is the feat that brings each one (its place in ACHIEVEMENTS); none means always there. `w` is for later (deep.js).
 export const DECOR = [
   { id: 'shell', n: ['Colore del guscio', 'Shell colour'], items: [
     { n: ['Di nascita', 'By birth'] }, { c: [.3, .32, .4], a: 2, n: ['Muschio', 'Moss'] }, { c: [.51, .4, .42], a: 13, n: ['Laguna', 'Lagoon'] }, { c: [.11, .55, .46], a: 4, n: ['Miele', 'Honey'] },
-    { c: [.95, .42, .5], a: 6, n: ['Pesca', 'Peach'] }, { c: [.76, .32, .44], a: 19, n: ['Viola', 'Violet'] }, { c: [.62, .4, .3], a: 20, n: ['Notte', 'Night'] }, { c: [.1, .18, .72], a: 26, n: ['Avorio', 'Ivory'] } ] },
-  { id: 'rim', n: ['Bordo del guscio', 'Shell rim'], items: [{ n: ['Niente', 'Nothing'] }, { a: 8, n: ['Bandierine', 'Bunting'] }, { a: 3, n: ['Lanternine', 'Little lanterns'] }, { a: 16, n: ['Festa', 'Party'] }] },
-  { id: 'head', n: ['Testa', 'Head'], items: [{ n: ['Niente', 'Nothing'] }, { a: 0, n: ['Cappello di paglia', 'Straw hat'] }, { a: 11, n: ['Corona di fiori', 'Flower crown'] }, { a: 9, n: ['Germoglio', 'Sprout'] }, { a: 23, n: ['Corona d\'oro', 'Golden crown'] }] },
-  { id: 'neck', n: ['Collo', 'Neck'], items: [{ n: ['Niente', 'Nothing'] }, { a: 22, n: ['Sciarpa', 'Scarf'] }, { a: 14, n: ['Ghirlanda', 'Garland'] }, { a: 5, n: ['Campanella', 'Bell'] }] },
-  { id: 'lamp', n: ['Lanterna', 'Lantern'], items: [{ c: '#ff9d3c', n: ['Ambra', 'Amber'] }, { c: '#6fd0ff', a: 1, n: ['Azzurra', 'Blue'] }, { c: '#ff8fb8', a: 18, n: ['Rosa', 'Pink'] }, { c: '#9be87a', a: 12, n: ['Verde', 'Green'] }] },
+    { c: [.95, .42, .5], a: 6, n: ['Pesca', 'Peach'] }, { c: [.76, .32, .44], a: 19, n: ['Viola', 'Violet'] }, { c: [.62, .4, .3], a: 20, n: ['Notte', 'Night'] }, { c: [.1, .18, .72], a: 26, n: ['Avorio', 'Ivory'] },
+    { c: [.045, .45, .42], w: 1, n: DEEP.world.gifts['clay'] }, { c: [.98, .3, .8], w: 2, n: DEEP.world.gifts['salt'] }, { c: [.25, .5, .44], w: 5, n: DEEP.world.gifts['leaf'] }, { c: [.54, .35, .74], w: 7, n: DEEP.world.gifts['ice'] } ] },
+  { id: 'rim', n: ['Bordo del guscio', 'Shell rim'], items: [{ n: ['Niente', 'Nothing'] }, { a: 8, n: ['Bandierine', 'Bunting'] }, { a: 3, n: ['Lanternine', 'Little lanterns'] }, { a: 16, n: ['Festa', 'Party'] }, { w: 3, n: DEEP.world.gifts['drops'] }, { w: 8, n: DEEP.world.gifts['coral'] }] },
+  { id: 'head', n: ['Testa', 'Head'], items: [{ n: ['Niente', 'Nothing'] }, { a: 0, n: ['Cappello di paglia', 'Straw hat'] }, { a: 11, n: ['Corona di fiori', 'Flower crown'] }, { a: 9, n: ['Germoglio', 'Sprout'] }, { a: 23, n: ['Corona d\'oro', 'Golden crown'] }, { w: 9, n: DEEP.world.gifts['lily'] }, { w: 10, n: DEEP.world.gifts['bow'] }] },
+  { id: 'neck', n: ['Collo', 'Neck'], items: [{ n: ['Niente', 'Nothing'] }, { a: 22, n: ['Sciarpa', 'Scarf'] }, { a: 14, n: ['Ghirlanda', 'Garland'] }, { a: 5, n: ['Campanella', 'Bell'] }, { w: 4, n: DEEP.world.gifts['beads'] }] },
+  { id: 'lamp', n: ['Lanterna', 'Lantern'], items: [{ c: '#ff9d3c', n: ['Ambra', 'Amber'] }, { c: '#6fd0ff', a: 1, n: ['Azzurra', 'Blue'] }, { c: '#ff8fb8', a: 18, n: ['Rosa', 'Pink'] }, { c: '#9be87a', a: 12, n: ['Verde', 'Green'] }, { c: '#4fe3cf', w: 0, n: DEEP.world.gifts['water'] }, { c: '#b592ff', w: 6, n: DEEP.world.gifts['dusk'] }] },
 ];
 // Pets: one at a time walks on the shell. `a` is the feat that brings it (its place in ACHIEVEMENTS); `k` is the kind it looks after, and it comes with `petOwn` things of that kind.
 // `night`: the effect counts only at night. Saves use the id.
