@@ -84,7 +84,7 @@ export class Egg {
     const seat = .16 + rise * .2 - crouch * .13 + Math.sin(t * 3.1) * .012 * rise; R.position.y += floor + seat * (1 - leap) + Math.sin(leap * Math.PI) * 1.15;
     R.rotation.z = .3 * rise * (1 - leap) - crouch * .12 + Math.sin(leap * Math.PI * 2) * .34; R.rotation.x = shake * .07;
     pet.body.scale.y = 1 - thud * .2; pet.body.position.y += thud * -.5;
-    pet.legs.forEach((l, i) => { const a = (i < 2 ? .9 : -.9) * Math.sin(leap * Math.PI); l.hip.position.y += 1.3 * fold; l.hip.rotation.z += a; l.knee.rotation.z -= a * .4; });
+    pet.legs.forEach((l, i) => { const a = Math.sin(leap * Math.PI); l.sole.position.y += 1.3 * fold + a * .5; l.sole.position.x += (i < 2 ? 1 : -1) * a * 1.1; l.sole.rotation.z += (i < 2 ? .5 : -.5) * a; }); pet.join(); // legs folded in the bowl, stretched in the air
     const tuck = 1 - rise, view = ramp(t, BURST + 1.25, BURST + 1.65) * (1 - ramp(t, LEAP - .45, LEAP - .15)), peer = Math.sin(ramp(t, BURST + .75, BURST + 1.35) * Math.PI); // first a look ahead, then at us
     pet.neck[0].position.x = 5.6 - 3.4 * tuck; pet.neck.forEach((g, i) => { g.rotation.z += [.3, .12, -.1][i] * rise * (1 - leap) - [.5, .2, 0][i] * tuck; g.rotation.y += dir * (peer * .16 - view * .17); });
     pet.head.rotation.y += dir * (peer * .25 - view * .32); pet.head.scale.setScalar(1 + .35 * (1 - ramp(t, LEAP, DONE))); pet.head.rotation.x = dir * view * .2 + shake * .25; pet.head.rotation.z += view * .22;

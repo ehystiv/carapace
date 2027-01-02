@@ -40,7 +40,7 @@ export class Stage {
       while (list.length > want) this.uproot(list);
       while (list.length < want) {
         const [r, deg] = spots[list.length], a = deg * D, m = new T.Mesh(GARDEN[i](this.light), MAT), k = SCALE[i] * (i < 2 ? .85 + hash(list.length, i) * .35 : 1) * fit(i, bed, list.length);
-        m.position.copy(shellPoint(r, a)); m.position.y -= .06; m.rotation.y = facing(r, a) + (i < 2 && r ? list.length * 1.3 : 0);
+        m.position.copy(shellPoint(r, a)); m.position.y -= i === 9 ? .075 : .045; m.rotation.y = facing(r, a) + (i < 2 && r ? list.length * 1.3 : 0);
         m.castShadow = true; m.receiveShadow = true; m.userData = { kind: i, k };
         if (i === 5) { const b = new T.Mesh(millBlades(this.light), MAT); b.position.set(0, 1.42, .68); b.castShadow = true; m.add(b); this.blades.push(b); }
         if (i === 8) { const b = new T.Mesh(bellBody(this.light), MAT); b.position.set(0, 1.76, 0); b.castShadow = true; m.add(b); this.bells.push(b); }
@@ -67,7 +67,7 @@ export class Stage {
   walk(dt, t) {
     for (const k of this.keepers) { if (!k.way) continue; if (k.gait) { this.roam(k, dt, t); continue; } const { ring, from, to } = k.way, act = Math.sin(t * .35 + k.w) > -.1 && to > from;
       if (act) { k.a += dt * .07 * k.dir; if (k.a >= to) { k.a = to; k.dir = -1; } else if (k.a <= from) { k.a = from; k.dir = 1; } }
-      k.m.position.copy(shellPoint(ring, k.a)); k.m.position.y += act ? Math.abs(Math.sin(t * 5 + k.w)) * .1 : Math.sin(t * 2 + k.w) * .015;
+      k.m.position.copy(shellPoint(ring, k.a)); k.m.position.y += act ? Math.abs(Math.sin(t * 5 + k.w)) * .1 : (1 + Math.sin(t * 2 + k.w)) * .008;
       const yaw = act ? Math.atan2(-Math.sin(k.a) * k.dir * 6.6, Math.cos(k.a) * k.dir * 5.2) : Math.atan2(Math.cos(k.a), Math.sin(k.a)); k.yaw ??= yaw; k.yaw += Math.atan2(Math.sin(yaw - k.yaw), Math.cos(yaw - k.yaw)) * Math.min(1, dt * 5);
       k.m.rotation.y = k.yaw; k.m.rotation.z = act ? Math.sin(t * 5 + k.w) * .06 : 0; }
   }
