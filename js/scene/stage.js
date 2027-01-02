@@ -22,7 +22,7 @@ export class Stage {
     this.maxRatio = low ? 1 : Math.min(2, devicePixelRatio || 1); this.ratio = this.maxRatio; this.slow = 0; this.fast = 0;
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(38, 1, .5, 420);
     this.world = new World(this.scene, 2048, low ? 100 : 150); this.world.light = low;
-    this.mates = new Mates(this.scene, low ? 1 : 3); this.pet = new Tortoise(); this.scene.add(this.pet.root); this.pet.onStep = (x, z, y) => { this.puff(x, z, y); this.onStep?.(); };
+    this.mates = new Mates(this.scene, low ? 1 : 3); this.pet = new Tortoise(low); this.scene.add(this.pet.root); this.pet.onStep = (x, z, y) => { this.puff(x, z, y); this.onStep?.(); };
     this.garden = new T.Group(); this.pet.body.add(this.garden); this.items = GARDEN.map(() => []); this.blades = []; this.pops = [];
     this.keepers = []; this.stride = .3; this.t = 0; this.size = 1; this.dir = 1; this.swim = false; this.dip = 0; this.air = { clear: 0, mist: 0, breeze: 0, stars: 0, seeds: 0 };
     this.orbit = { a: .35, h: .17, d: 29, ta: .35, th: .17, td: 29, idle: 0 };
@@ -57,7 +57,7 @@ export class Stage {
     const list = [...(pet ? [4] : []), ...Array(Math.min(7, roles.gardener)).fill(0), ...Array(Math.min(7, roles.guide)).fill(1), ...Array(Math.min(7, roles.teller)).fill(2), ...Array(guests).fill(3)], key = list.join('') + (pet ?? '');
     const shape = this.beds + '|' + this.items.map(l => l.length); if (key === this.kkey && shape === this.kshape) return;
     if (key !== this.kkey) { this.keepers.forEach(k => this.garden.remove(k.m));
-      this.keepers = list.map((r, i) => { if (r === 4) { const m = this.animal(pet); m.userData.pet = true; this.garden.add(m); return { m, r, dir: 1, w: 2, gait: gait(pet), joy: 0 }; } const m = new T.Mesh(keeper(ROLE_COL[r] ?? GUEST, r), MAT); m.castShadow = true; m.scale.setScalar(1.25); this.garden.add(m); return { m, r, dir: i % 2 ? 1 : -1, w: hash(i, 3) * 9 }; }); }
+      this.keepers = list.map((r, i) => { if (r === 4) { const m = this.animal(pet); m.userData.pet = true; this.garden.add(m); return { m, r, dir: 1, w: 2, gait: gait(pet), joy: 0 }; } const m = new T.Mesh(keeper(ROLE_COL[r] ?? GUEST, r, this.light), MAT); m.castShadow = true; m.scale.setScalar(1.25); this.garden.add(m); return { m, r, dir: i % 2 ? 1 : -1, w: hash(i, 3) * 9 }; }); }
     if (shape !== this.kshape) this.ground = openGround(this.items.flat()); this.kkey = key; this.kshape = shape;
     share(this.ground, list).forEach((way, i) => { const k = this.keepers[i]; k.way = way; k.m.visible = !!way; if (way) { k.a = way.from + (way.to - way.from) * hash(i, 8); k.yaw = null; } });
   }
@@ -256,7 +256,7 @@ export class Stage {
     c.updateMatrixWorld(); const m = seeUniform.value, v = this.seen ??= new T.Vector3(); v.set(this.dir * 1.8 * this.size, 5 * this.size, 0).add(this.pet.root.position).applyMatrix4(c.matrixWorldInverse); m.set(v.x, v.y, v.z, this.size); wideUniform.value = 5.5 + 4 * Math.abs(Math.cos(o.a));
   }
   /** From now on draw models with fewer triangles, in the garden and on the land that comes next. */
-  lighten() { this.light = this.world.light = true; this.items.forEach((l, i) => l.forEach(m => { m.geometry = GARDEN[i](true); })); this.blades.forEach(b => { b.geometry = millBlades(true); }); this.bells.forEach(b => { b.geometry = bellBody(true); }); }
+  lighten() { this.light = this.world.light = true; this.items.forEach((l, i) => l.forEach(m => { m.geometry = GARDEN[i](true); })); this.blades.forEach(b => { b.geometry = millBlades(true); }); this.bells.forEach(b => { b.geometry = bellBody(true); }); this.keepers.forEach(k => { if (k.r !== 4) k.m.geometry = keeper(ROLE_COL[k.r] ?? GUEST, k.r, true); }); this.pet.lighten(); }
   /** When frames are slow, first take the light models, then lower the resolution. Raise the resolution again when there is room. */
   adapt(ms) { if (ms > 30) { this.slow++; this.fast = 0; } else { this.slow = Math.max(0, this.slow - .5); if (ms < 18) this.fast++; }
     if (this.slow > 50 && !this.light) { this.slow = 0; this.lighten(); } else if (this.slow > 50 && this.ratio > .7) { this.ratio = Math.max(.7, this.ratio * .8); this.slow = 0; this.resize(); } else if (this.fast > 1500 && this.ratio < this.maxRatio) { this.ratio = Math.min(this.maxRatio, this.ratio * 1.15); this.fast = 0; this.resize(); } }

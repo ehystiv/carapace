@@ -1,4 +1,4 @@
-// Models made in Blender (tools/blender), read from the text in garden-mesh.js and lands-mesh.js.
+// Models made in Blender (tools/blender), read from the text in garden-mesh.js, lands-mesh.js and body-mesh.js.
 import * as T from '../../vendor/three.min.js';
 
 /** One model as a geometry with the same attributes as the parts of kit.js, plus an index. See tools/blender/pack.py for the other half. */

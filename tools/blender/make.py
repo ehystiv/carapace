@@ -13,11 +13,8 @@ from concurrent.futures import ProcessPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import kit, pack
-import garden
-SETS = {'garden': (garden.GARDEN, 'The things of the garden.')}
-try:
-    import lands; SETS['lands'] = (lands.LANDS, 'The things on the land, region by region.')
-except ImportError: pass
+import body, garden, lands
+SETS = {'garden': (garden.GARDEN, 'The things of the garden.'), 'lands': (lands.LANDS, 'The things on the land, region by region.'), 'body': (body.BODY, 'The tortoise and the keepers.')}
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'js', 'scene')
 arg = lambda k: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else None
 
@@ -28,7 +25,7 @@ def build(job):
         if bpy.data.filepath != os.path.abspath(blend): bpy.ops.wm.open_mainfile(filepath=os.path.abspath(blend))
         ob = bpy.data.objects[name]; ob.location = (0, 0, 0); bpy.context.view_layer.update()
     else: ob = f().to_blender(name); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.update()
-    return kind, name, pack.pack(*kit.read(ob), bits=11 if kind == 'garden' else 10)
+    return kind, name, pack.pack(*kit.read(ob), bits=10 if kind == 'lands' else 11)
 
 
 if __name__ == '__main__':

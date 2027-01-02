@@ -42,7 +42,7 @@ export class Mates {
     for (const m of this.all) { const x = list.find(f => f.id === m.id); m.gone = !x; if (x) { m.gap = x.gap; this.dress(m, x); } }
     for (const x of list) {
       if (this.all.some(m => m.id === x.id)) continue; const lane = LANES.findIndex((_, i) => !this.all.some(m => m.lane === i)); if (lane < 0) break; // no room until someone has left
-      const m = { id: x.id, gap: x.gap, pet: new Tortoise(), lane, z: LANES[lane], x: null, gone: false }; this.dress(m, x); this.scene.add(m.pet.root); this.all.push(m);
+      const m = { id: x.id, gap: x.gap, pet: new Tortoise(true), lane, z: LANES[lane], x: null, gone: false }; this.dress(m, x); this.scene.add(m.pet.root); this.all.push(m);
     }
   }
   remove(m) { this.scene.remove(m.pet.root); m.pet.root.traverse(o => { if (o.isMesh && !o.userData.shared) o.geometry.dispose(); }); }

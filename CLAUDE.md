@@ -53,9 +53,9 @@ node tools/pack.mjs in /tmp/deep.json      # write js/deep-text.js again
 
 **`js/main.js` wires the parts together**: the frame loop, dialogs, saving, and the callbacks given to `Cloud`, `Copies`, `Band` and `Caravan`. `js/ui.js` builds a page again only when its `sig_<tab>` signature changes; other values update through `page.live`. If a new piece of state changes the structure of a page, add it to that signature. In the console, `carapace.game`, `carapace.engine` and `carapace.stage` are available.
 
-**The scene (`js/scene/`) only draws the state.** `main.js` imports it dynamically, and the game continues without it when WebGL fails, so `stage` can be null. `kit.js` has the primitives and materials, `models.js` the things on the shell, `stage.js` places them and `paths.js` finds free ground for the keepers. The tortoise, keepers, pets and decorations come from code. `tests/garden.test.mjs` checks with real geometry that big things do not touch and that keepers walk around them. Run it after any change to a model, size or position.
+**The scene (`js/scene/`) only draws the state.** `main.js` imports it dynamically, and the game continues without it when WebGL fails, so `stage` can be null. `kit.js` has the primitives and materials, `models.js` the things on the shell, `stage.js` places them and `paths.js` finds free ground for the keepers. Pets and decorations come from code. `tests/garden.test.mjs` checks with real geometry that big things do not touch and that keepers walk around them. Run it after any change to a model, size or position.
 
-**Things of the garden and of the land come from Blender.** `tools/blender/garden.py` and `lands.py` build them, `kit.py` has the shapes, `make.py` writes `js/scene/garden-mesh.js` and `lands-mesh.js`, and `js/scene/mesh.js` reads those. Never edit the two mesh files by hand. Players download them (about 1.1 MB compressed), so look at their size after a change.
+**The garden, the land, the tortoise and the keepers come from Blender.** `tools/blender/garden.py`, `lands.py` and `body.py` build them, `kit.py` has the shapes, `make.py` writes `js/scene/garden-mesh.js`, `lands-mesh.js` and `body-mesh.js`, and `js/scene/mesh.js` reads those. Never edit the three mesh files by hand. Players download them (about 1.4 MB compressed), so look at their size after a change.
 
 ```sh
 python3 -m venv /tmp/blender && /tmp/blender/bin/pip install bpy==5.3.1   # needs Python 3.13
@@ -64,7 +64,9 @@ python3 -m venv /tmp/blender && /tmp/blender/bin/pip install bpy==5.3.1   # need
 /tmp/blender/bin/python tools/blender/make.py --from /tmp/carapace.blend  # export a file changed by hand; the next run of the scripts overwrites it
 ```
 
-Each model has a full version and a light one (`name~`). The light one is for things far away, for measures on the shell and for slow devices: `Stage.adapt` switches to it before it lowers the resolution. Colour, glow (below 0: gloss), wind and shade between parts are stored in the points of the model, so there are no textures.
+Each model has a full version and a light one (`name~`). The light one is for things far away, for measures on the shell and for slow devices: `Stage.adapt` switches to it before it lowers the resolution. The pieces of the tortoise have their origin at the joint where they turn, and `tortoise.js` joins and moves them. `height` in `body.py` must match `shellHeight` in `tortoise.js`. The colours of `shell` and `robe` are weights: the game gives them the chosen colour.
+
+Colour, glow (below 0: gloss), wind and shade between parts are stored in the points of the model, so there are no textures.
 
 ### Saves
 
