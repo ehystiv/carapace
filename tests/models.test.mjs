@@ -11,7 +11,7 @@ import pieces from '../js/scene/body-mesh.js';
 import gear from '../js/scene/gear-mesh.js';
 import pets from '../js/scene/pets-mesh.js';
 import extras from '../js/scene/extras-mesh.js';
-import { Tortoise } from '../js/scene/tortoise.js';
+import { Tortoise, shellPoint } from '../js/scene/tortoise.js';
 
 const light = { ...garden, ...lands, ...pieces, ...gear }; // the others are alone in sight and need no light version
 const triangles = g => g.index.count / 3;
@@ -46,8 +46,32 @@ test('models: the tortoise and the keepers become lighter and keep their looks',
   const mean = () => { const a = pet.shell.geometry.attributes.color.array; let sum = 0; for (let i = 2; i < a.length; i += 3) sum += a[i]; return sum / a.length; }, before = mean();
   pet.wear({ color: [.55, .35, .5], rim: 1, head: 1, neck: 1 }); const blue = mean(), full = count(); assert.ok(blue > before * 1.1, 'the shell takes its colour');
   pet.lighten(); assert.ok(count() < full * .45, `${count()} of ${full}`); assert.ok(Math.abs(mean() / blue - 1) < .15, 'same colour when light');
-  for (const lite of [false, true]) { const sole = body.shin(lite); sole.computeBoundingBox(); assert.ok(Math.abs(sole.boundingBox.min.y + 1.585) < .02, 'the feet stand on the ground'); }
+  for (const lite of [false, true]) { const leg = body.leg(lite); leg.computeBoundingBox(); assert.ok(Math.abs(leg.boundingBox.min.y) < .02, 'the feet stand on the ground'); }
   for (let tool = 0; tool < 4; tool++) { assert.ok(triangles(keeper('#5f9f6a', tool, true)) < triangles(keeper('#5f9f6a', tool)) / 2); const g = keeper('#5f9f6a', tool); g.computeBoundingBox(); assert.ok(g.boundingBox.min.y > -.02 && g.boundingBox.max.y < .75); }
+});
+
+test('models: the legs of the tortoise stay under her shell and above the ground while she walks, climbs and swims', () => {
+  const v = new T.Vector3(), back = new T.Matrix4(), lands = { flat: () => 0, hill: (x, z) => x * .09 + z * .05, water: () => 0 };
+  for (const [name, land] of Object.entries(lands)) {
+    const pet = new Tortoise(true); let t = 0;
+    for (let i = 0; i < 400; i++) {
+      pet.update(.02, t += .02, .35, 4.6 * .35 * .02, land, name === 'water' ? 1 : 0); if (i < 150 || i % 12) continue;
+      pet.root.updateMatrixWorld(true); back.copy(pet.body.matrixWorld).invert();
+      pet.root.children.filter(m => m.isSkinnedMesh).forEach((leg, k) => { leg.skeleton.update(); for (let j = 0; j < leg.geometry.attributes.position.count; j++) {
+        leg.getVertexPosition(j, v); if (name === 'flat') assert.ok(v.y > -.09, `${name}, leg ${k}: ${v.y} into the ground`);
+        v.applyMatrix4(back); if (v.y > 3.05) assert.ok((v.x / 6.75) ** 2 + (v.z / 5.35) ** 2 < 1, `${name}, leg ${k}: through the shell at ${v.toArray().map(n => n.toFixed(2))}`);
+      } });
+    }
+  }
+});
+
+test('models: the ground on the shell never rises over the feet of what stands on it', () => {
+  const pet = new Tortoise(), ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0); let t = 0;
+  for (const lite of [false, true]) for (let k = 0; k < 8; k++) { // one whole breath
+    pet.update(.9, t += .9, 0); pet.body.position.set(0, 0, 0); pet.body.rotation.set(0, 0, 0); pet.root.updateMatrixWorld(true);
+    const land = new T.Mesh(body.ground(lite), new T.MeshBasicMaterial({ side: T.DoubleSide })); land.matrixWorld.copy(pet.shell.matrixWorld);
+    for (let i = 0; i < 60; i++) { const r = [[.02, .28], [.38, .6], [.7, .9]][i % 3], p = shellPoint(r[0] + (r[1] - r[0]) * (i * .618 % 1), i * 2.4), y = p.y; p.y = 12; ray.set(p, down); const hits = ray.intersectObject(land), ground = hits.find(h => h.face.normal.y > .8 || h.face.normal.y < -.8); assert.ok(Math.abs(ground.point.y - y) < .03, `${ground.point.y - y}`); }
+  }
 });
 
 test('land: strips meet without a step, and feet find the height that is drawn', () => {
