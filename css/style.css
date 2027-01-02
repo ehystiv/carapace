@@ -281,7 +281,7 @@ dialog a { color: var(--accent); }
   .where b { font-size: 17px; } .where span { font-size: 14px; }
   .road u { width: 9px; height: 9px; top: 7px; }
   #banner { top: 24%; } #banner h2 { font-size: 30px; } #banner p { font-size: 17px; margin-top: 4px; }
-  #toasts { top: 62px; right: 12px; width: 230px; }
+  #toasts { top: calc(62px + env(safe-area-inset-top)); right: 12px; width: 230px; } /* below the round buttons, which move down with the notch too */
   #panel { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
   #hint { order: 1; min-height: 44px; padding: 7px 16px; font-size: 16px; line-height: 1.2; }
   #body { order: 2; } #tabs { order: 3; border: 0; border-top: 1px solid var(--line); padding: 0 4px env(safe-area-inset-bottom); }
