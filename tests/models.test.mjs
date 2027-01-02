@@ -46,8 +46,23 @@ test('models: the tortoise and the keepers become lighter and keep their looks',
   const mean = () => { const a = pet.shell.geometry.attributes.color.array; let sum = 0; for (let i = 2; i < a.length; i += 3) sum += a[i]; return sum / a.length; }, before = mean();
   pet.wear({ color: [.55, .35, .5], rim: 1, head: 1, neck: 1 }); const blue = mean(), full = count(); assert.ok(blue > before * 1.1, 'the shell takes its colour');
   pet.lighten(); assert.ok(count() < full * .45, `${count()} of ${full}`); assert.ok(Math.abs(mean() / blue - 1) < .15, 'same colour when light');
-  for (const lite of [false, true]) { const sole = body.shin(lite); sole.computeBoundingBox(); assert.ok(Math.abs(sole.boundingBox.min.y + 1.585) < .02, 'the feet stand on the ground'); }
+  for (const lite of [false, true]) { const leg = body.leg(lite); leg.computeBoundingBox(); assert.ok(Math.abs(leg.boundingBox.min.y) < .02, 'the feet stand on the ground'); }
   for (let tool = 0; tool < 4; tool++) { assert.ok(triangles(keeper('#5f9f6a', tool, true)) < triangles(keeper('#5f9f6a', tool)) / 2); const g = keeper('#5f9f6a', tool); g.computeBoundingBox(); assert.ok(g.boundingBox.min.y > -.02 && g.boundingBox.max.y < .75); }
+});
+
+test('models: the legs of the tortoise stay under her shell and above the ground while she walks, climbs and swims', () => {
+  const v = new T.Vector3(), back = new T.Matrix4(), lands = { flat: () => 0, hill: (x, z) => x * .09 + z * .05, water: () => 0 };
+  for (const [name, land] of Object.entries(lands)) {
+    const pet = new Tortoise(true); let t = 0;
+    for (let i = 0; i < 400; i++) {
+      pet.update(.02, t += .02, .35, 4.6 * .35 * .02, land, name === 'water' ? 1 : 0); if (i < 150 || i % 12) continue;
+      pet.root.updateMatrixWorld(true); back.copy(pet.body.matrixWorld).invert();
+      pet.root.children.filter(m => m.isSkinnedMesh).forEach((leg, k) => { leg.skeleton.update(); for (let j = 0; j < leg.geometry.attributes.position.count; j++) {
+        leg.getVertexPosition(j, v); if (name === 'flat') assert.ok(v.y > -.09, `${name}, leg ${k}: ${v.y} into the ground`);
+        v.applyMatrix4(back); if (v.y > 3.05) assert.ok((v.x / 6.75) ** 2 + (v.z / 5.35) ** 2 < 1, `${name}, leg ${k}: through the shell at ${v.toArray().map(n => n.toFixed(2))}`);
+      } });
+    }
+  }
 });
 
 test('land: strips meet without a step, and feet find the height that is drawn', () => {

@@ -98,8 +98,9 @@ def ivy():
     """It hangs from the edge of the shell: held at the top, free at the bottom."""
     m = Model('ivy', ground=False, dark=.45, reach=.35); R = random.Random(21); sw = lambda y: min(1, max(0, 5.2 - y) / 1.4) * .7; stems, lf = [], ([], [])
     for i in range(34):
-        a = R.random() * TAU; n = 2 + R.randrange(4); long = .35 + n * .3; drift = R.uniform(-.06, .06); P = lambda t: (math.cos(a + drift * t) * (RX * 1.0 + .08 + .34 * math.sin(min(1, t * long * 1.1) * 1.57)), 5.0 + .05 * (1 - t) - t * long, math.sin(a + drift * t) * (RZ * 1.0 + .08 + .34 * math.sin(min(1, t * long * 1.1) * 1.57)))
-        stems.append(tube([P(t) for t in (0, .3, .65, 1)], [.022, .018, .014, .006], 4, 2)); k = int((9 if kit.FULL else 4) * n)
+        a = R.random() * TAU; free = min(a, TAU - a) > .27; n = 2 + R.randrange(4); long = .35 + n * .3; drift = R.uniform(-.06, .06); P = lambda t: (math.cos(a + drift * t) * (RX * 1.0 + .08 + .34 * math.sin(min(1, t * long * 1.1) * 1.57)), 5.0 + .05 * (1 - t) - t * long, math.sin(a + drift * t) * (RZ * 1.0 + .08 + .34 * math.sin(min(1, t * long * 1.1) * 1.57)))
+        if free: stems.append(tube([P(t) for t in (0, .3, .65, 1)], [.022, .018, .014, .006], 4, 2))  # none where the neck moves
+        k = int((9 if kit.FULL else 4) * n)
         for j in range(k):
             t = (j + .5) / k; x, y, z = P(t); s = (.13 if kit.FULL else .2) * (1.15 - .45 * t) * R.uniform(.8, 1.25); e = a + R.uniform(-.9, .9); off = R.uniform(-.15, .15) * (1.15 - .6 * t)
             tang = Vector((-math.sin(a), 0, math.cos(a))); o = Vector((math.cos(e), R.uniform(.1, .5), math.sin(e))).normalized(); c = Vector((x, y, z)) + tang * off + o * .05; d = (Vector((0, -1, 0)) + tang * R.uniform(-.7, .7) + o * .35).normalized(); w = d.cross(o).normalized(); up = w.cross(d); up = up if up.dot(o) > 0 else -up
@@ -107,53 +108,54 @@ def ivy():
             for f in b.faces:
                 f.normal_update()
                 if f.normal.dot(up) < 0: f.normal_flip()
-            lf[j % 2].append(b)
+            if free: lf[j % 2].append(b)
     m.add(join(*stems), '#6b6a45', leaf=sw); m.add(join(*lf[0]), '#6da05c', top='#8fbf6c', leaf=sw, tint=.18); m.add(join(*lf[1]), '#8ab867', top='#a9d27a', leaf=sw, tint=.18, seed=3); return m
 
 
 def belly():
     m = Model('belly', ground=False, dark=.3, reach=.8); b = lathe([(0, 1.5), (.75, 1.3), (.9, 3.2 - 2.9 + .2), (.97, .1), (.86, -.55), (.6, -1.0), (.3, -1.14), (0, -1.16)], 44, 3)
     seam = lambda p, n: '#857a58' if min(abs(p[2]), abs((p[0] + 20) % 2.1 - 1.05)) < .09 and p[1] < 2.9 else None
-    return m.add(place(b, s=(6.1, 1, 4.75)), '#a59870', p=(0, 3.2, 0), low='#b5a87e', paint=seam, smooth=80, tint=.08)
+    m.add(place(b, s=(6.1, 1, 4.75)), '#a59870', p=(0, 3.2, 0), low='#b5a87e', paint=seam, smooth=80, tint=.08)
+    for r, t, p, turn in ((1.0, .2, (6.66, 4.46, 0), (0, 0, -1.15)), (1.03, .22, (6.38, 4.34, 0), (0, 0, -1.15)), *(((1.2, .2, (x * 1.01, 2.84, z * 1.02), (-.18 * (1 if z > 0 else -1), 0, .12 * (1 if x > 0 else -1))) for x in (3.5, -3.5) for z in (2.45, -2.45)))):
+        m.add(hide(place(ring(r, t, 32, 10), p, turn), .03), SKIN, paint=tone(), smooth=80, tint=.06)  # folds of skin where neck and legs come out
+    return m
 
 
 # ---- limbs --------------------------------------------------------------------------------
 def scales(m, at, y0, y1, seed):
     """Hard plates on the front of a leg, in rows like bricks."""
-    R = random.Random(seed); bm = []; rows = 4 if kit.FULL else 2
+    R = random.Random(seed); bm = []; rows = 7 if kit.FULL else 4
     for i in range(rows):
         for j in range(4 - i % 2):
             a = (j - 1.5 + .5 * (i % 2)) * .5 + R.uniform(-.06, .06); y = y1 + (y0 - y1) * i / max(1, rows - 1) + R.uniform(-.04, .04); k = R.uniform(.19, .25); rr = at(y) - .035; bm.append(place(place(ball(1, 1), s=(.3 * k, k * .8, k)), (math.cos(a) * rr, y, math.sin(a) * rr), (0, -a, 0)))
     m.add(join(*bm), '#7f7d62', top='#98967a', tint=.12, smooth=80)
 
 
-def thigh():
-    m = Model('thigh', ground=False, dark=.5, reach=.5); prof = [(0, 1.42), (.8, 1.25), (1.32, .82), (1.47, .3), (1.42, -.25), (1.3, -.85), (1.2, -1.4), (1.03, -2.05), (.6, -2.5), (0, -2.66)]
-    fold = lambda a, y: 1 + .022 * math.sin(y * 9 + math.sin(a * 2) * 1.3); m.add(hide(lathe(prof, 40, 4, wave=fold)), SKIN, paint=tone(), smooth=80, tint=.08); scales(m, lambda y: np.interp(-y, [-.3, .25, .85, 1.4], [1.47, 1.42, 1.3, 1.2]), -.1, -1.2, 3); return m
-def shin():
-    m = Model('shin', ground=True, dark=.55, reach=.5); prof = [(0, 1.14), (.55, 1.0), (.98, .62), (1.15, .1), (1.13, -.4), (1.12, -.85), (1.22, -1.2), (1.36, -1.42), (1.38, -1.53), (1.28, -1.585), (.6, -1.585), (0, -1.585)]
-    fold = lambda a, y: 1 + (.02 * math.sin(y * 10 + math.sin(a * 3)) if y > -1.3 else 0) + (.035 * math.cos(a * 4.5) if y < -1.25 else 0); b = lathe(prof, 40, 4, wave=fold); hide(b)
+def leg():
+    """A whole leg, straight, with the sole at the origin. The game bends it at the knee; its top stays under the shell."""
+    m = Model('leg', ground=True, dark=.5, reach=.5); prof = [(0, 0), (.6, 0), (1.28, 0), (1.38, .055), (1.36, .165), (1.22, .385), (1.13, .75), (1.13, 1.15), (1.17, 1.55), (1.22, 1.95), (1.24, 2.35), (1.22, 2.75), (1.12, 3.15), (.8, 3.5), (0, 3.65)]
+    fold = lambda a, y: 1 + (.022 * math.sin(y * 9 + math.sin(a * 2) * 1.3) if y > .3 else 0) + (.035 * math.cos(a * 4.5) if y < .335 else 0); b = lathe(prof, 40, 4, wave=fold); hide(b)
     for v in b.verts:
-        if v.co.y < -1.55: v.co.y = -1.585
-    m.add(b, '#86846a', paint=tone('#86846a', '#6b6951'), smooth=80, tint=.08); scales(m, lambda y: np.interp(-y, [-.1, .4, .85, 1.2], [1.15, 1.13, 1.12, 1.22]), -.05, -1.0, 8)
+        if v.co.y < .035: v.co.y = 0
+    m.add(b, '#89876b', paint=tone('#8b8969', '#6d6b53'), smooth=80, tint=.08); scales(m, lambda y: np.interp(y, [.385, .75, 1.15, 1.55, 2.35], [1.22, 1.13, 1.13, 1.17, 1.24]), 2.15, .58, 3)
     for a in (-.75, -.26, .26, .75):  # claws
-        c, s = math.cos(a), math.sin(a); m.add(tube([(c * 1.2, -1.28, s * 1.2), (c * 1.45, -1.34, s * 1.42), (c * 1.66, -1.47, s * 1.58), (c * 1.72, -1.56, s * 1.62)], [.2, .2, .11, .015], 10, 3), '#e8dcc0', low='#c9b892', top='#f5ecd6', tint=.04)
+        c, s = math.cos(a), math.sin(a); m.add(tube([(c * 1.2, .305, s * 1.2), (c * 1.45, .245, s * 1.42), (c * 1.66, .115, s * 1.58), (c * 1.72, .025, s * 1.62)], [.2, .2, .11, .015], 10, 3), '#e8dcc0', low='#c9b892', top='#f5ecd6', tint=.04)
     return m
 
 
-def neck(name, i):
-    """A link of the neck: it starts at the origin and the next one begins at x = 1.15."""
-    m = Model(name, ground=False, dark=.45, reach=.5); r0, r1 = 1.03 - .125 * i, .93 - .125 * i; n = 20 if kit.FULL else 9; prof = [(0, -r0)] + [(r0 * math.cos(t), r0 * math.sin(t)) for t in (-1.1, -.7, -.35)]
-    for k in range(n + 1): t = k / n; x = 1.45 * t; prof.append(((r0 + (r1 - r0) * t) * (1 + .03 * math.sin(x * TAU / .3625)), x))
-    prof += [(r1 * .8, 1.45 + r1 * .55), (r1 * .45, 1.45 + r1 * .85), (0, 1.45 + r1 * .95)]; b = place(lathe(prof, 36, 1), r=(0, 0, -TAU / 4)); hide(b, .025)
-    skin_, pale = tone(), kit.lin('#b0ab8a'); under = lambda p, nn: mix(skin_(p, nn), pale, min(1, max(0, -.25 - p[1] / r0) * 1.6))
-    m.add(b, SKIN, paint=under, smooth=80, tint=.08); bm = []
-    for k in range(5 if kit.FULL else 3): x = .12 + k * (.28 if kit.FULL else .5); bm.append(place(rock(1, i * 7 + k, 1, rough=.1), (x, r0 + (r1 - r0) * x / 1.45 - .03, .1 * math.sin(k * 2.3)), (0, k, 0), (.2, .1, .24)))
+def neck():
+    """The whole neck, straight, from its root in the shell to the inside of the head. The game bends it at three joints."""
+    m = Model('neck', ground=False, dark=.45, reach=.5); long = 3.72; r = lambda x: 1.03 - .1 * x; n = 52 if kit.FULL else 24
+    prof = [(0, -1.0)] + [(1.03 * math.cos(t), 1.03 * math.sin(t)) for t in (-1.1, -.7, -.35)] + [(r(x) * (1 + .03 * math.sin(x * TAU / .3625)), x) for x in (long * k / n for k in range(n + 1))] + [(r(long) * .8, long + .3), (r(long) * .45, long + .5), (0, long + .56)]
+    b = place(lathe(prof, 36, 1), r=(0, 0, -TAU / 4)); hide(b, .025)
+    skin_, near, pale = tone(), tone('#98967a', '#7f7d63', .9, .55), kit.lin('#b0ab8a'); m.add(b, SKIN, paint=lambda p, nn: mix(mix(skin_(p, nn), near(p, nn), min(1, max(0, p[0] - 2) / 1.2)), pale, min(1, max(0, -.25 - p[1] / r(p[0])) * 1.6)), smooth=80, tint=.08); bm = []
+    k = 0; x = 1.0
+    while x < 3.3: bm.append(place(rock(1, k, 1, rough=.1), (x, r(x) - .03, .1 * math.sin(k * 2.3)), (0, k, 0), (.2, .1, .24))); k += 1; x += .28 if kit.FULL else .5
     return m.add(join(*bm), '#75735a', top='#95937a', tint=.12)
 
 
 def tail():
-    m = Model('tail', ground=False, dark=.4, reach=.4); b = hide(tube([(1.0, .5, 0), (.3, .2, 0), (-.45, -.22, 0), (-1.0, -.62, 0), (-1.35, -.72, 0)], [.62, .52, .34, .17, .02], 22, 5), .02); m.add(b, SKIN, paint=tone(), smooth=80, tint=.08)
+    m = Model('tail', ground=False, dark=.4, reach=.4); b = hide(tube([(1.9, .75, 0), (1.0, .5, 0), (.3, .2, 0), (-.45, -.22, 0), (-1.0, -.62, 0), (-1.35, -.72, 0)], [.6, .62, .52, .34, .17, .02], 22, 5), .02); m.add(b, SKIN, paint=tone(), smooth=80, tint=.08)
     for k in range(4): x = .2 - k * .32; m.add(rock(1, k, 1), '#75735a', p=(x, .58 - k * .2 - .03 * k, 0), r=(0, 0, .55), s=(.15 - k * .02, .1, .11), top='#95937a')
     return m
 
@@ -227,4 +229,4 @@ def book():
     m.add(lathe([(0, -.1), (.025, -.08), (.055, -.02), (.06, .02), (.03, .03), (0, .03)], 14, 2), '#f3eee6', p=(0, .435, .08), r=(-.15, 0, 0), s=(1, 1, .6), tint=.06); return m  # white beard
 
 
-BODY = [ground, scutes, ivy, belly, thigh, shin, named('neck0', neck, 0), named('neck1', neck, 1), named('neck2', neck, 2), tail, head, jaw, lid, named('stepstone', stone, 1, 4, '#9a8f8a', '#a9c474', 9, (1, .9, 1), .0), robe, figure, hoe, staff, book]
+BODY = [ground, scutes, ivy, belly, leg, neck, tail, head, jaw, lid, named('stepstone', stone, 1, 4, '#9a8f8a', '#a9c474', 9, (1, .9, 1), .0), robe, figure, hoe, staff, book]
