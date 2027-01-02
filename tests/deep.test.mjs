@@ -36,6 +36,7 @@ test('hidden part: the amount only goes down, and long steps equal short ones', 
 });
 test('hidden part: limits', () => {
   const s = ready(); D.beginTurn(s, 13); for (let i = 0; i < 10; i++) assert.ok(D.plant(s, 0)); assert.equal(D.plant(s, 0), false); assert.equal(s.own[0], 0);
+  for (let i = 0; i < 5; i++) assert.ok(D.plant(s, 1)); assert.ok(D.full(s)); assert.equal(D.plant(s, 1), false); assert.equal(s.turn.lots[1], 5);
   assert.ok(D.settle(s) && D.settle(s)); assert.equal(D.settle(s), false);
   const t = JSON.stringify(s), c = E.deserialize(t, 1e9); assert.deepEqual(c.turn, s.turn); assert.deepEqual(c.own, s.own); assert.deepEqual(c.roles, s.roles); assert.equal(c.sea, false);
 });
