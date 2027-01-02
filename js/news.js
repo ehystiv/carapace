@@ -1,6 +1,9 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'one-answer', date: '2027-01-02', n: ['Il carattere si sceglie una volta sola', 'Choose a character only once'], d: [
+    ['A volte il gioco perdeva la scelta del carattere e la chiedeva di nuovo. Ora basta una scelta.', 'Sometimes the game lost your choice of character and asked again. Now one choice is enough.'],
+  ] },
   { id: 'hatching', date: '2027-01-02', n: ['L\'uovo si schiude davvero', 'The egg really hatches'], d: [
     ['Il guscio si crepa a ogni colpo e poi si apre in pezzi. La piccola tartaruga sbuca dalla metà rimasta nel nido, si guarda intorno e salta fuori.', 'The shell cracks with each knock, then breaks into pieces. The little tortoise peeks out of the half left in the nest, looks around and leaps out.'],
   ] },
