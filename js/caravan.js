@@ -2,9 +2,9 @@
 import { BALANCE as B, REGIONS, DECOR } from './data.js';
 import { regionAt, snowing, stagesAt, LAST_REGION, bandDew, canLend, lend, tripPrize, birthHue } from './engine.js';
 import { turning } from './deep.js';
-import { t, sub, fmt, dur, getLang } from './text.js';
+import { t, deep, sub, fmt, dur, getLang } from './text.js';
 import { $, el } from './ui.js';
-import { MOST, KINDS, cleanName, cleanCode, activeCount, trip, PHRASES, DAY } from './friends.js';
+import { placed, MOST, KINDS, cleanName, cleanCode, activeCount, trip, PHRASES, DAY } from './friends.js';
 const PAL = '<svg viewBox="0 0 34 24"><path d="M5 16a10 9 0 0 1 20 0z"/><path d="M4 16h22l-1.500 2.500h-19z" fill="#6b5a4c"/><path d="M7 18h4v4.500H7zM19 18h4v4.500h-4zM24 15c1-5 7-5.500 7.500-2.500.300 2.500-3 3.500-6 4.500z" fill="#c9b98a"/></svg>';
 /** The shell of a friend, as [hue, saturation, light]. */
 export const shellOf = f => DECOR[0].items[f.shell]?.c ?? [birthHue(f.gen)];
@@ -18,7 +18,7 @@ const spot = d => stagesAt(d) / LAST_REGION * 100;
 export class Caravan {
   /** app: { cloud, band, ui, signIn(), gift(x) -> text, invite, place(i), calm() } */
   constructor(app) { this.app = app; this.busy = false; this.note = ''; }
-  get list() { return this.app.band.friends.filter(f => !f.waiting); }
+  get list() { return placed(this.app.band.friends, this.app.ui.s).filter(f => !f.waiting); }
   get news() { const b = this.app.band; return b.gifts.length + b.asks.length + (this.app.invite ? 1 : 0); }
 
   get band() { return this.app.ui.s.band; }
@@ -26,8 +26,8 @@ export class Caravan {
   /** The friends' tortoises on the road, and the dot on the button. */
   marks() {
     const road = $('.road'); if (!road) return; $('.band')?.classList.toggle('dot', this.news > 0);
-    const key = this.list.map(f => [f.id, f.name, f.dist, tint(f), f.traces.filter(x => !this.found(f, x)).map(x => x.id)]).join() + getLang(); if (road._k === key) return; road._k = key; road.querySelectorAll('.pal, .sign').forEach(x => x.remove());
-    for (const f of this.list) { const p = el(`<span class="pal" style="left:${spot(f.dist).toFixed(1)}%;color:${tint(f)}">${PAL}</span>`); for (const x of f.traces) if (!this.found(f, x)) road.prepend(el(`<span class="sign" style="left:${spot(x.dist).toFixed(1)}%;color:${tint(f)}"></span>`)); p.title = `${f.name}, ${fmt(f.dist, true)} ${t('leagues')}`; road.prepend(p); }
+    const key = this.list.map(f => [f.id, f.name, f.dist, f.home, tint(f), f.traces.filter(x => !this.found(f, x)).map(x => x.id)]).join() + getLang(); if (road._k === key) return; road._k = key; road.querySelectorAll('.pal, .sign').forEach(x => x.remove());
+    for (const f of this.list) { const p = el(`<span class="pal${f.home ? ' home' : ''}" style="left:${spot(f.dist).toFixed(1)}%;color:${tint(f)}">${PAL}</span>`); for (const x of f.traces) if (!this.found(f, x)) road.prepend(el(`<span class="sign" style="left:${spot(x.dist).toFixed(1)}%;color:${tint(f)}"></span>`)); p.title = `${f.name}, ${fmt(f.dist, true)} ${t('leagues')}${f.home ? `, ${deep(['homeward'])}` : ''}`; road.prepend(p); }
   }
   changed() { this.marks(); this.fill(); }
 
@@ -45,7 +45,7 @@ export class Caravan {
   fill() {
     const o = $('#band'); if (!o || this.busy) return; const { cloud, band, invite } = this.app, b = band;
     const s = this.app.ui.s, g = s.band;
-    const key = JSON.stringify([!!cloud.user, cloud.linked, b.status, b.card?.name, b.friends, b.gifts, b.asks, b.today(), invite, this.naming, this.adding, this.picked, this.host, getLang(), this.laying, b.old, b.traces, g.guests.map(x => [x.name, Math.ceil(x.t / 60)]), g.lent && Math.ceil(g.lent.t / 60), g.week, Math.floor(g.walk), g.prize, g.laid, canLend(s), snowing(s), s.sea, s.gen, s.legacy.band]);
+    const key = JSON.stringify([!!cloud.user, cloud.linked, b.status, b.card?.name, b.friends, b.gifts, b.asks, b.today(), invite, this.naming, this.adding, this.picked, this.host, getLang(), this.laying, b.old, b.traces, g.guests.map(x => [x.name, Math.ceil(x.t / 60)]), g.lent && Math.ceil(g.lent.t / 60), g.week, Math.floor(g.walk), g.prize, g.laid, canLend(s), snowing(s), s.sea, !!s.turn, s.gen, s.legacy.band]);
     if (key === this.key || (this.key && o.contains(document.activeElement) && document.activeElement.value)) return; this.key = key;
     o.replaceChildren(); let box; const group = title => { box = el(`<section class="group">${title ? `<h3>${title}</h3>` : ''}</section>`); o.append(box); }; group();
     const add = html => { const n = el(html); box.append(n); return n; }, p = (x, c = '') => add(`<p class="${c}">${x}</p>`);
@@ -83,8 +83,8 @@ export class Caravan {
       p(done ? t('tripDone') : t('tripPrize', fmt(tripPrize(s), true))); if (!done) p(t('tripD', B.tripStages), 'note');
     }
     group(`${t('bandFriends')} ${b.friends.length}/${MOST}`); if (!b.friends.length) p(t('bandEmpty'), 'note');
-    for (const f of [...b.friends].sort((x, y) => (y.dist ?? -1) - (x.dist ?? -1))) {
-      const r = this.row(box, f.waiting ? t('bandPending') : f.name, f.waiting ? t('bandPendingD') : `${t('bandAt', fmt(f.dist, true), this.app.place(regionAt(f.dist)))}. ${this.seen(f.at, b.now())}`, f.waiting ? null : tint(f));
+    for (const f of placed(b.friends, s).sort((x, y) => (y.dist ?? -1) - (x.dist ?? -1))) {
+      const r = this.row(box, f.waiting ? t('bandPending') : f.name, f.waiting ? t('bandPendingD') : `${t('bandAt', fmt(f.dist, true), this.app.place(regionAt(f.dist)))}${f.home ? `, ${deep(['homeward'])}` : ''}. ${this.seen(f.at, b.now())}`, f.waiting ? null : tint(f));
       const can = b.canSend(f), help = !b.old && !f.waiting && canLend(s);
       if (can || help) button(r, t('giftSend'), () => { this.picked = this.picked === f.id ? null : f.id; this.fill(); }); else if (!f.waiting) r.append(el(`<span class="done">${t('giftSent')}</span>`));
       if (this.picked === f.id && (can || help)) { const c = add('<div class="pick"></div>'); if (can) for (const k of KINDS) button(c, `${sub('giftK', k)}<small>${sub('giftD', k, B.giftTime / 60)}</small>`, () => this.run(async () => { await b.send(f, k); this.picked = null; }, t('giftDone', f.name)));
