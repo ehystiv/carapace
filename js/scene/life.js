@@ -1,7 +1,6 @@
-// Everything small that moves: motes of light and dust, birds, footprints, the egg.
+// Everything small that moves: motes of light and dust, birds, footprints.
 import * as T from '../../vendor/three.min.js';
-import { part, merge, MAT, ico, box, cone, rng } from './kit.js';
-import { extra } from './models.js';
+import { part, merge, MAT, ico, rng } from './kit.js';
 
 /** Soft round particles with their own size, colour and fade. One draw call for all of them. */
 export class Motes {
@@ -78,25 +77,6 @@ export class Prints {
     this.list.forEach((p, i) => { p.x -= move; p.t += dt; this.fade.setX(i, Math.min(1, p.t * 6) * Math.max(0, 1 - Math.max(0, Math.abs(p.x) - 14) / 46) * Math.max(0, Math.min(1, (90 - p.t) / 20)));
       this.q.setFromUnitVectors(this.up, p.up).multiply(this.turn.setFromAxisAngle(this.up, (p.dir > 0 ? 0 : Math.PI) + p.a)); this.mesh.setMatrixAt(i, this.m.compose(this.p.set(p.x, p.y, p.z), this.q, this.s.setScalar(p.size))); });
     this.mesh.instanceMatrix.needsUpdate = true; this.fade.needsUpdate = true;
-  }
-}
-
-/** The egg: rocks, cracks, bursts. `update` returns true on the frame it opens. */
-export class Egg {
-  constructor(scene) {
-    this.root = new T.Group(); this.egg = new T.Mesh(extra.egg(), MAT); this.egg.castShadow = true; this.root.add(this.egg);
-    this.root.add(new T.Mesh(extra.nest(), MAT)); this.light = new T.PointLight('#ffd48a', 0, 14, 1.6); this.light.position.y = 1.4; this.root.add(this.light);
-    this.cracks = [0, 1, 2, 3, 4, 5].map(i => { const t = -.5 + i * .33, m = new T.Mesh(part(box(.05, .42, .03), '#ffdf9c', { glow: 2.2 }), MAT); m.position.set(Math.sin(t) * 1.01, 1.45 + (i % 2) * .22, Math.cos(t) * 1.01); m.rotation.set(0, t, i % 2 ? .75 : -.75); m.visible = false; this.egg.add(m); return m; });
-    this.shards = Array.from({ length: 12 }, (_, i) => { const m = new T.Mesh(part(cone(.42, .12, 3), i % 3 ? '#f1e4c8' : '#8fae63'), MAT); m.visible = false; this.root.add(m); return { m, v: new T.Vector3(), w: 0 }; });
-    this.root.visible = false; scene.add(this.root);
-  }
-  start() { this.t = 0; this.open = false; this.root.visible = true; this.root.scale.setScalar(1); this.egg.visible = true; this.cracks.forEach(c => { c.visible = false; }); this.shards.forEach(s => { s.m.visible = false; }); }
-  update(dt) {
-    if (!this.root.visible) return false; this.t += dt; const t = this.t; let burst = false;
-    if (!this.open) { const beat = Math.max(0, Math.sin(t * 2.1)) ** 6, hard = Math.min(1, t / 3.6); this.egg.rotation.z = Math.sin(t * 21) * .13 * beat * hard; this.egg.rotation.x = Math.cos(t * 17) * .07 * beat * hard; this.egg.scale.setScalar(1 + beat * .03); this.cracks.forEach((c, i) => { c.visible = t > 1.4 + i * .36; }); this.light.intensity = Math.max(0, t - 1.2) * 9;
-      if (t > 3.9) { this.open = burst = true; this.egg.visible = false; this.shards.forEach((s, i) => { const a = i / 12 * 6.283; s.m.visible = true; s.m.position.set(Math.cos(a) * .6, 1 + (i % 3) * .5, Math.sin(a) * .6); s.v.set(Math.cos(a) * 3.4, 3.5 + (i % 3) * 1.4, Math.sin(a) * 3.4); s.w = 4 + i % 5; }); } }
-    else { this.light.intensity *= Math.exp(-dt * 1.2); for (const s of this.shards) if (s.v.lengthSq() > .01) { s.v.y -= 12 * dt; s.m.position.addScaledVector(s.v, dt); s.m.rotation.x += s.w * dt; s.m.rotation.z += s.w * .7 * dt; if (s.m.position.y < .15) { s.m.position.y = .15; s.v.set(0, 0, 0); } } }
-    return burst;
   }
 }
 

@@ -1,5 +1,6 @@
 """Things that come and go: the spirit, the egg, what friends leave beside the road, and food."""
 import math, random
+import bmesh
 import numpy as np
 from mathutils import Vector
 import kit
@@ -33,15 +34,50 @@ def fin():
     m = Model('fin', ground=False, dark=0, calm=True); rows = [[(.18 - .55 * u - .35 * u * u + (v - .5) * (.62 * (1 - u ** 2.2) + .05), .03 * math.sin(u * 3), 1.35 * u) for v in (0, .25, .5, .75, 1)] for u in (i / 9 for i in range(10))]; return m.add(membrane([r[::-1] for r in rows], .03), '#8fe9ff', glow=.85, tint=0, smooth=75)
 
 
+PIECES = 15
 def egg():
-    m = M('egg', ground=False); R = random.Random(4); spots = [(R.random() * TAU, R.uniform(-.85, .9), R.uniform(.12, .27), R.random() < .5) for _ in range(20)]; prof = [(math.sin(a) * (1 - .1 * -math.cos(a)), 1.25 - math.cos(a) * 1.28) for a in (i / 22 * math.pi for i in range(23))]
+    """Broken into pieces that fit together: a bowl that stays in the nest, and 14 more from the sides to the tip. `leaf` holds the number of the piece; js/scene/egg.js takes them apart."""
+    m = M('egg', ground=False); R = random.Random(4); spots = [(R.random() * TAU, R.uniform(-.85, .9), R.uniform(.12, .27), R.random() < .5) for _ in range(20)]; rim = -.3
+    def at(d, off=0): return Vector((d[0] * (1 - .1 * d[1]), 1.25 + 1.28 * d[1], d[2] * (1 - .1 * d[1]))) + off * out(d)
+    def out(d): return Vector((d[0], d[1] * .8 + .06, d[2])).normalized()  # close to the true normal, and the same for the two sides of a crack
     def paint(p, n):
-        y = (p[1] - 1.25) / 1.28; a = math.atan2(p[2], p[0])
+        y = (p[1] - 1.25) / 1.28; a = math.atan2(p[2], p[0]); r = math.hypot(p[0], p[2]) / (1 - .1 * y)
+        if math.hypot(r, y) < .98: return '#fbf0da' if math.hypot(r, y) < .955 else '#d9c6a0'
         for t, h, r, green in spots:
             d = math.hypot(((a - t + math.pi) % TAU - math.pi) * math.sqrt(max(.02, 1 - h * h)), y - h) + .035 * N3(p[0] * 5, p[1] * 5, p[2] * 5)
             if d < r: return ('#8fae63' if green else '#c39a68') if d < r * .72 else ('#b9c98e' if green else '#dabb8e')
         return None
-    m.add(lathe(prof, 56, 3), '#f1e4c8', paint=paint, smooth=85, tint=.04); return m
+    # which piece each small triangle belongs to: the nearest of a few seeds, with noise, so that cracks run in zigzag
+    bm = ball(1, 4); bm.verts.ensure_lookup_table(); bm.faces.ensure_lookup_table(); dirs = [v.co.normalized() for v in bm.verts]; seeds = []
+    for i in range(PIECES - 1): y = rim + .1 + (1 - rim - .14) * (i + .5) / (PIECES - 1); a = i * 2.39996 + R.uniform(-.3, .3); k = math.sqrt(1 - y * y); seeds.append(Vector((math.cos(a) * k, y, math.sin(a) * k)))
+    def piece(c): c = c + Vector([.16 * N3(*(c * 4 + Vector((o, 0, 0)))) for o in (0, 9, 18)]); return 0 if c.y < rim else 1 + min(range(len(seeds)), key=lambda i: (seeds[i] - c).length)
+    own = [piece(f.calc_center_median().normalized()) for f in bm.faces]; near = [[g.index for e in f.edges for g in e.link_faces if g is not f] for f in bm.faces]
+    for _ in range(6):  # no crumbs: a triangle goes with two of its neighbours
+        for i, l in enumerate(near):
+            o = [own[j] for j in l]; best = max(o, key=o.count)
+            if o.count(best) > 1: own[i] = best
+    for k in range(PIECES):  # only the largest part of each piece stays, the rest goes to a neighbour
+        left = {i for i, o in enumerate(own) if o == k}; parts = []
+        while left:
+            go = [left.pop()]; part = set(go)
+            while go:
+                for j in near[go.pop()]:
+                    if j in left: left.remove(j); part.add(j); go.append(j)
+            parts.append(part)
+        for part in sorted(parts, key=len)[:-1]:
+            o = [own[j] for i in part for j in near[i] if own[j] != k]
+            for i in part: own[i] = max(o, key=o.count)
+    for k in range(PIECES):
+        b = bmesh.new(); outer, inner = {}, {}; faces = [f for f, o in zip(bm.faces, own) if o == k]
+        for f in faces:
+            for v in f.verts:
+                if v.index not in outer: d = dirs[v.index]; outer[v.index] = b.verts.new(at(d)); inner[v.index] = b.verts.new(at(d, -.055))
+            vs = [v.index for v in f.verts]; b.faces.new([outer[i] for i in vs]); b.faces.new([inner[i] for i in reversed(vs)])
+            for l in f.loops:
+                if any(own[g.index] != k for g in l.edge.link_faces): i, j = l.vert.index, l.link_loop_next.vert.index; b.faces.new([outer[j], outer[i], inner[i], inner[j]])
+        m.add(b, '#f1e4c8', paint=paint, smooth=50, tint=.04, leaf=k / 200)
+        P, N = m.P[-1], m.N[-1]; d = np.c_[P[:, 0], (P[:, 1] - 1.25) / 1.28, P[:, 2]]; O = np.array([out(x) for x in d / np.linalg.norm(d, axis=1)[:, None]]); c = (N * O).sum(1)[:, None]; m.N[-1] = np.where(c > .75, O, np.where(c < -.75, -O, N))
+    bm.free(); return m
 def nest():
     m = M('nest'); R = random.Random(7); out = ([], [])
     for i in range(44):

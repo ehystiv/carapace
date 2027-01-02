@@ -59,7 +59,7 @@ async function openScene() {
     stage.onTap = (x, y) => game.tap(x, y); stage.onSpirit = (x, y) => game.catchSpirit(x, y);
     stage.onSpiritGone = () => { game.spiritHere = false; nextSpirit(); ui.refresh(); };
     stage.onMate = id => { const f = band.friends.find(x => x.id === id); if (f) ui.toast(f.name, t('bandAt', fmt(f.dist, true), ui.place(E.regionAt(f.dist)))); };
-    stage.onStep = () => audio.play('step');
+    stage.onStep = () => audio.play('step'); stage.onEgg = what => ({ knock: () => audio.play('crack'), burst: () => { audio.play('crack'); audio.play('hatch'); }, land: () => { audio.play('step'); audio.play('find'); } })[what]?.();
   } catch (err) { console.error(err); document.body.classList.add('noscene'); ui.toast('3D', t('noGL')); }
   look(true); dress(false); ui.refresh(true);
 }
@@ -132,7 +132,7 @@ async function askHatch() {
   $('#veil').innerHTML = `<div><h2>${t('hatchT')}</h2>${t('hatch', old, petName(s.gen + 1)).map(x => `<p>${x}</p>`).join('')}</div>`; $('#veil').classList.add('on');
   if (s.sea && !s.turn) return tale(s, old);
   await wait(2600); E.hatch(s); save(); game.spiritHere = false; stage?.hideSpirit(false); nextSpirit(); stage?.pod(false); look(true); dress(false); ui.show('legacy'); ui.refresh(true); document.body.classList.add('intro');
-  if (stage) { const born = stage.hatchEgg(); $('#veil').classList.remove('on'); await born; audio.play('find'); } else await wait(1500);
+  if (stage) { const born = stage.hatchEgg(); $('#veil').classList.remove('on'); await born; } else await wait(1500);
   document.body.classList.remove('intro'); $('#veil').classList.remove('on'); s.last = Date.now(); fading = false;
 }
 /** An heir shows her character: the player picks one of three. */

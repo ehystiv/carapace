@@ -97,6 +97,15 @@ export class Tortoise {
     if (w.light !== light) { w.light = light; const l = this.lantern.children[0]; l.geometry.dispose(); l.geometry = lamp(light, this.lite); }
     return Object.keys(w).some(k => w[k] !== had[k]);
   }
+  /** Hips go with the body, and each knee gives way when foot and hip come closer. Call it again after moving the body or a sole. */
+  join() {
+    this.body.updateMatrix();
+    for (const { hip, knee, sole, top, side } of this.legs) {
+      hip.position.copy(top).applyMatrix4(this.body.matrix); const f = sole.position, h = hip.position, dx = f.x - h.x, dy = h.y - f.y, dz = f.z - h.z, give = Math.max(0, HIP - Math.hypot(dx, dy)) * .6 + .08;
+      const lean = Math.atan2(dx, dy), out = Math.atan2(dz, dy); knee.position.set((f.x + h.x) / 2 + give, (f.y + h.y) / 2, (f.z + h.z) / 2);
+      knee.rotation.set(-out, -.2 * side, lean); hip.rotation.set(-out * .5 + this.body.rotation.x, -.3 * side, lean * .3 + this.body.rotation.z + give * .3);
+    }
+  }
   /**
    * stride: cycles per second (0 = resting); moved: ground that passed under her since the last frame, in her own units.
    * A foot on the ground stays on its spot: the leg follows it, and `land(x, z)` says how high the next spot is.
@@ -121,13 +130,7 @@ export class Tortoise {
     const w = this.phase * Math.PI * 2;
     this.body.position.y = this.ride + Math.sin(w * 2) * .1 * amp + Math.sin(t * .9) * .05 - (1 - amp) * .25;
     this.body.rotation.x = Math.sin(w) * .018 * amp + this.roll; this.body.rotation.z = Math.sin(w * 2 + 1) * .008 * amp + this.pitch;
-    // hips go with the body, and each knee gives way when foot and hip come closer
-    this.body.updateMatrix();
-    for (const { hip, knee, sole, top, side } of this.legs) {
-      hip.position.copy(top).applyMatrix4(this.body.matrix); const f = sole.position, h = hip.position, dx = f.x - h.x, dy = h.y - f.y, dz = f.z - h.z, give = Math.max(0, HIP - Math.hypot(dx, dy)) * .6 + .08;
-      const lean = Math.atan2(dx, dy), out = Math.atan2(dz, dy); knee.position.set((f.x + h.x) / 2 + give, (f.y + h.y) / 2, (f.z + h.z) / 2);
-      knee.rotation.set(-out, -.2 * side, lean); hip.rotation.set(-out * .5 + this.body.rotation.x, -.3 * side, lean * .3 + this.body.rotation.z + give * .3);
-    }
+    this.join();
     this.happy = Math.max(0, this.happy - dt * .5);
     const sway = Math.sin(w) * .07 * amp, h = this.happy * .22, [lift0, shut, about, wag] = MOOD[this.mood] ?? [0, 0, 1, 0];
     this.neck.forEach((g, i) => { g.rotation.z = [.42, .1, -.12][i] + Math.sin(w * 2 - i * .6) * .03 * amp + Math.sin(t * .5 + i) * .02 + h * .5 + lift0; g.rotation.y = (sway + Math.sin(t * .23 + i * .4) * .07) * TURN[i]; });

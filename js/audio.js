@@ -46,6 +46,10 @@ export class Audio {
     const c = this.ctx; if (!c || c.state !== 'running' || !this.p.sfx) return; const t = c.currentTime, [root, sc] = MOOD[this.region], n = d => hz(root + 24 + sc[d % 5] + 12 * Math.floor(d / 5));
     if (kind === 'tap') { const o = c.createOscillator(), g = c.createGain(), f = 700 + Math.random() * 500; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.9, t + .07); g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + .14); o.connect(g); g.connect(this.sfx); o.start(t); o.stop(t + .15); }
     if (kind === 'step') { this.stepSide ^= 1; const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(this.stepSide ? 74 : 66, t); o.frequency.exponentialRampToValueAtTime(34, t + .22); g.gain.setValueAtTime(.16, t); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(g); g.connect(this.sfx); o.start(t); o.stop(t + .32); }
+    if (kind === 'crack') for (let i = 0; i < 4; i++) { // small dry snaps, close together
+      const at = t + i * .028 + Math.random() * .03, b = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); this.snap ??= (() => { const x = c.createBuffer(1, c.sampleRate * .08, c.sampleRate), d = x.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * (1 - k / d.length) ** 5; return x; })();
+      b.buffer = this.snap; b.playbackRate.value = .7 + Math.random() * .8; f.type = 'bandpass'; f.frequency.value = 1400 + Math.random() * 2200; f.Q.value = 1.4; g.gain.value = .5 * (1 - i * .18); b.connect(f); f.connect(g); g.connect(this.sfx); b.start(at); }
+    if (kind === 'hatch') [0, 2, 4, 7, 9, 12].forEach((k, i) => this.pluck(n(k), t + .05 + i * .07, .09));
     if (kind === 'buy') { this.pluck(n(2), t, .14); this.pluck(n(4), t + .07, .12); }
     if (kind === 'no') this.pluck(hz(root + 12), t, .08);
     if (kind === 'song') [0, 2, 4, 7].forEach((k, i) => this.pluck(n(k), t + i * .11, .13));
