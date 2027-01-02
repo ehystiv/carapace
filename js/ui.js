@@ -315,12 +315,12 @@ export class UI {
     }
     draw();
   }
-  /** Decorations, by place on her body. A closed one says which feat brings it. */
+  /** Decorations, by place on her body. Closed ones stay a secret, and their number too until she has come home (`turned`). */
   wardrobe(root) {
-    const s = this.s, here = x => x.w == null || turned(s), need = x => (x.w == null ? this.featText(ACHIEVEMENTS[x.a]) : (x.w <= alive(s.world.total) ? deep(['world', 'lands', x.w, 'n']) : deep(['world', 'far']))), all = DECOR.flatMap(k => k.items.filter(x => (x.a ?? x.w) != null && here(x))), box = el(`<details class="card deco" ${this.decoOpen ? 'open' : ''}><summary><h4>${t('deco')}</h4><b>${all.filter(x => E.decorOpen(s, x)).length}/${all.length}</b></summary><p>${t('decoD')}</p></details>`);
+    const s = this.s, mine = x => (x.a ?? x.w) != null && E.decorOpen(s, x), all = DECOR.flatMap(k => k.items.filter(x => (x.a ?? x.w) != null)), box = el(`<details class="card deco" ${this.decoOpen ? 'open' : ''}><summary><h4>${t('deco')}</h4><b>${turned(s) ? `${all.filter(mine).length}/${all.length}` : ''}</b></summary><p>${t('decoD')}</p></details>`);
     box.ontoggle = () => { this.decoOpen = box.open; }; root.append(box);
-    for (const k of DECOR) { const g = el('<div class="chips" role="group"></div>'); g.setAttribute('aria-label', pick(k.n)); box.append(el(`<h5>${esc(pick(k.n))}</h5>`), g);
-      k.items.forEach((x, i) => { if (!here(x)) return; const open = E.decorOpen(s, x), c = Array.isArray(x.c) ? `hsl(${x.c[0] * 360} ${x.c[1] * 100 + 8}% ${Math.min(.8, x.c[2] + .12) * 100}%)` : x.c, b = el(`<button data-f="d${k.id}${i}" aria-pressed="${s.deco[k.id] === i}" ${open ? '' : 'disabled'}>${c ? `<i style="background:${c}"></i>` : ''}<span>${esc(pick(x.n))}${open ? '' : `<small>${esc(need(x))}</small>`}</span></button>`);
+    for (const k of DECOR) { if (!k.items.some(mine)) continue; const g = el('<div class="chips" role="group"></div>'); g.setAttribute('aria-label', pick(k.n)); box.append(el(`<h5>${esc(pick(k.n))}</h5>`), g);
+      k.items.forEach((x, i) => { if (!E.decorOpen(s, x)) return; const c = Array.isArray(x.c) ? `hsl(${x.c[0] * 360} ${x.c[1] * 100 + 8}% ${Math.min(.8, x.c[2] + .12) * 100}%)` : x.c, b = el(`<button data-f="d${k.id}${i}" aria-pressed="${s.deco[k.id] === i}">${c ? `<i style="background:${c}"></i>` : ''}<span>${esc(pick(x.n))}</span></button>`);
         b.onclick = () => this.g.act(() => { const ok = E.decorate(this.s, k.id, i); if (ok) this.g.seen(); return ok && 'tap'; }); g.append(b); }); }
   }
   featText(a) { const x = a.t === 'own' ? pick(PRODUCERS[a.p].n) : a.t === 'region' ? this.place(a.v) : ''; return sub('feats_t', a.t, a.v, x); }

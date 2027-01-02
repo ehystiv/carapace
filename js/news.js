@@ -1,6 +1,10 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'secret-looks', date: '2027-01-02', n: ['Decorazioni a sorpresa', 'Decorations are a surprise'], d: [
+    ['Nel diario ora vedi solo le decorazioni che hai sbloccato. Le altre restano una sorpresa.', 'The diary now shows only the decorations you have unlocked. The others stay a surprise.'],
+    ['Le sblocchi come prima, con le imprese.', 'You unlock them as before, with feats.'],
+  ] },
   { id: 'clear-buttons', date: '2027-01-02', n: ['Più ordine sul telefono', 'A tidier screen on phones'], d: [
     ['Sui telefoni con la tacca, i messaggi ora appaiono sotto i pulsanti in alto a destra.', 'On phones with a notch, messages now appear below the buttons at the top right.'],
     ['Sul telefono, pioggia, neve e vento ora sono righe sotto i contatori.', 'On phones, rain, snow and wind are now lines under the counters.'],
