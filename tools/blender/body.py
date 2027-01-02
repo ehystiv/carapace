@@ -176,8 +176,8 @@ def head():
     def eye(s):
         turn = lambda b: place(place(b, r=(s * TAU / 4, 0, 0)), (1.12, .38, s * .8), (0, s * .32, 0)); rr = .3; arc = lambda a, b, k, r=rr: [(r * math.sin(a + (b - a) * i / k), r * math.cos(a + (b - a) * i / k)) for i in range(k + 1)]; f = lambda p: skin([[(x * math.cos(t), y, x * math.sin(t)) for t in (j / q(24, 10) * TAU for j in range(q(24, 10)))] if x > 1e-4 else [(0, y, 0)] for x, y in p], caps=False)
         m.add(turn(f(arc(0, .66, 4, rr + .004))), '#1b1719', shine=.9, tint=0); m.add(turn(f(arc(.66, .95, 2, rr + .002))), '#a8702f', shine=.7, tint=0, paint=lambda p, n: None); m.add(turn(f(arc(.95, 2.4, 6))), '#efe6cf', shine=.4, tint=0)
-        m.add(ball(.062, 1), '#ffffff', p=(1.3, .5, s * 1.045), glow=1, tint=0); m.add(ball(.03, 1), '#ffffff', p=(1.15, .28, s * 1.085), glow=.8, tint=0)
-        sock = [(1.12 + math.cos(t) * .335, .37 + math.sin(t) * .31, s * (.87 + .035 * math.sin(t) - .07 * math.cos(t))) for t in (i / 12 * TAU for i in range(13))]; m.add(tube(sock, [.07 if i < 7 else .05 for i in range(13)], 7, 2), '#85836a', top='#a3a184', tint=.06)
+        for size, x, up, glow in ((.2, .5, .42, 1), (.1, -.12, -.36, .8)): m.add(turn(place(f(arc(0, size, 2, .307)), r=(-s * up, 0, -x))), '#ffffff', glow=glow, tint=0)  # flat, so that the lid passes over them
+        m.add(turn(place(ring(.318, .05, 32, 8), (0, .09, 0), s=(1, .8, 1))), '#85836a', tint=.04, smooth=80)
         m.add(place(ball(.085, 1), s=(1, .7, .5)), '#3f3d2e', p=(2.37, .13, s * .2), r=(0, -s * .9, 0))
         m.leaves((.98, .84, s * .7), .25, 60, .1, '#7fae5f', '#b7dc80', 4 + s, core='#5f8d4c', squash=(1.5, .6, .8), leaf=0, sub=2)
     eye(1); eye(-1); return m
@@ -186,7 +186,10 @@ def jaw():
     m = Model('jaw', ground=False, dark=.4, reach=.3); b = melt(join(place(ball(1, 3), (.72, -.1, 0), s=(.98, .36, .7)), place(ball(1, 3), (1.25, -.08, 0), s=(.55, .28, .46))), .055, 900)
     for v in b.verts: v.co.y = min(v.co.y, .0 + .035 * min(1, max(0, v.co.x - .6)) * 2)
     m.add(hide(b, .015), '#c2b78e', paint=lambda p, n: '#a9505a' if n[1] > .9 and abs(p[2]) < .5 * (1 - (p[0] / 1.9) ** 4) and p[0] < 1.6 else None, low='#a39a76', smooth=70, tint=.05); m.add(place(warp(ball(1, 2), .1, 2, 1), s=(.5, .07, .27)), '#d0717a', p=(.85, .03, 0), tint=.04); return m
-def lid(): return Model('lid', ground=False, dark=0).add(ball(.345, 3), '#87856a', top='#9b997e', low='#75735a', tint=.05)
+def lid():
+    """Half a shell around the eye, open below. The game turns it: behind the eye when open, in front of it when shut."""
+    m = Model('lid', ground=False, dark=0); r = .322; m.add(lathe([(r, 0)] + [(r * math.cos(a), r * math.sin(a)) for a in (i / 8 * TAU / 4 for i in range(1, 8))] + [(0, r)], 28), '#87856a', tint=.03, smooth=80)
+    return m.add(ring(r, .02, 28, 6), '#75735a', tint=.03)
 
 
 # ---- keepers --------------------------------------------------------------------------------------

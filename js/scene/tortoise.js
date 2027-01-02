@@ -54,7 +54,7 @@ export class Tortoise {
     for (let i = 0; i < 3; i++) { const g = new T.Group(); g.position.set(...pos); at.add(g); piece('neck' + i, g); this.neck.push(g); at = g; pos = [1.15, 0, 0]; }
     this.head = new T.Group(); this.head.position.set(1.2, .1, 0); at.add(this.head); piece('head', this.head);
     this.jaw = piece('jaw', this.head); this.jaw.position.set(.6, -.38, 0); this.chew = 0; this.look = 0; this.lookY = 0; this.gaze = null;
-    this.lids = [-1, 1].map(z => { const m = piece('lid', this.head); m.position.set(1.12, .4, z * .82); m.scale.set(1, .01, 1); return m; });
+    this.lids = [-1, 1].map(z => { const m = piece('lid', this.head); m.position.set(1.12, .38, z * .8); m.rotation.set(0, z * .32, 0, 'YXZ'); m.userData.side = z; return m; });
     this.lantern = new T.Group(); // hangs from the chin on a strap
     this.lantern.add(new T.Mesh(lamp('#ff9d3c'), MAT));
     this.lantern.position.set(2.05, -.7, 0); this.head.add(this.lantern);
@@ -113,6 +113,6 @@ export class Tortoise {
     this.tail.rotation.y = Math.sin(w * 1.5 + t) * .2 + Math.sin(t * 9) * .35 * Math.min(1, this.happy + wag);
     this.nextBlink -= dt; const b = this.nextBlink < .3 ? Math.sin(Math.max(0, this.nextBlink) / .3 * Math.PI) : 0; if (this.nextBlink <= 0) this.nextBlink = 2.5 + hash(t) * 5;
     const close = Math.max(b, this.happy > .3 ? .85 : shut);
-    this.lids.forEach(l => l.scale.set(1, .02 + close, 1));
+    this.lids.forEach(l => { l.rotation.x = l.userData.side * (close * 2.5 - 1.25); }); // from behind the eye, over the top, to the front
   }
 }
