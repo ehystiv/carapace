@@ -51,6 +51,7 @@ const SKY_ICON = Object.fromEntries(Object.entries({
   clear: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400"/>', mist: '<path d="M4 8h12M8 12h12M4 16h13"/>',
   breeze: '<path d="M3 9h11a2.500 2.500 0 1 0-2.500-2.500M3 13h15a2.500 2.500 0 1 1-2.500 2.500M3 17h7"/>', stars: '<path d="M12 3.500l1.800 5.700 5.700 1.800-5.700 1.800L12 18.500l-1.800-5.700L4.500 11l5.700-1.800zM19 17v4M17 19h4"/>', seeds: '<path d="M12 21v-9M12 12 7 6M12 12l5-6M12 12V4M12 12 5.500 10M12 12l6.500-2"/>',
   day: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 6v3M4.500 11l1.800 1.200M19.500 11l-1.800 1.200"/>', night: '<path d="M19 14.500A8 8 0 0 1 9.500 5a8 8 0 1 0 9.500 9.500z"/>',
+  rain: '<path d="M12 3.500c3.500 4.300 5.500 7.200 5.500 10a5.500 5.500 0 0 1-11 0c0-2.800 2-5.700 5.500-10z"/>', snow: '<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9"/>',
 }).map(([k, v]) => [k, `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">${v}</svg>`]));
 
 /** Where the panel can be closed: phones and small tablets. The same words are in style.css. */
@@ -67,7 +68,7 @@ export class UI {
 
   build() {
     const g = this.g; this.wasBack = undefined;
-    this.big = null; $('#purse').innerHTML = `<div class="dew"><b></b><span></span></div><div class="coins"><div class="coin st" hidden><b></b> <span></span></div><div class="coin me" hidden><b></b> <span></span></div></div><div class="sky" hidden></div><div class="sky phase" hidden></div>`;
+    this.big = null; $('#purse').innerHTML = `<div class="dew"><b></b><span></span></div><div class="coins"><div class="coin st" hidden><b></b> <span></span></div><div class="coin me" hidden><b></b> <span></span></div></div><div class="sky" hidden></div><div class="sky phase" hidden></div><div id="boons"></div>`;
     $('#tools').innerHTML = `<button class="round band" aria-label="${t('band')}" title="${t('band')}"${g.caravan ? '' : ' hidden'}>${ICON.band}</button><button class="round mute"></button><button class="round set" aria-label="${t('settings')}">${ICON.gear}</button>`;
     $('.band').onclick = () => g.caravan.open(); $('.set').onclick = () => g.settings(); $('.mute').onclick = () => { g.toggleMute(); this.mute(); }; this.mute(); this.newsDot();
     $('#tapzone').innerHTML = `<button class="gather">${t('collect')}<span></span></button><button class="spirit" hidden>${t('spirit')}</button>`;
@@ -105,7 +106,9 @@ export class UI {
       const T = s.turn, q = ((T.r + 1 - T.p) / last * 100).toFixed(1) + '%'; if (this.pet._l !== q) { this.pet.style.left = this.pet._l = q; this.fillBar.style.left = q; } this.dots.forEach((u, i) => u.classList.toggle('on', i > T.r));
       put($('.where span'), deep(['until'], dur((1 - T.p) / flow(s))));
     } else if (this.fillBar.style.left) { this.fillBar.style.left = ''; this.fillBar._w = null; }
-    const bf = s.buffs.map(x => `${t(x.k !== 'dew' ? 'bSpeed' : E.snowing(s) ? 'bSnow' : 'bDew')}  ${x.t > 120 ? dur(Math.ceil(x.t / 60) * 60) : Math.ceil(x.t) + ' s'}`).join('|'); if (this.bf !== bf) { this.bf = bf; $('#buffs').innerHTML = bf ? bf.split('|').map(x => `<span class="buff">${x}</span>`).join('') : ''; }
+    // the same bonuses twice: labels over the button, and on phones (style.css) lines under the counters, where there is room
+    const bf = s.buffs.map(x => [x.k !== 'dew' ? 'bSpeed' : E.snowing(s) ? 'bSnow' : 'bDew', x.t > 120 ? dur(Math.ceil(x.t / 60) * 60) : Math.ceil(x.t) + ' s']), bk = bf.join('|');
+    if (this.bf !== bk) { this.bf = bk; $('#buffs').innerHTML = bf.map(([k, v]) => `<span class="buff">${t(k)}  ${v}</span>`).join(''); $('#boons').innerHTML = bf.map(([k, v]) => `<div class="sky">${SKY_ICON[{ bSpeed: 'breeze', bSnow: 'snow', bDew: 'rain' }[k]]}<b>${t(k)}</b> <span>${v}</span></div>`).join(''); }
     $('.spirit').hidden = !this.g.spiritHere;
 
     const open = this.tabsOpen(d), free = E.freeKeepers(s, d), routes = REGIONS[r].routes;
