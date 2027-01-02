@@ -99,6 +99,7 @@ const B = [
   'IHRoZSByb2FkLiJdXSwic2hhcmUiOlsiSW4gcGFydGkgdWd1YWxpLCBhIHF1ZXN0YSByZWdpb25lIHNwZXR0YW5vIGNpcmNhIHswfSBtYW5jaWF0ZS4gUXVp',
   'IG5lIGhhaSBwaWFudGF0ZSB7MX0sIGlsIG1hc3NpbW8gw6ggezJ9LiIsIkluIGVxdWFsIHBhcnRzLCB0aGlzIHJlZ2lvbiBnZXRzIGFib3V0IHswfSBoYW5k',
   'ZnVscy4gWW91IGhhdmUgcGxhbnRlZCB7MX0gaGVyZSwgYW5kIHRoZSBtb3N0IGlzIHsyfS4iXSwicnVsZXNUIjpbIkNvbWUgZnVuemlvbmEiLCJIb3cgaXQg',
-  'd29ya3MiXSwiZnVsbCI6WyJRdWkgYmFzdGEgY29zw6wiLCJFbm91Z2ggaGVyZSJdfQ==',
+  'd29ya3MiXSwiZnVsbCI6WyJRdWkgYmFzdGEgY29zw6wiLCJFbm91Z2ggaGVyZSJdLCJob21ld2FyZCI6WyJzdWxsYSB2aWEgZGVsIHJpdG9ybm8iLCJvbiB0',
+  'aGUgd2F5IGJhY2siXX0=',
 ].join('');
 export const DEEP = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(B), c => c.charCodeAt(0))));
