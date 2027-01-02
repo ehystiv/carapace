@@ -47,7 +47,7 @@ def ground():
         wall = (.3 < r < .36 or .62 < r < .68) and d < -.1 or r > .98; flat = not wall and d == 0; base = (7.05 if r < .36 else 6.2 if r < .68 else 4.8) if d else height(r); ringp = []
         for k in range(n):
             a = k / n * TAU; c, s = math.cos(a), math.sin(a); big = N3(c * 3.1, 2, s * 3.1); fine = N3(c * 13, r * 30, s * 13); w = 1 + (.014 * big + (.014 * fine if wall else .004 * fine)) * (1 if .28 < r < .99 else 0)
-            y = base + d + (.045 * N3(c * r * 7, 5, s * r * 7) if flat else .05 * fine if wall else .02 * fine); ringp.append((c * r * RX * w, y, s * r * RZ * w))
+            y = base + d + (.018 * N3(c * r * 7, 5, s * r * 7) if flat else .05 * fine if wall else .02 * fine); ringp.append((c * r * RX * w, y, s * r * RZ * w))
         out.append(ringp)
     G = ('#6f9156', '#86a85e', '#9aba68')
     def paint(p, nn):

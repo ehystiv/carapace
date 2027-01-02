@@ -11,7 +11,7 @@ import pieces from '../js/scene/body-mesh.js';
 import gear from '../js/scene/gear-mesh.js';
 import pets from '../js/scene/pets-mesh.js';
 import extras from '../js/scene/extras-mesh.js';
-import { Tortoise } from '../js/scene/tortoise.js';
+import { Tortoise, shellPoint } from '../js/scene/tortoise.js';
 
 const light = { ...garden, ...lands, ...pieces, ...gear }; // the others are alone in sight and need no light version
 const triangles = g => g.index.count / 3;
@@ -62,6 +62,15 @@ test('models: the legs of the tortoise stay under her shell and above the ground
         v.applyMatrix4(back); if (v.y > 3.05) assert.ok((v.x / 6.75) ** 2 + (v.z / 5.35) ** 2 < 1, `${name}, leg ${k}: through the shell at ${v.toArray().map(n => n.toFixed(2))}`);
       } });
     }
+  }
+});
+
+test('models: the ground on the shell never rises over the feet of what stands on it', () => {
+  const pet = new Tortoise(), ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0); let t = 0;
+  for (const lite of [false, true]) for (let k = 0; k < 8; k++) { // one whole breath
+    pet.update(.9, t += .9, 0); pet.body.position.set(0, 0, 0); pet.body.rotation.set(0, 0, 0); pet.root.updateMatrixWorld(true);
+    const land = new T.Mesh(body.ground(lite), new T.MeshBasicMaterial({ side: T.DoubleSide })); land.matrixWorld.copy(pet.shell.matrixWorld);
+    for (let i = 0; i < 60; i++) { const r = [[.02, .28], [.38, .6], [.7, .9]][i % 3], p = shellPoint(r[0] + (r[1] - r[0]) * (i * .618 % 1), i * 2.4), y = p.y; p.y = 12; ray.set(p, down); const hits = ray.intersectObject(land), ground = hits.find(h => h.face.normal.y > .8 || h.face.normal.y < -.8); assert.ok(Math.abs(ground.point.y - y) < .03, `${ground.point.y - y}`); }
   }
 });
 

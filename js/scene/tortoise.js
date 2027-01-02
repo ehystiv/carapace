@@ -63,7 +63,7 @@ export class Tortoise {
     this.phase = 0; this.reach = STEP * .35; this.ride = this.pitch = this.roll = 0; this.onStep = () => {};
     const piece = (name, at) => { const m = new T.Mesh(body[name](this.lite), MAT); m.castShadow = true; m.userData.shared = true; at.add(m); this.pieces.push([m, body[name]]); return m; };
     this.shell = new T.Mesh(shellGeometry([.08], lite), MAT); this.shell.castShadow = this.shell.receiveShadow = true; this.body.add(this.shell);
-    piece('belly', this.body);
+    this.belly = piece('belly', this.body);
     // legs: the foot walks, the hip stays under the shell, the knee is between them
     this.legs = [[3.8, 3.15], [3.8, -3.15], [-3.85, 3.1], [-3.85, -3.1]].map(([x, z]) => {
       const joints = [0, 1, 2].map(() => { const g = new T.Group(); this.root.add(g); return g; }), [foot, knee, hip] = joints, side = Math.sign(z);
@@ -134,7 +134,7 @@ export class Tortoise {
     this.head.rotation.z = -.28 + Math.sin(w * 2 - 2) * .04 * amp + h * .4; this.head.rotation.y = Math.sin(t * .31) * .1 * about; this.head.rotation.z -= lift0 * 1.6;
     // chewing, breathing, following something with her eyes
     this.chew = Math.max(0, this.chew - dt); this.jaw.rotation.z = -(this.chew > 0 ? .1 + Math.abs(Math.sin(this.chew * 7)) * .3 : .02 + Math.max(0, Math.sin(t * .9)) * .03 + (this.happy > .3 ? .16 : 0));
-    const br = 1 + Math.sin(t * .9) * .008; this.shell.scale.set(1, br, 1);
+    const br = 1 + Math.sin(t * .9) * .025; this.belly.scale.y = br; this.belly.position.y = 3.2 * (1 - br); // only the belly: the shell keeps still under what stands on it
     const gx = this.gaze ? Math.max(-.85, Math.min(.85, this.gaze.y)) : 0, gy = this.gaze ? Math.max(-.2, Math.min(.5, this.gaze.z)) : 0; this.look += (gx - this.look) * Math.min(1, dt * 1.6); this.lookY += (gy - this.lookY) * Math.min(1, dt * 1.6);
     this.neck.forEach((g, i) => { g.rotation.y += this.look * .3 * TURN[i]; g.rotation.z += this.lookY * .25; }); this.head.rotation.y += this.look * .3; this.head.rotation.z += this.lookY * .3;
     this.lantern.rotation.z = -this.neck.reduce((a, g) => a + g.rotation.z, this.body.rotation.z + this.head.rotation.z + this.jaw.rotation.z) + Math.sin(w * 2 - 2.6) * .14 * amp; this.lantern.rotation.x = Math.sin(t * 1.3) * .08;

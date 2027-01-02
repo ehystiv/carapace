@@ -4,6 +4,7 @@ export const NEWS = [
   { id: 'smooth-steps', date: '2027-01-02', n: ['Una camminata più naturale', 'A more natural walk'], d: [
     ['Le zampe della tartaruga si piegano sotto il guscio e non lo attraversano più.', 'The legs of the tortoise bend under her shell and no longer pass through it.'],
     ['Anche il collo si piega senza stacchi, e la lanterna pende dritta dal mento.', 'Her neck bends without seams too, and the lantern hangs straight from her chin.'],
+    ['Quando la tartaruga respira, il terreno non copre più gli oggetti sul guscio.', 'When the tortoise breathes, the ground no longer covers what stands on her shell.'],
   ] },
   { id: 'new-models', date: '2027-01-02', n: ['Tutto il mondo ha forme nuove', 'The whole world has new shapes'], d: [
     ['Tartaruga, custodi, pet, decorazioni, giardino e paesaggi sono più lisci e più ricchi di dettagli.', 'Tortoise, keepers, pets, decorations, garden and lands are smoother and richer in detail.'],
