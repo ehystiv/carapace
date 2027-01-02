@@ -5,6 +5,9 @@ export const NEWS = [
     ['Nel diario ora vedi solo le decorazioni che hai sbloccato. Le altre restano una sorpresa.', 'The diary now shows only the decorations you have unlocked. The others stay a surprise.'],
     ['Le sblocchi come prima, con le imprese.', 'You unlock them as before, with feats.'],
   ] },
+  { id: 'one-answer', date: '2027-01-02', n: ['Il carattere si sceglie una volta sola', 'Choose a character only once'], d: [
+    ['A volte il gioco perdeva la scelta del carattere e la chiedeva di nuovo. Ora basta una scelta.', 'Sometimes the game lost your choice of character and asked again. Now one choice is enough.'],
+  ] },
   { id: 'clear-buttons', date: '2027-01-02', n: ['Più ordine sul telefono', 'A tidier screen on phones'], d: [
     ['Sui telefoni con la tacca, i messaggi ora appaiono sotto i pulsanti in alto a destra.', 'On phones with a notch, messages now appear below the buttons at the top right.'],
     ['Sul telefono, pioggia, neve e vento ora sono righe sotto i contatori.', 'On phones, rain, snow and wind are now lines under the counters.'],

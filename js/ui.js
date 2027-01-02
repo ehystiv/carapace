@@ -343,8 +343,9 @@ export class UI {
   float(text, x, y) { const f = $('#floats'); if (f.children.length > 24) return; const b = el(`<b style="left:${x + Math.random() * 24 - 12}px;top:${y - 14}px">${esc(text)}</b>`); f.append(b); setTimeout(() => b.remove(), 1100); }
   /** Title and close button of the long menus: both stay in view. */
   top(title) { return `<header><h2>${title}</h2><button class="round" data-v="ok" aria-label="${t('close')}">${ICON.x}</button></header>`; }
+  /** The browser reports a closed dialog a little later, and a new one may open before that: then `settle` gives the old answer, so it is not lost. */
   dialog(html, cls = '', { sticky = false } = {}) {
-    const d = $('#dialog'); if (d.open) d.close(); d.className = cls; d.innerHTML = html; d.oncancel = e => { if (sticky) e.preventDefault(); }; d.onclick = e => { if (e.target === d && !sticky) d.close(); }; d.showModal();
-    return new Promise(done => { d.onclose = () => { if (!d.open) done(d.returnValue); }; /* the event of a dialog just replaced arrives late: skip it */ d.returnValue = ''; d.querySelectorAll('[data-v]').forEach(b => { b.onclick = () => d.close(b.dataset.v); }); });
+    const d = $('#dialog'); if (d.open) d.close(); else this.settle?.(); d.className = cls; d.innerHTML = html; d.oncancel = e => { if (sticky) e.preventDefault(); }; d.onclick = e => { if (e.target === d && !sticky) d.close(); }; d.showModal();
+    return new Promise(done => { this.settle = () => done(d.returnValue); d.onclose = () => { if (!d.open) done(d.returnValue); }; /* the event of a dialog just replaced arrives late: skip it */ d.returnValue = ''; d.querySelectorAll('[data-v]').forEach(b => { b.onclick = () => { d.close(b.dataset.v); done(b.dataset.v); }; }); });
   }
 }
