@@ -15,13 +15,13 @@ const ROLE_COL = ['#5f9f6a', '#d98a3d', '#8a6bc2'], GUEST = '#4fb0c6';
 
 export class Stage {
   constructor(canvas, { low = false } = {}) {
-    this.canvas = canvas; this.low = low;
+    this.canvas = canvas; this.low = this.light = low;
     this.renderer = new T.WebGLRenderer({ canvas, antialias: !low, powerPreference: 'high-performance' });
     this.renderer.toneMapping = T.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = !low; this.renderer.shadowMap.type = T.PCFShadowMap;
     this.maxRatio = low ? 1 : Math.min(2, devicePixelRatio || 1); this.ratio = this.maxRatio; this.slow = 0; this.fast = 0;
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(38, 1, .5, 420);
-    this.world = new World(this.scene, 2048, low ? 100 : 150);
+    this.world = new World(this.scene, 2048, low ? 100 : 150); this.world.light = low;
     this.mates = new Mates(this.scene, low ? 1 : 3); this.pet = new Tortoise(); this.scene.add(this.pet.root); this.pet.onStep = (x, z, y) => { this.puff(x, z, y); this.onStep?.(); };
     this.garden = new T.Group(); this.pet.body.add(this.garden); this.items = GARDEN.map(() => []); this.blades = []; this.pops = [];
     this.keepers = []; this.stride = .3; this.t = 0; this.size = 1; this.dir = 1; this.swim = false; this.dip = 0; this.air = { clear: 0, mist: 0, breeze: 0, stars: 0, seeds: 0 };
@@ -37,11 +37,11 @@ export class Stage {
       while (moved && list.length) this.uproot(list);
       while (list.length > want) this.uproot(list);
       while (list.length < want) {
-        const [r, deg] = spots[list.length], a = deg * D, m = new T.Mesh(GARDEN[i](), MAT), k = SCALE[i] * (i < 2 ? .85 + hash(list.length, i) * .35 : 1) * fit(i, bed, list.length);
+        const [r, deg] = spots[list.length], a = deg * D, m = new T.Mesh(GARDEN[i](this.light), MAT), k = SCALE[i] * (i < 2 ? .85 + hash(list.length, i) * .35 : 1) * fit(i, bed, list.length);
         m.position.copy(shellPoint(r, a)); m.position.y -= .06; m.rotation.y = facing(r, a) + (i < 2 && r ? list.length * 1.3 : 0);
         m.castShadow = true; m.receiveShadow = true; m.userData = { kind: i, k };
-        if (i === 5) { const b = new T.Mesh(millBlades(), MAT); b.position.set(0, 1.42, .68); b.castShadow = true; m.add(b); this.blades.push(b); }
-        if (i === 8) { const b = new T.Mesh(bellBody(), MAT); b.position.set(0, 1.76, 0); b.castShadow = true; m.add(b); this.bells.push(b); }
+        if (i === 5) { const b = new T.Mesh(millBlades(this.light), MAT); b.position.set(0, 1.42, .68); b.castShadow = true; m.add(b); this.blades.push(b); }
+        if (i === 8) { const b = new T.Mesh(bellBody(this.light), MAT); b.position.set(0, 1.76, 0); b.castShadow = true; m.add(b); this.bells.push(b); }
         m.userData.y = m.position.y; this.garden.add(m); list.push(m);
         if (animate) { m.scale.setScalar(.01); this.pops.push({ m, t: -list.length * .02, k, fall: 5 }); } else m.scale.setScalar(k);
       }
@@ -255,9 +255,11 @@ export class Stage {
     // what stands in front of her becomes see-through
     c.updateMatrixWorld(); const m = seeUniform.value, v = this.seen ??= new T.Vector3(); v.set(this.dir * 1.8 * this.size, 5 * this.size, 0).add(this.pet.root.position).applyMatrix4(c.matrixWorldInverse); m.set(v.x, v.y, v.z, this.size); wideUniform.value = 5.5 + 4 * Math.abs(Math.cos(o.a));
   }
-  /** Lower the resolution when frames are slow, raise it again when there is room. */
+  /** From now on draw models with fewer triangles, in the garden and on the land that comes next. */
+  lighten() { this.light = this.world.light = true; this.items.forEach((l, i) => l.forEach(m => { m.geometry = GARDEN[i](true); })); this.blades.forEach(b => { b.geometry = millBlades(true); }); this.bells.forEach(b => { b.geometry = bellBody(true); }); }
+  /** When frames are slow, first take the light models, then lower the resolution. Raise the resolution again when there is room. */
   adapt(ms) { if (ms > 30) { this.slow++; this.fast = 0; } else { this.slow = Math.max(0, this.slow - .5); if (ms < 18) this.fast++; }
-    if (this.slow > 50 && this.ratio > .7) { this.ratio = Math.max(.7, this.ratio * .8); this.slow = 0; this.resize(); } else if (this.fast > 1500 && this.ratio < this.maxRatio) { this.ratio = Math.min(this.maxRatio, this.ratio * 1.15); this.fast = 0; this.resize(); } }
+    if (this.slow > 50 && !this.light) { this.slow = 0; this.lighten(); } else if (this.slow > 50 && this.ratio > .7) { this.ratio = Math.max(.7, this.ratio * .8); this.slow = 0; this.resize(); } else if (this.fast > 1500 && this.ratio < this.maxRatio) { this.ratio = Math.min(this.maxRatio, this.ratio * 1.15); this.fast = 0; this.resize(); } }
   /** Draw each garden model once into small pictures, used as icons in the lists. With a list of ids, draw those pets instead. */
   icons(pets = null, size = 112) {
     const r = this.renderer, s = new T.Scene(), c = new T.PerspectiveCamera(28, 1, .1, 50), out = [], view = c;

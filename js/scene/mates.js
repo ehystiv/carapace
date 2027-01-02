@@ -30,11 +30,11 @@ export class Mates {
   }
   plant(m, x) {
     if (m.garden) { m.pet.body.remove(m.garden); m.garden.geometry?.dispose(); } m.blades = []; m.garden = null; const parts = [], mills = []; let n = 0; for (const c of x.id) n = (n * 31 + c.charCodeAt(0)) % 997;
-    const put = (kind, r, a, turn, k) => { const p = shellPoint(r, a); p.y -= .06; const M = new T.Matrix4().compose(p, new T.Quaternion().setFromAxisAngle(UP, turn), new T.Vector3(k, k, k)); parts.push(GARDEN[kind]().clone().applyMatrix4(M)); if (kind === 5) mills.push(M); if (kind === 8) parts.push(bellBody().clone().translate(0, 1.76, 0).applyMatrix4(M)); };
+    const put = (kind, r, a, turn, k) => { const p = shellPoint(r, a); p.y -= .06; const M = new T.Matrix4().compose(p, new T.Quaternion().setFromAxisAngle(UP, turn), new T.Vector3(k, k, k)); parts.push(GARDEN[kind](true).clone().applyMatrix4(M)); if (kind === 5) mills.push(M); if (kind === 8) parts.push(bellBody(true).clone().translate(0, 1.76, 0).applyMatrix4(M)); };
     if (!x.look) GREEN.forEach(([kind, r, a, k], i) => put(kind, r, a + hash(n, i) * .7, hash(n, i + 20) * 6, k * (.8 + hash(n, i + 40) * .35)));
     else x.look.copies.forEach((many, kind) => { const bed = x.look.beds.indexOf(kind); slots(kind, bed).slice(0, many).forEach(([r, deg], i) => put(kind, r, deg * D, facing(r, deg * D) + (kind < 2 && r ? i * 1.3 : 0), SCALE[kind] * (kind < 2 ? .85 + hash(i, kind) * .35 : 1) * fit(kind, bed, i))); });
     if (!parts.length) return; m.garden = new T.Mesh(merge(parts), HAZE); m.pet.body.add(m.garden);
-    for (const M of mills) { const g = new T.Group(), b = new T.Mesh(millBlades(), HAZE); M.decompose(g.position, g.quaternion, g.scale); b.position.set(0, 1.42, .68); b.userData.shared = true; g.add(b); m.garden.add(g); m.blades.push(b); }
+    for (const M of mills) { const g = new T.Group(), b = new T.Mesh(millBlades(true), HAZE); M.decompose(g.position, g.quaternion, g.scale); b.position.set(0, 1.42, .68); b.userData.shared = true; g.add(b); m.garden.add(g); m.blades.push(b); }
   }
   /** `list`: { id, gap, wear, look }, the nearest first. */
   set(list) {
