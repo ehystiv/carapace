@@ -1,6 +1,9 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'place-names', date: '2027-01-02', n: ['I luoghi hanno il loro articolo', 'Tidier names of places'], d: [
+    ['I nomi dei luoghi ora hanno l\'articolo giusto: la Palude degli Specchi, i Campi di Vetro, il Passo delle Nevi.', 'In Italian, the names of places now have their article. In English, only a few sentences change.'],
+  ] },
   { id: 'even-gifts', date: '2026-12-31', n: ['Doni uguali per ogni scelta', 'Gifts no longer depend on tasks'], d: [
     ['I doni di rugiada e di storie ora contano tutti i custodi, divisi in parti uguali tra i tre compiti. Vale per gli spiriti e per gli amici.', 'Gifts of dew and stories now count all your keepers, split evenly over the three tasks. This goes for spirits and for friends.'],
     ['Non serve più spostare i custodi prima di un dono. Se ne tieni molti sulle storie, i doni di storie sono più piccoli di prima.', 'You no longer need to move keepers before a gift. If you keep many of them on stories, gifts of stories are smaller than before.'],

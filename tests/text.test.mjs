@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { less, setLang } from '../js/text.js';
-import { BALANCE as B, LEGACY } from '../js/data.js';
+import { less, midway, setLang } from '../js/text.js';
+import { BALANCE as B, LEGACY, REGIONS } from '../js/data.js';
 
 globalThis.document ??= { documentElement: {} };
 
@@ -22,4 +22,9 @@ test('legacy texts quote the start value and the step that the engine uses', () 
   says('door', ` ${B.petHours} `, ` ${B.doorStep} `);
   says('graft', `${B.milestoneMult}.`);
   says('sleep', ` ${B.offlineHours} `);
+});
+
+test('every place has its article, in capitals alone and small inside a sentence', () => {
+  for (const r of REGIONS) { assert.match(r.n[0], /^(Il|La|I|Le) /); assert.match(r.n[1], /^The /); }
+  assert.deepEqual(['Il Mare', 'I Campi di Vetro', 'The Sea', 'Mirror Lake'].map(midway), ['il Mare', 'i Campi di Vetro', 'the Sea', 'Mirror Lake']);
 });
