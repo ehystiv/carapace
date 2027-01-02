@@ -1,6 +1,9 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'hatching', date: '2027-01-02', n: ['L\'uovo si schiude davvero', 'The egg really hatches'], d: [
+    ['Il guscio si crepa a ogni colpo e poi si apre in pezzi. La piccola tartaruga sbuca dalla metà rimasta nel nido, si guarda intorno e salta fuori.', 'The shell cracks with each knock, then breaks into pieces. The little tortoise peeks out of the half left in the nest, looks around and leaps out.'],
+  ] },
   { id: 'new-models', date: '2027-01-02', n: ['Tutto il mondo ha forme nuove', 'The whole world has new shapes'], d: [
     ['Tartaruga, custodi, pet, decorazioni, giardino e paesaggi sono più lisci e più ricchi di dettagli.', 'Tortoise, keepers, pets, decorations, garden and lands are smoother and richer in detail.'],
     ['Ora i custodi hanno un volto, e il terreno e l\'acqua non hanno più spigoli.', 'The keepers now have a face, and land and water have lost their edges.'],

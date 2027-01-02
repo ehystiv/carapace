@@ -10,7 +10,8 @@ import { World, paletteOf } from './world.js';
 import { Mates } from './mates.js';
 import { slots, fit, facing, SCALE, D } from './beds.js';
 import { copiesFor } from '../look.js';
-import { Motes, Birds, Prints, Egg, Rain, Wind, Butterflies } from './life.js';
+import { Motes, Birds, Prints, Rain, Wind, Butterflies } from './life.js';
+import { Egg, OUT } from './egg.js';
 
 const ROLE_COL = ['#5f9f6a', '#d98a3d', '#8a6bc2'], GUEST = '#4fb0c6';
 
@@ -112,14 +113,27 @@ export class Stage {
   }
   /** Drops thrown wide, that wet the ground. */
   rain(n = 10) { for (let i = 0; i < n; i++) { const p = shellPoint(.9, Math.random() * 6.28), a = Math.atan2(p.z, p.x); this.pet.root.localToWorld(p); const d = this.dir; this.motes.add(p.x, p.y, p.z, { v: [Math.cos(a) * 5 * d, 3 + Math.random() * 2, Math.sin(a) * 5 * d], g: -9, life: 1.5, size: .26, color: '#8fe9ff', drag: .4 }); } }
-  hatchEgg() { this.pet.root.visible = false; this.size = .16; this.egg.start(); this.prints.list = []; this.orbit.a = this.orbit.ta = .15; return new Promise(r => { this.onHatched = r; }); }
+/** A new life. Ends when she has left the nest. */
+  hatchEgg() {
+    const o = this.orbit, R = this.pet.root; this.before = { td: o.td, th: o.th }; Object.assign(o, { a: -.12, ta: .15, h: .1, th: .13, d: 27, td: 22, idle: 0 }); this.shotK = .7;
+    this.size = OUT; this.stride = 0; this.prints.list = []; R.visible = true; R.rotation.y = this.dir > 0 ? 0 : Math.PI; if (!this.swim) this.dip = 0; this.egg.start(this.world.landAt(0, 0)); return new Promise(r => { this.onHatched = r; });
+  }
+  /** What happens around the egg while it hatches. `onEgg` passes it on, for the sounds. */
+  hatching(what) {
+    const M = this.motes, o = this.orbit, n = this.egg.knock, r = Math.random; this.onEgg?.(what);
+    if (what === 'knock') for (let i = 0; i < 5 + n * 3; i++) { const a = o.a + (r() - .5) * 2; M.add(Math.sin(a) * 1.02, 1.3 + r() * .8, Math.cos(a) * 1.02, { v: [Math.sin(a) * (.5 + r()), .6 + r() * 1.2, Math.cos(a) * (.5 + r())], g: -5, life: .8, size: .07 + r() * .07, color: r() < .4 ? '#ffd98a' : '#f6ecd6' }); }
+    if (what === 'burst') { this.shotK = 1.3; Object.assign(o, { td: 19.5, th: .2 }); M.ring(0, 1.4, 0, 34, { speed: 2.6, up: 4, life: 1.5, size: .2, g: -3, color: '#ffe2a0' }); M.ring(0, 1.2, 0, 14, { speed: 1, up: 1.6, life: 1.6, size: .9, grow: 1.5, color: '#fff3d6', alpha: .3 }); for (let i = 0; i < 16; i++) M.add(r() - .5, 1 + r() * .5, r() - .5, { v: [(r() - .5) * .6, .6 + r() * .9, (r() - .5) * .6], life: 2.6, size: .1 + r() * .08, color: '#fff0bd', sway: .7 }); }
+    if (what === 'leap') { this.shotK = 1.1; Object.assign(o, { ta: .35, ...this.before }); }
+    if (what === 'land') { this.pet.happy = 2.5; for (const l of this.pet.legs) this.puff(l.x, l.z); M.ring(0, 1, 0, 22, { speed: 2.4, up: 4, life: 1.3, size: .18, g: -5, color: '#ffe2a0' }); }
+    if (what === 'done') { this.egg.release(this.pet); this.garden.scale.setScalar(1); this.onHatched?.(); setTimeout(() => { this.shotK = 6; }, 2500); }
+  }
   /** Move the camera slowly to a view; call without arguments to give it back. */
   shot(a, h, d, k = 1.1) { const o = this.orbit; if (a == null) { this.shotK = 6; Object.assign(o, { ta: .35, th: .17, td: 29 }); this.shotK = 1.4; setTimeout(() => { this.shotK = 6; }, 4000); return; } this.shotK = k; Object.assign(o, { ta: a, th: h, td: d, idle: 0 }); }
   /** Whales far out at sea. */
   pod(on) { if (on && !this.pods.length) for (let i = 0; i < 3; i++) { const g = this.spirit.clone(true); g.traverse(o => { if (o.isPointLight) o.intensity = 0; }); g.visible = true; g.scale.setScalar(2.2 - i * .3); this.scene.add(g); this.pods.push({ g, o: i * 1.9, x: [-30, 13, -9][i], z: -36 - i * 7 }); } if (!on) { this.pods.forEach(p => this.scene.remove(p.g)); this.pods = []; } }
   small(dt, t, move) { // the busy little life on the shell and around it
     const M = this.motes, P = (m, y) => { const v = new T.Vector3(0, y, 0); m.localToWorld(v); return v; }, any = a => a[Math.floor(Math.random() * a.length)];
-    this.lifeT -= dt; if (this.lifeT < 0) { this.lifeT = this.low ? .3 : .11; const [moss, mush, nets, , hives, , glass, trees, bells, moons] = this.items; let v;
+    this.lifeT -= dt; if (this.lifeT < 0 && !this.egg.held) { this.lifeT = this.low ? .3 : .11; const [moss, mush, nets, , hives, , glass, trees, bells, moons] = this.items; let v;
       if (glass.length && Math.random() < .45) { v = P(any(glass), 1.5); M.add(v.x, v.y, v.z, { v: [-.5 * this.dir, .9, 0], life: 2.6, size: .28, grow: 2.6, color: '#f3ece6', alpha: .32, sway: .4 }); }
       if (trees.length && Math.random() < .3) { v = P(any(trees), 2.4); M.add(v.x + Math.random() * 1.6 - .8, v.y, v.z + Math.random() * 1.6 - .8, { v: [-.7 * this.dir, -.5, 0], g: -.15, life: 3.4, size: .13, color: Math.random() < .5 ? '#c6dc7c' : '#f2b872', sway: 1.4, drag: .4 }); }
       if (hives.length) { v = P(any(hives), .8); const a = Math.random() * 6.28; M.add(v.x + Math.cos(a) * .6, v.y + Math.random() * .5, v.z + Math.sin(a) * .6, { v: [-Math.sin(a) * 1.3, .2, Math.cos(a) * 1.3], life: 1.4, size: .11, color: '#ffd23f', sway: 2.4 }); }
@@ -136,8 +150,7 @@ export class Stage {
     if (this.meal) { const e = this.meal; e.t += dt / 1.05; const mouth = new T.Vector3(2.2, -.35, 0); this.pet.head.localToWorld(mouth); const k = Math.min(1, e.t), s = new T.Vector3(17 * this.dir, .5, 7); e.m.position.lerpVectors(s, mouth, k); e.m.position.y += Math.sin(k * Math.PI) * 4.5; e.m.rotation.z += dt * 7; e.m.scale.setScalar(1.2 - k * .45); if (k > .55) this.pet.chew = Math.max(this.pet.chew, .12); if (k >= 1) { this.scene.remove(e.m); this.meal = null; this.pet.chew = 2; for (let i = 0; i < 12; i++) M.add(mouth.x, mouth.y, mouth.z, { v: [Math.random() * 2 - 1, Math.random() * 2, Math.random() * 2 - 1], g: -5, life: 1, size: .14, color: '#b9d070' }); } }
     this.flying = this.flying.filter(f => { f.t += dt / 1.25; const k = Math.min(1, f.t), y = this.world.heightAt(f.x, f.z), e = k * k * (3 - 2 * k); f.x -= move; f.m.position.set(f.from.x + (f.x - f.from.x) * e, f.from.y + (y - f.from.y) * k * k + Math.sin(k * Math.PI) * 3.4, f.from.z + (f.z - f.from.z) * e); f.m.rotation.y += dt * (1 - k) * 5; if (k < 1) return true; M.ring(f.x, y + .2, f.z, 16, { speed: 2.6, up: 2.4, life: 1.3, size: .24, color: '#bfe07a', g: -2, drag: 1 }); M.ring(f.x, y + .2, f.z, 10, { speed: 1.4, up: 3, life: 1.6, size: .18, color: '#9ff3ff', g: -1.5, drag: 1 }); this.world.leave(f.m); return false; });
     this.pods.forEach(p => { const k = (t * .13 + p.o) % 1.9; p.g.visible = k < 1; const j = Math.sin(k * Math.PI); p.g.position.set(p.x + k * 11, -2.6 + j * 7.5, p.z); p.g.rotation.set(0, Math.PI * 0, (0.5 - k) * 1.9); if ((k < .12 || (k > .82 && k < 1)) && Math.random() < .5) M.ring(p.x + k * 11, 0, p.z, 3, { speed: 2, up: 5, life: 1.2, size: .8, g: -6, color: '#ffffff', alpha: .7 }); });
-    if (this.egg.update(dt)) { this.pet.root.visible = true; M.ring(0, 1.3, 0, 40, { speed: 4, up: 5, life: 1.7, size: .3, g: -4, color: '#ffe2a0' }); this.pet.happy = 2.5; setTimeout(() => this.onHatched?.(), 1500); }
-    if (this.egg.root.visible && this.egg.open) { this.egg.root.position.x -= move; if (this.egg.root.position.x < -30) this.egg.root.visible = false; } else this.egg.root.position.set(0, 0, 0);
+    if (this.egg.root.visible && !this.egg.held) { this.egg.root.position.x -= move; if (Math.abs(this.egg.root.position.x) > 30) this.egg.root.visible = false; }
     this.birds.mat.opacity = .75; this.birds.update(dt, t, this.dir, this.camera.position); this.prints.update(dt, move, this.world.pal.g1); M.points.material.uniforms.px.value = this.h * this.ratio / (2 * Math.tan(this.camera.fov * Math.PI / 360)); M.update(dt, move, this.wind.gust * 5 * this.dir);
   }
   /** Wind at her back: everything light goes with it. */
@@ -231,9 +244,10 @@ export class Stage {
     this.pet.root.scale.setScalar(this.size);
     const R = this.pet.root, want = this.dir > 0 ? 0 : Math.PI, turnBy = want - R.rotation.y; R.rotation.y += Math.sign(turnBy) * Math.min(Math.abs(turnBy), dt * .55);
     this.dip += ((this.swim ? 1 : 0) - this.dip) * (1 - Math.exp(-dt * .35)); R.position.set(0, -2.9 * this.dip + Math.sin(t * .9) * .18 * this.dip, -17 * this.dip);
-    const held = this.egg.root.visible && !this.egg.open, move = held || Math.abs(turnBy) > .05 ? 0 : this.speed * dt * this.dir * (1 - this.dip); if (held) this.size = .16; this.world.update(dt, move); this.pet.update(dt, t, this.stride, move * this.dir / this.size, (x, z) => this.world.landAt(x * this.dir * this.size, z * this.dir * this.size) / this.size, this.dip); this.mates.update(dt, t, move, this.world, this.camera); this.nightfall(dark); this.blow(dt, move, wind); this.pour(dt, move, rain, snow); this.climate(dt, sky); this.small(dt, t, move);
+    const egg = this.egg; egg.update(dt, this.dir, (x, z) => this.world.landAt(x, z), what => this.hatching(what));
+    const held = egg.held; if (held) { this.size = OUT; this.stride = 0; } const move = held ? egg.step * this.dir : Math.abs(turnBy) > .05 ? 0 : this.speed * dt * this.dir * (1 - this.dip); if (held) egg.root.position.x -= move; this.world.update(dt, move); this.pet.update(dt, t, this.stride, held ? 0 : move * this.dir / this.size, (x, z) => this.world.landAt(x * this.dir * this.size, z * this.dir * this.size) / this.size, this.dip); if (held) { R.scale.setScalar(egg.pose(this.pet, this.dir, 0)); this.garden.scale.setScalar(egg.grown); } this.mates.update(dt, t, move, this.world, this.camera); this.nightfall(dark); this.blow(dt, move, wind); this.pour(dt, move, rain, snow); this.climate(dt, sky); this.small(dt, t, move);
     glowUniform.value = .8 + Math.max(this.world.pal.stars, dark) * .55 + dark * .25 + Math.sin(t * 1.7) * .05;
-    this.warm.intensity = 60 + dark * 50;
+    this.warm.intensity = (60 + dark * 50) * (held ? egg.lit : 1);
     this.blades.forEach((b, i) => { b.rotation.z -= dt * (.8 + this.stride * 2.4 + i * .1 + this.wind.gust * 6); });
     this.items[9].forEach((m, i) => { m.rotation.z = Math.sin(t * .6 + i * 2) * .09 - this.wind.gust * (.24 + Math.sin(this.swing * 2.3 + i) * .06); m.rotation.x = Math.cos(t * .5 + i) * .05; });
     this.pops = this.pops.filter(p => { p.t += dt * 1.6; const x = Math.min(1, Math.max(.001, p.t)), e = 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2); p.m.scale.set(p.k * (2 - e) * Math.min(1, x * 3), p.k * e, p.k * (2 - e) * Math.min(1, x * 3)); if (p.fall) { const f = Math.max(0, 1 - Math.max(0, p.t) * 1.7); p.m.position.y = p.m.userData.y + f * f * p.fall; if (f === 0 && !p.hit) { p.hit = true; const v = new T.Vector3(0, .1, 0); p.m.localToWorld(v); this.motes.ring(v.x, v.y, v.z, 12, { speed: 1.8, up: 1.6, life: .9, size: .2, g: -2, color: '#c6e58a' }); } } if (x >= 1) { p.m.scale.setScalar(p.k); p.m.position.y = p.m.userData.y; } return x < 1; });
@@ -246,8 +260,8 @@ export class Stage {
   }
   aim(dt) {
     const o = this.orbit; o.idle += dt; if (o.idle > 25) o.ta += dt * .012 * Math.sin(this.t * .05); const k = 1 - Math.exp(-dt * this.shotK); o.a += (o.ta - o.a) * k; o.h += (o.th - o.h) * k; o.d += (o.td - o.d) * k;
-    const narrow = (this.w / this.h < 1 ? 1.12 : 1) * (this.back || 1), d = o.d * narrow * (.22 + .78 * this.size), y = 6 * this.size + (this.egg.root.visible && !this.egg.open ? .6 : 0), c = this.camera;
-    c.position.set(1 + Math.sin(o.a) * Math.cos(o.h) * d, Math.max(1.4, y + Math.sin(o.h) * d), Math.cos(o.a) * Math.cos(o.h) * d); c.position.x += this.dir < 0 ? -2 : 0; c.lookAt(this.dir < 0 ? -1 : 1, y, -5 * this.dip);
+    const narrow = (this.w / this.h < 1 ? 1.12 : 1) * (this.back || 1), d = o.d * narrow * (.22 + .78 * this.size), y = 6 * this.size + (this.egg.held ? this.egg.lift : 0), c = this.camera, mid = this.dir * (this.egg.held ? this.egg.ahead : 1);
+    c.position.set(mid + Math.sin(o.a) * Math.cos(o.h) * d, Math.max(1.4, y + Math.sin(o.h) * d), Math.cos(o.a) * Math.cos(o.h) * d); c.lookAt(mid, y, -5 * this.dip);
     // keep the tortoise centred in the part of the canvas the panel does not cover
     const { x, y: sy } = this.shift; if (x || sy) c.setViewOffset(this.w, this.h, x / 2, sy / 2, this.w, this.h); else if (c.view) c.clearViewOffset();
     // what stands in front of her becomes see-through
