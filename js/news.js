@@ -1,6 +1,11 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'clear-buttons', date: '2027-01-02', n: ['Più ordine sul telefono', 'A tidier screen on phones'], d: [
+    ['Sui telefoni con la tacca, i messaggi ora appaiono sotto i pulsanti in alto a destra.', 'On phones with a notch, messages now appear below the buttons at the top right.'],
+    ['Sul telefono, pioggia, neve e vento ora sono righe sotto i contatori.', 'On phones, rain, snow and wind are now lines under the counters.'],
+    ['Quando passa uno spirito, il suo pulsante prende il posto di Raccogli rugiada. Puoi sempre toccare la tartaruga.', 'When a spirit drifts by, its button takes the place of Gather dew. You can still tap the tortoise.'],
+  ] },
   { id: 'hatching', date: '2027-01-02', n: ['L\'uovo si schiude davvero', 'The egg really hatches'], d: [
     ['Il guscio si crepa a ogni colpo e poi si apre in pezzi. La piccola tartaruga sbuca dalla metà rimasta nel nido, si guarda intorno e salta fuori.', 'The shell cracks with each knock, then breaks into pieces. The little tortoise peeks out of the half left in the nest, looks around and leaps out.'],
   ] },

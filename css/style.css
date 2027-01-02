@@ -58,6 +58,7 @@ button[aria-disabled=true] { cursor: var(--cur-dry); }
 .coins { display: flex; gap: 18px; margin-top: 8px; }
 .coin b { font-weight: 700; }
 .sky { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 16px; } .sky[hidden] { display: none; } .sky svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .sky span { opacity: .85; }
+#boons { display: none; color: var(--dew); }
 #tools { display: flex; gap: 8px; }
 .round { width: 44px; height: 44px; border-radius: 50%; background: rgb(22 18 32 / .62); display: grid; place-items: center; }
 .round:hover { background: rgb(22 18 32 / .85); }
@@ -281,7 +282,7 @@ dialog a { color: var(--accent); }
   .where b { font-size: 17px; } .where span { font-size: 14px; }
   .road u { width: 9px; height: 9px; top: 7px; }
   #banner { top: 24%; } #banner h2 { font-size: 30px; } #banner p { font-size: 17px; margin-top: 4px; }
-  #toasts { top: 62px; right: 12px; width: 230px; }
+  #toasts { top: calc(62px + env(safe-area-inset-top)); right: 12px; } /* below the round buttons, which move down with the notch too */
   #panel { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
   #hint { order: 1; min-height: 44px; padding: 7px 16px; font-size: 16px; line-height: 1.2; }
   #body { order: 2; } #tabs { order: 3; border: 0; border-top: 1px solid var(--line); padding: 0 4px env(safe-area-inset-bottom); }
@@ -304,6 +305,18 @@ dialog a { color: var(--accent); }
 @media (max-height: 560px) and (orientation: landscape) {
   #panel { grid-template-rows: auto auto minmax(0, 1fr); } #hint { grid-area: 1 / 1 / 2 / -1; } #tabs { grid-area: 2 / 1; } #fold { grid-area: 2 / 2; border-bottom: 1px solid var(--line); min-height: 40px; } #body { grid-area: 3 / 1 / 4 / -1; }
   .folded #panel { grid-template-rows: auto; padding-bottom: env(safe-area-inset-bottom); } .folded #hint { display: none; }
+}
+/* little room over the scene: bonuses become lines under the counters, and a spirit takes the place of the button (a tap on the tortoise still gathers) */
+@media (max-width: 900px) and (orientation: portrait), (max-height: 560px) and (orientation: landscape) {
+  #buffs { display: none; } #boons { display: block; }
+  #tapzone:has(.spirit:not([hidden])) .gather { display: none; }
+  #toasts { width: clamp(170px, 100% - 206px, 230px); }
+}
+/* the smallest phones: weather, hour and bonuses share their lines */
+@media (max-width: 900px) and (max-height: 700px) and (orientation: portrait) {
+  #toasts { width: 230px; } #tools { margin-left: auto; }
+  #purse { position: absolute; left: 14px; right: 14px; display: flex; flex-wrap: wrap; column-gap: 12px; } .dew, .coins, #boons { width: 100%; } #boons { display: flex; gap: 12px; }
+  .sky { margin-top: 2px; white-space: nowrap; } .sky:not(#boons .sky) b { display: none; }
 }
 /* phones on their side, and strong browser zoom: the panel always keeps its place */
 @media (max-width: 1000px) and (orientation: landscape) { #app { grid-template-columns: minmax(0, 1fr) clamp(250px, 44%, 400px); } }
