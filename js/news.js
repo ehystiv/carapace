@@ -1,6 +1,10 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'secret-looks', date: '2027-01-02', n: ['Decorazioni a sorpresa', 'Decorations are a surprise'], d: [
+    ['Nel diario ora vedi solo le decorazioni che hai sbloccato. Le altre restano una sorpresa.', 'The diary now shows only the decorations you have unlocked. The others stay a surprise.'],
+    ['Le sblocchi come prima, con le imprese.', 'You unlock them as before, with feats.'],
+  ] },
   { id: 'one-answer', date: '2027-01-02', n: ['Il carattere si sceglie una volta sola', 'Choose a character only once'], d: [
     ['A volte il gioco perdeva la scelta del carattere e la chiedeva di nuovo. Ora basta una scelta.', 'Sometimes the game lost your choice of character and asked again. Now one choice is enough.'],
   ] },
