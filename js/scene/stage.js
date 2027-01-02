@@ -1,7 +1,8 @@
 // Puts everything on stage: tortoise, garden, keepers, spirit, camera and effects.
 import * as T from '../../vendor/three.min.js';
-import { MAT, seeUniform, wideUniform, glowUniform, windUniform, gustUniform, lowUniform, part, merge, ico, cone, ball, oct, cyl, dome, toon, hash } from './kit.js';
-import { GARDEN, millBlades, bellBody, keeper } from './models.js';
+import { MAT, seeUniform, wideUniform, glowUniform, windUniform, gustUniform, lowUniform, part, merge, ico, cone, oct, toon, hash } from './kit.js';
+import { mirror } from './mesh.js';
+import { GARDEN, millBlades, bellBody, keeper, extra, tinted } from './models.js';
 import { Tortoise, shellPoint, shellHeight, STEP } from './tortoise.js';
 import { openGround, share } from './paths.js';
 import { petBody, petWings, gait } from './pets.js';
@@ -15,14 +16,14 @@ const ROLE_COL = ['#5f9f6a', '#d98a3d', '#8a6bc2'], GUEST = '#4fb0c6';
 
 export class Stage {
   constructor(canvas, { low = false } = {}) {
-    this.canvas = canvas; this.low = low;
+    this.canvas = canvas; this.low = this.light = low;
     this.renderer = new T.WebGLRenderer({ canvas, antialias: !low, powerPreference: 'high-performance' });
     this.renderer.toneMapping = T.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = !low; this.renderer.shadowMap.type = T.PCFShadowMap;
     this.maxRatio = low ? 1 : Math.min(2, devicePixelRatio || 1); this.ratio = this.maxRatio; this.slow = 0; this.fast = 0;
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(38, 1, .5, 420);
-    this.world = new World(this.scene, 2048, low ? 100 : 150);
-    this.mates = new Mates(this.scene, low ? 1 : 3); this.pet = new Tortoise(); this.scene.add(this.pet.root); this.pet.onStep = (x, z, y) => { this.puff(x, z, y); this.onStep?.(); };
+    this.world = new World(this.scene, 2048, low ? 100 : 150); this.world.light = low;
+    this.mates = new Mates(this.scene, low ? 1 : 3); this.pet = new Tortoise(low); this.scene.add(this.pet.root); this.pet.onStep = (x, z, y) => { this.puff(x, z, y); this.onStep?.(); };
     this.garden = new T.Group(); this.pet.body.add(this.garden); this.items = GARDEN.map(() => []); this.blades = []; this.pops = [];
     this.keepers = []; this.stride = .3; this.t = 0; this.size = 1; this.dir = 1; this.swim = false; this.dip = 0; this.air = { clear: 0, mist: 0, breeze: 0, stars: 0, seeds: 0 };
     this.orbit = { a: .35, h: .17, d: 29, ta: .35, th: .17, td: 29, idle: 0 };
@@ -37,11 +38,11 @@ export class Stage {
       while (moved && list.length) this.uproot(list);
       while (list.length > want) this.uproot(list);
       while (list.length < want) {
-        const [r, deg] = spots[list.length], a = deg * D, m = new T.Mesh(GARDEN[i](), MAT), k = SCALE[i] * (i < 2 ? .85 + hash(list.length, i) * .35 : 1) * fit(i, bed, list.length);
+        const [r, deg] = spots[list.length], a = deg * D, m = new T.Mesh(GARDEN[i](this.light), MAT), k = SCALE[i] * (i < 2 ? .85 + hash(list.length, i) * .35 : 1) * fit(i, bed, list.length);
         m.position.copy(shellPoint(r, a)); m.position.y -= .06; m.rotation.y = facing(r, a) + (i < 2 && r ? list.length * 1.3 : 0);
         m.castShadow = true; m.receiveShadow = true; m.userData = { kind: i, k };
-        if (i === 5) { const b = new T.Mesh(millBlades(), MAT); b.position.set(0, 1.42, .68); b.castShadow = true; m.add(b); this.blades.push(b); }
-        if (i === 8) { const b = new T.Mesh(bellBody(), MAT); b.position.set(0, 1.76, 0); b.castShadow = true; m.add(b); this.bells.push(b); }
+        if (i === 5) { const b = new T.Mesh(millBlades(this.light), MAT); b.position.set(0, 1.42, .68); b.castShadow = true; m.add(b); this.blades.push(b); }
+        if (i === 8) { const b = new T.Mesh(bellBody(this.light), MAT); b.position.set(0, 1.76, 0); b.castShadow = true; m.add(b); this.bells.push(b); }
         m.userData.y = m.position.y; this.garden.add(m); list.push(m);
         if (animate) { m.scale.setScalar(.01); this.pops.push({ m, t: -list.length * .02, k, fall: 5 }); } else m.scale.setScalar(k);
       }
@@ -57,7 +58,7 @@ export class Stage {
     const list = [...(pet ? [4] : []), ...Array(Math.min(7, roles.gardener)).fill(0), ...Array(Math.min(7, roles.guide)).fill(1), ...Array(Math.min(7, roles.teller)).fill(2), ...Array(guests).fill(3)], key = list.join('') + (pet ?? '');
     const shape = this.beds + '|' + this.items.map(l => l.length); if (key === this.kkey && shape === this.kshape) return;
     if (key !== this.kkey) { this.keepers.forEach(k => this.garden.remove(k.m));
-      this.keepers = list.map((r, i) => { if (r === 4) { const m = this.animal(pet); m.userData.pet = true; this.garden.add(m); return { m, r, dir: 1, w: 2, gait: gait(pet), joy: 0 }; } const m = new T.Mesh(keeper(ROLE_COL[r] ?? GUEST, r), MAT); m.castShadow = true; m.scale.setScalar(1.25); this.garden.add(m); return { m, r, dir: i % 2 ? 1 : -1, w: hash(i, 3) * 9 }; }); }
+      this.keepers = list.map((r, i) => { if (r === 4) { const m = this.animal(pet); m.userData.pet = true; this.garden.add(m); return { m, r, dir: 1, w: 2, gait: gait(pet), joy: 0 }; } const m = new T.Mesh(keeper(ROLE_COL[r] ?? GUEST, r, this.light), MAT); m.castShadow = true; m.scale.setScalar(1.25); this.garden.add(m); return { m, r, dir: i % 2 ? 1 : -1, w: hash(i, 3) * 9 }; }); }
     if (shape !== this.kshape) this.ground = openGround(this.items.flat()); this.kkey = key; this.kshape = shape;
     share(this.ground, list).forEach((way, i) => { const k = this.keepers[i]; k.way = way; k.m.visible = !!way; if (way) { k.a = way.from + (way.to - way.from) * hash(i, 8); k.yaw = null; } });
   }
@@ -82,8 +83,8 @@ export class Stage {
   greet() { const k = this.keepers.find(x => x.gait); if (!k?.way) return; k.joy = 2; this.garden.updateWorldMatrix(true, true); this.splash(k.m.localToWorld(new T.Vector3(0, .5, 0)), 8, true); }
   // ---- effects ----
   makeFx() {
-    this.dropGeo = part(oct(.13), '#9ff3ff', { s: [1, 1.5, 1], glow: 1.4 }); this.puffGeo = part(ico(.35, 0), '#ffffff'); this.starGeo = part(oct(.15), '#ffd98a', { glow: 1.8 });
-    this.puffMat = new T.MeshStandardMaterial({ color: '#ccc', transparent: true, opacity: .5, flatShading: true, depthWrite: false });
+    this.dropGeo = part(ico(.12, 2), '#9ff3ff', { s: [1, 1.5, 1], glow: 1.4 }); this.puffGeo = part(ico(.35, 3), '#ffffff'); this.starGeo = part(oct(.15), '#ffd98a', { glow: 1.8 });
+    this.puffMat = new T.MeshStandardMaterial({ color: '#ccc', transparent: true, opacity: .5, depthWrite: false });
   }
   emit(geo, mat, pos, vel, life, { g = -9, grow = 0 } = {}) { if (this.fx.length > 90) return; const m = new T.Mesh(geo, mat); m.position.copy(pos); this.scene.add(m); this.fx.push({ m, v: vel, life, t: 0, g, grow }); }
   puff(x, z, y = 0) { const wx = x * this.dir * this.size, wz = z * this.dir * this.size, dustC = '#' + this.world.pal.g1.clone().lerp(World.white, .35).getHexString(); if (!this.swim) { const e = .9 * this.size, L = (a, b) => this.world.landAt(a, b); this.prints.add(wx, wz, this.dir, this.size, y * this.size, [(L(wx + e, wz) - L(wx - e, wz)) / e / 2, (L(wx, wz + e) - L(wx, wz - e)) / e / 2]); this.motes.ring(wx, .25, wz, this.low ? 5 : 11, { speed: 2.4 * this.size, up: 1, life: 1.3, size: .9 * this.size, grow: 1.6, color: dustC, alpha: .4, drag: 1 }); }
@@ -95,8 +96,8 @@ export class Stage {
   celebrate() { this.pet.happy = 2; for (let i = 0; i < 26; i++) this.splash(this.pet.root.localToWorld(shellPoint(.2 + Math.random() * .7, Math.random() * 6.28).add(new T.Vector3(0, .5, 0))), 1, true); }
   /** Fodder: a bundle of leaves flies to her mouth, and she chews. */
   feed() {
-    if (this.meal) return; this.leafGeo ??= merge(Array.from({ length: 9 }, (_, i) => part(cone(.16, .9, 4), i % 2 ? '#8fb562' : '#b9d070', { p: [Math.cos(i * .7) * .16, 0, Math.sin(i * .7) * .16], r: [Math.sin(i * .7) * .5, 0, -Math.cos(i * .7) * .5] })).concat(part(cyl(.2, .2, .14, 7), '#c99a62')));
-    const m = new T.Mesh(this.leafGeo, MAT); m.castShadow = true; this.scene.add(m); this.meal = { m, t: 0 };
+    if (this.meal) return;
+    const m = new T.Mesh(extra.fodder(), MAT); m.castShadow = true; this.scene.add(m); this.meal = { m, t: 0 };
   }
   /** Something leaves the shell for good: it arcs to the ground and stays there. */
   drop(kind, who = null) {
@@ -106,8 +107,7 @@ export class Stage {
   }
   /** What a friend left: stones with a flag, beside the road. */
   sign(color) {
-    const c = '#' + new T.Color(color).getHexString(), stone = (r, y, k) => part(ico(r, 0), k, { p: [0, y, 0], s: [1.15, .62, 1], jit: .06, seed: y * 10 + 1 });
-    const m = new T.Mesh(merge([stone(.75, .3, '#a39a94'), stone(.55, .95, '#8f8680'), stone(.36, 1.42, '#b3aaa2'), part(cyl(.05, .06, 2.6, 5), '#6b4f3a', { p: [.62, 1.3, 0] }), part(cone(.42, 1.1, 3), c, { p: [1.15, 2.25, 0], r: [0, 0, -Math.PI / 2], s: [1, 1, .16] }), part(oct(.16), '#ffd98a', { p: [.62, 2.7, 0], glow: 1.4 })]), MAT);
+    const m = new T.Mesh(merge([extra.cairn(), tinted(extra.banner(), color)]), MAT);
     const x = 10.5 * this.dir, z = 6.4; m.position.set(x, this.world.landAt(x, z) - .05, z); m.rotation.y = .25; m.scale.setScalar(1.15); m.castShadow = true; this.scene.add(m); this.splash(new T.Vector3(x, m.position.y + 2.4, z), 12, true); this.world.leave(m); this.pet.happy = 2;
   }
   /** Drops thrown wide, that wet the ground. */
@@ -192,10 +192,8 @@ export class Stage {
     const { a, y, s } = this.from, w = (p - .5) * 60 * s; c.visible = true; c.position.set(Math.sin(a) * 130 + Math.cos(a) * w, y - p * 13, Math.cos(a) * 130 - Math.sin(a) * w); c.rotation.set(0, a + (s > 0 ? 0 : Math.PI), -.21); c.material.opacity = Math.sin(p * Math.PI) * m;
   }
   makeSpirit() { // a small sky-whale made of light
-    const c = '#8fe9ff', a = [part(ico(.8, 2), c, { s: [1.7, .82, .95], glow: .75, shade: .05 }), part(ico(.7, 1), '#e4fdff', { p: [.15, -.2, 0], s: [1.6, .62, .85], glow: .8, shade: .05 }), part(cone(.42, 1.5, 7), c, { p: [-1.65, .08, 0], r: [0, 0, Math.PI / 2 - .12], s: [1, 1, .8], glow: .75 })];
-    for (const z of [-1, 1]) a.push(part(cone(.26, .95, 4), c, { p: [-2.45, .2, z * .38], r: [z * 1.15, 0, .9], s: [1, 1, .3], glow: .9 }), part(ball(.08, 6, 5), '#17304a', { p: [.95, .08, z * .56] }), part(ico(.05), '#fff3c4', { p: [.3, .52, z * .3], glow: 2 }), part(ico(.04), '#fff3c4', { p: [-.2, .55, z * .22], glow: 2 }), part(ico(.04), '#fff3c4', { p: [-.7, .5, z * .12], glow: 2 }));
-    this.spiritMat = toon({ transparent: true, opacity: .92 }); this.spirit = new T.Group(); this.spirit.add(new T.Mesh(merge(a), this.spiritMat));
-    this.fins = [-1, 1].map(z => { const g = new T.Group(); g.position.set(.3, -.15, z * .62); g.add(new T.Mesh(part(cone(.32, 1.4, 4), c, { p: [-.2, 0, z * .6], r: [z * Math.PI / 2, 0, 0], s: [1.2, 1, .25], glow: .85 }), this.spiritMat)); this.spirit.add(g); return g; });
+    this.spiritMat = toon({ transparent: true, opacity: .92 }); this.spirit = new T.Group(); this.spirit.add(new T.Mesh(extra.spirit(), this.spiritMat));
+    this.fins = [-1, 1].map(z => { const g = new T.Group(); g.position.set(.3, -.15, z * .62); g.add(new T.Mesh(z < 0 ? mirror(extra.fin().clone(), 2) : extra.fin(), this.spiritMat)); this.spirit.add(g); return g; });
     this.spirit.add(new T.PointLight('#8fe9ff', 25, 14, 1.8)); this.spirit.visible = false; this.scene.add(this.spirit); this.spiritT = -1;
   }
   showSpirit(life) { this.spiritT = 0; this.spiritLife = life; this.spirit.visible = true; this.spiritSide = Math.random() < .5 ? -1 : 1; }
@@ -255,9 +253,11 @@ export class Stage {
     // what stands in front of her becomes see-through
     c.updateMatrixWorld(); const m = seeUniform.value, v = this.seen ??= new T.Vector3(); v.set(this.dir * 1.8 * this.size, 5 * this.size, 0).add(this.pet.root.position).applyMatrix4(c.matrixWorldInverse); m.set(v.x, v.y, v.z, this.size); wideUniform.value = 5.5 + 4 * Math.abs(Math.cos(o.a));
   }
-  /** Lower the resolution when frames are slow, raise it again when there is room. */
+  /** From now on draw models with fewer triangles, in the garden and on the land that comes next. */
+  lighten() { this.light = this.world.light = true; this.items.forEach((l, i) => l.forEach(m => { m.geometry = GARDEN[i](true); })); this.blades.forEach(b => { b.geometry = millBlades(true); }); this.bells.forEach(b => { b.geometry = bellBody(true); }); this.keepers.forEach(k => { if (k.r !== 4) k.m.geometry = keeper(ROLE_COL[k.r] ?? GUEST, k.r, true); }); this.pet.lighten(); }
+  /** When frames are slow, first take the light models, then lower the resolution. Raise the resolution again when there is room. */
   adapt(ms) { if (ms > 30) { this.slow++; this.fast = 0; } else { this.slow = Math.max(0, this.slow - .5); if (ms < 18) this.fast++; }
-    if (this.slow > 50 && this.ratio > .7) { this.ratio = Math.max(.7, this.ratio * .8); this.slow = 0; this.resize(); } else if (this.fast > 1500 && this.ratio < this.maxRatio) { this.ratio = Math.min(this.maxRatio, this.ratio * 1.15); this.fast = 0; this.resize(); } }
+    if (this.slow > 50 && !this.light) { this.slow = 0; this.lighten(); } else if (this.slow > 50 && this.ratio > .7) { this.ratio = Math.max(.7, this.ratio * .8); this.slow = 0; this.resize(); } else if (this.fast > 1500 && this.ratio < this.maxRatio) { this.ratio = Math.min(this.maxRatio, this.ratio * 1.15); this.fast = 0; this.resize(); } }
   /** Draw each garden model once into small pictures, used as icons in the lists. With a list of ids, draw those pets instead. */
   icons(pets = null, size = 112) {
     const r = this.renderer, s = new T.Scene(), c = new T.PerspectiveCamera(28, 1, .1, 50), out = [], view = c;

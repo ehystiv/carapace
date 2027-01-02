@@ -1,6 +1,11 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
+  { id: 'new-models', date: '2027-01-02', n: ['Tutto il mondo ha forme nuove', 'The whole world has new shapes'], d: [
+    ['Tartaruga, custodi, pet, decorazioni, giardino e paesaggi sono più lisci e più ricchi di dettagli.', 'Tortoise, keepers, pets, decorations, garden and lands are smoother and richer in detail.'],
+    ['Ora i custodi hanno un volto, e il terreno e l\'acqua non hanno più spigoli.', 'The keepers now have a face, and land and water have lost their edges.'],
+    ['Se il dispositivo rallenta, il gioco passa da solo a modelli più leggeri.', 'If your device slows down, the game switches to lighter models by itself.'],
+  ] },
   { id: 'place-names', date: '2027-01-02', n: ['I luoghi hanno il loro articolo', 'Tidier names of places'], d: [
     ['I nomi dei luoghi ora hanno l\'articolo giusto: la Palude degli Specchi, i Campi di Vetro, il Passo delle Nevi.', 'In Italian, the names of places now have their article. In English, only a few sentences change.'],
   ] },

@@ -1,6 +1,7 @@
 // Everything small that moves: motes of light and dust, birds, footprints, the egg.
 import * as T from '../../vendor/three.min.js';
-import { part, merge, MAT, ico, box, cyl, cone, ball, rng } from './kit.js';
+import { part, merge, MAT, ico, box, cone, rng } from './kit.js';
+import { extra } from './models.js';
 
 /** Soft round particles with their own size, colour and fade. One draw call for all of them. */
 export class Motes {
@@ -83,11 +84,8 @@ export class Prints {
 /** The egg: rocks, cracks, bursts. `update` returns true on the frame it opens. */
 export class Egg {
   constructor(scene) {
-    const R = rng(4), a = [part(ball(1, 12, 10), '#f1e4c8', { p: [0, 1.25, 0], s: [1, 1.28, 1], jit: .015, shade: .05 })];
-    for (let i = 0; i < 15; i++) { const t = R() * 6.28, y = R() * 1.7 - .8, r = Math.sqrt(1 - y * y / 1.05) || .3; a.push(part(ico(.11 + R() * .1), i % 2 ? '#8fae63' : '#c39a68', { p: [Math.cos(t) * r * .97, 1.25 + y * 1.24, Math.sin(t) * r * .97], s: [1, 1, 1] })); }
-    this.root = new T.Group(); this.egg = new T.Mesh(merge(a), MAT); this.egg.castShadow = true; this.root.add(this.egg);
-    const nest = []; for (let i = 0; i < 26; i++) { const t = i * .7; nest.push(part(cyl(.05, .06, 1.5, 4), i % 3 ? '#8a6a45' : '#7ba65c', { p: [Math.cos(t) * 1.15, .12 + (i % 4) * .09, Math.sin(t) * 1.15], r: [Math.PI / 2, 0, t + (i % 2 ? .3 : -.3)] })); }
-    this.root.add(new T.Mesh(merge(nest), MAT)); this.light = new T.PointLight('#ffd48a', 0, 14, 1.6); this.light.position.y = 1.4; this.root.add(this.light);
+    this.root = new T.Group(); this.egg = new T.Mesh(extra.egg(), MAT); this.egg.castShadow = true; this.root.add(this.egg);
+    this.root.add(new T.Mesh(extra.nest(), MAT)); this.light = new T.PointLight('#ffd48a', 0, 14, 1.6); this.light.position.y = 1.4; this.root.add(this.light);
     this.cracks = [0, 1, 2, 3, 4, 5].map(i => { const t = -.5 + i * .33, m = new T.Mesh(part(box(.05, .42, .03), '#ffdf9c', { glow: 2.2 }), MAT); m.position.set(Math.sin(t) * 1.01, 1.45 + (i % 2) * .22, Math.cos(t) * 1.01); m.rotation.set(0, t, i % 2 ? .75 : -.75); m.visible = false; this.egg.add(m); return m; });
     this.shards = Array.from({ length: 12 }, (_, i) => { const m = new T.Mesh(part(cone(.42, .12, 3), i % 3 ? '#f1e4c8' : '#8fae63'), MAT); m.visible = false; this.root.add(m); return { m, v: new T.Vector3(), w: 0 }; });
     this.root.visible = false; scene.add(this.root);
@@ -123,7 +121,7 @@ export class Rain {
     this.rings = new T.InstancedMesh(ring, new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }), rings); this.rings.frustumCulled = false; this.rings.renderOrder = 2;
     this.spots = Array.from({ length: rings }, () => ({ t: 9, x: 0, y: 0, z: 0, k: 1 })); this.next = 0; this.m = new T.Matrix4(); this.c = new T.Color();
     this.clouds = new T.Group(); const R = rng(12), dark = ['#8d8fae', '#9b9cba', '#7f82a3'];
-    for (let i = 0; i < 16; i++) { const parts = []; for (let k = 0; k < 6; k++) parts.push(part(ico(1.5 + R() * 1.5, 1), dark[k % 3], { p: [(k - 2.5) * 1.9, R() * 1.1, R() * 2 - 1], s: [1.25, .62, 1], jit: .02, top: '#c6c4d8' })); const m = new T.Mesh(merge(parts), MAT); const a = (i + R() * .5) / 16 * 6.283, far = 1 + (i % 2) * .4 + R() * .15; m.userData = { x: Math.cos(a) * 21 * far, y: 16.5 + R() * 2.6, z: Math.sin(a) * 15 * far, w: R() * 6, k: .8 + R() * .5, s: 1 }; m.rotation.y = Math.PI / 2 - Math.atan2(Math.sin(a) / 15, Math.cos(a) / 21); this.clouds.add(m); }
+    for (let i = 0; i < 16; i++) { const parts = []; for (let k = 0; k < 6; k++) parts.push(part(ico(1.5 + R() * 1.5, 4), dark[k % 3], { p: [(k - 2.5) * 1.9, R() * 1.1, R() * 2 - 1], s: [1.25, .62, 1], top: '#c6c4d8' })); const m = new T.Mesh(merge(parts), MAT); const a = (i + R() * .5) / 16 * 6.283, far = 1 + (i % 2) * .4 + R() * .15; m.userData = { x: Math.cos(a) * 21 * far, y: 16.5 + R() * 2.6, z: Math.sin(a) * 15 * far, w: R() * 6, k: .8 + R() * .5, s: 1 }; m.rotation.y = Math.PI / 2 - Math.atan2(Math.sin(a) / 15, Math.cos(a) / 21); this.clouds.add(m); }
     this.root = new T.Group(); this.root.add(this.drops, this.rings, this.clouds); this.root.visible = false; scene.add(this.root);
   }
   /** `land(x, z)` gives the height where a drop lands; `eye` is the camera: clouds close all around, but open up between her and who is looking. */

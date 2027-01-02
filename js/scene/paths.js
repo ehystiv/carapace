@@ -2,6 +2,7 @@
 import * as T from '../../vendor/three.min.js';
 import { shellPoint, PEBBLES } from './tortoise.js';
 import { hash } from './kit.js';
+import { GARDEN, millBlades } from './models.js';
 
 /** Room a keeper takes around itself, with tool and sway, and up to its hat. */
 export const ROOM = .36, TALL = 1;
@@ -30,8 +31,8 @@ const corners = (g, m) => { const p = g.attributes.position, ix = g.index, out =
 /** Free points of every ring, given the things that grow on the shell. */
 export function openGround(things) {
   const walls = [[], [], []], add = tris => FLOOR.forEach((y, l) => { const o = outline(tris, y + .02, y + TALL); if (o) walls[l].push(o); });
-  for (const m of things) { const at = new T.Matrix4().compose(m.position, new T.Quaternion().setFromEuler(new T.Euler(0, m.rotation.y, 0)), new T.Vector3().setScalar(m.userData.k)); add(corners(m.geometry, at)); // full size, even while it still grows
-    if (m.userData.kind === 5) for (const b of m.children) add([0, 1, 2, 3, 4, 5].flatMap(i => corners(b.geometry, new T.Matrix4().makeRotationZ(i * Math.PI / 12).setPosition(b.position).premultiply(at)))); } // sails, all the way round
+  for (const m of things) { const at = new T.Matrix4().compose(m.position, new T.Quaternion().setFromEuler(new T.Euler(0, m.rotation.y, 0)), new T.Vector3().setScalar(m.userData.k)); add(corners(GARDEN[m.userData.kind](true), at)); // full size, even while it still grows
+    if (m.userData.kind === 5) for (const b of m.children) add([0, 1, 2, 3, 4, 5].flatMap(i => corners(millBlades(true), new T.Matrix4().makeRotationZ(i * Math.PI / 12).setPosition(b.position).premultiply(at)))); } // sails, all the way round
   for (const s of PEBBLES) { const p = shellPoint(s.r, s.a), h = Array.from({ length: 6 }, (_, i) => [p.x + Math.cos(i * Math.PI / 3) * s.size, p.z + Math.sin(i * Math.PI / 3) * s.size]); FLOOR.forEach((y, l) => { if (p.y + s.size > y && p.y - s.size < y + TALL) walls[l].push({ h, x: p.x, z: p.z, r: s.size }); }); }
   return RINGS.flatMap((rings, level) => rings.map(ring => { const at = Array.from({ length: N }, (_, i) => shellPoint(ring, i * STEP)); return { level, ring, at, free: at.map(p => !walls[level].some(w => near(w, p.x, p.z))) }; }));
 }

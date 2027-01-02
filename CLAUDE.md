@@ -53,7 +53,20 @@ node tools/pack.mjs in /tmp/deep.json      # write js/deep-text.js again
 
 **`js/main.js` wires the parts together**: the frame loop, dialogs, saving, and the callbacks given to `Cloud`, `Copies`, `Band` and `Caravan`. `js/ui.js` builds a page again only when its `sig_<tab>` signature changes; other values update through `page.live`. If a new piece of state changes the structure of a page, add it to that signature. In the console, `carapace.game`, `carapace.engine` and `carapace.stage` are available.
 
-**The scene (`js/scene/`) only draws the state.** `main.js` imports it dynamically, and the game continues without it when WebGL fails, so `stage` can be null. All models come from code: `kit.js` has the primitives and materials, `models.js` the things on the shell, `stage.js` places them and `paths.js` finds free ground for the keepers. `tests/garden.test.mjs` checks with real geometry that big things do not touch and that keepers walk around them. Run it after any change to a model, size or position.
+**The scene (`js/scene/`) only draws the state.** `main.js` imports it dynamically, and the game continues without it when WebGL fails, so `stage` can be null. `kit.js` has the primitives and materials, `models.js` the things on the shell, `stage.js` places them and `paths.js` finds free ground for the keepers. `tests/garden.test.mjs` checks with real geometry that big things do not touch and that keepers walk around them. Run it after any change to a model, size or position.
+
+**The models come from Blender.** In `tools/blender/`, `garden.py`, `lands.py`, `body.py` (tortoise and keepers), `gear.py` (decorations), `pets.py` and `extras.py` (spirit, egg, food) build them. `kit.py` has the shapes, `make.py` writes one `js/scene/<set>-mesh.js` for each set, and `js/scene/mesh.js` reads those. Never edit the mesh files by hand. Players download them (about 1.9 MB compressed), so look at their size after a change.
+
+```sh
+python3 -m venv /tmp/blender && /tmp/blender/bin/pip install bpy==5.3.1   # needs Python 3.13
+/tmp/blender/bin/python tools/blender/make.py --only tree,moss           # some models; without --only, all of them
+/tmp/blender/bin/python tools/blender/make.py --save /tmp/carapace.blend  # also a file to open in Blender
+/tmp/blender/bin/python tools/blender/make.py --from /tmp/carapace.blend  # export a file changed by hand; the next run of the scripts overwrites it
+```
+
+Each model has a full version and a light one (`name~`), except pets and extras. The light one is for things far away, for measures on the shell and for slow devices: `Stage.adapt` switches to it before it lowers the resolution. The ground itself comes from `landGeometry` in `world.js`, and `landAt` reads its height from the same points, because feet need it exact. The pieces of the tortoise have their origin at the joint where they turn, and `tortoise.js` joins and moves them. `height` in `body.py` must match `shellHeight` in `tortoise.js`. The colours of `scutes` are weights, and white or grey pieces (`robe`, `flag`, `bulb`, `pane`) get their colour in the game (`tinted`). Names must be unique across all the files.
+
+Colour, glow (below 0: gloss), wind and shade between parts are stored in the points of the model, so there are no textures.
 
 ### Saves
 
