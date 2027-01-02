@@ -3,13 +3,14 @@ import { BALANCE as B, REGIONS, RELICS, ACHIEVEMENTS, SKIES, DECOR, PETS } from 
 import * as E from './engine.js';
 import * as store from './store.js';
 import { t, sub, pick, fmt, dur, setLang, getLang, deep } from './text.js';
-import { turning, turned, beginTurn, owed, pour, DEEP_BALANCE } from './deep.js';
+import { turning, turned, beginTurn, owed, pour, alive, LANDS, DEEP_BALANCE } from './deep.js';
 import { UI, $, petName, fxText, skyText, phaseText, petText, traitHtml } from './ui.js';
 import { NEWS, latest, unread } from './news.js';
 import { Audio } from './audio.js';
 import { Cloud } from './cloud.js';
 import { Copies } from './copies.js';
 import { Band, ACTIVE, cleanCode, weekOf, trip, nearby, placed } from './friends.js';
+import { Commons } from './commons.js';
 import { lookOf } from './look.js';
 import { Caravan, tint, shellOf } from './caravan.js';
 
@@ -199,7 +200,7 @@ function news() {
   const day = x => new Date(x).toLocaleDateString(getLang() ? 'en' : 'it', { dateStyle: 'long', timeZone: 'UTC' });
   newsRead(); return ui.dialog(`${ui.top(t('news'))}${NEWS.map(x => `<section class="group"><h3>${pick(x.n)}</h3><time datetime="${x.date}">${day(x.date)}</time>${x.d.map(p => `<p>${pick(p)}</p>`).join('')}</section>`).join('')}`, 'menu news');
 }
-function swap(s) { queue = []; homePending = 0; seaPending = false; game.state = s; game.spiritHere = false; stage?.hideSpirit(false); comeBack(catchUp(s, Date.now())); ui.tab = 'garden'; ui.show('garden'); ui.refresh(true); band.wake(); save(); }
+function swap(s) { queue = []; homePending = 0; seaPending = false; game.state = s; game.spiritHere = false; stage?.hideSpirit(false); comeBack(catchUp(s, Date.now())); ui.tab = 'garden'; ui.show('garden'); ui.refresh(true); band.wake(); commons.wake(); save(); }
 
 // ---- online save -----------------------------------------------------------
 const cloud = new Cloud({
@@ -214,8 +215,8 @@ const cloud = new Cloud({
     if (!still()) return false;
     ui.untoast(t('away')); swap(E.deserialize(x)); ui.toast(t('online'), t(keep ? 'onForked' : 'onTaken')); if (keep) copies.sync(); return true;
   },
-  gone() { ui.toast(t('online'), t('onGone')); online(); }, changed() { online(); if (who !== cloud.user?.uid) { who = cloud.user?.uid; copies.reset(); band.reset(); if (!who) company(0); } if (cloud.linked && band.status === 'wait' && !band.running && band.clock === Infinity) band.refresh(); caravan.changed(); },
-  async leaving() { await band.close(); await copies.erase(); },
+  gone() { ui.toast(t('online'), t('onGone')); online(); }, changed() { online(); if (who !== cloud.user?.uid) { who = cloud.user?.uid; copies.reset(); band.reset(); commons.reset(); if (!who) company(0); } if (cloud.linked && band.status === 'wait' && !band.running && band.clock === Infinity) band.refresh(); caravan.changed(); },
+  async leaving() { await commons.close(); await band.close(); await copies.erase(); },
 });
 const copies = new Copies(cloud, () => spare());
 // ---- the caravan -------------------------------------------------------------
@@ -247,6 +248,26 @@ const caravan = new Caravan({
   gift(x) { cloud.touch(); const s = game.state; let text; if (x.kind === 'helper' && !turning(s)) { E.welcome(s, x.name); dress(); audio.play('find'); save(); return t('guestIn', x.name); } if (turning(s)) text = deep(['gift'], fmt(pour(s, DEEP_BALANCE.spiritSeconds, on))); else { const r = E.openGift(s, x.kind); text = t({ rain: E.snowing(s) ? 'gSnow' : 'gRain', wind: 'gWind', story: 'giftStory' }[r.k], r.k === 'story' ? fmt(r.v) : dur(r.v)); } audio.play('spirit'); save(); return text; },
 });
 if (cloud.on) game.caravan = caravan;
+// ---- what all players do together (hidden part) ------------------------------
+const commons = new Commons(band, { state: () => game.state, heard: worldNews, changed: () => ui.refresh() });
+if (cloud.on) game.world = { commons, signIn, async pour(b) { const n = await commons.pour(); if (!n) { audio.play('no'); return; } if (b.isConnected) ui.flash(b); cloud.touch(); stage?.rain(); audio.play('song'); save(); cloud.push(); ui.refresh(); } };
+/** Hear the newest count, and tell what it brought: lands, rewards, and the end of it all. */
+function worldNews(change) {
+  const s = game.state, open = () => DECOR.flatMap(k => k.items.filter(x => x.w != null && E.decorOpen(s, x))), had = open(), w = s.world; change(s);
+  const now = alive(w.total), n = now - w.lands; w.lands = Math.max(w.lands, now);
+  if (n === 1 && now < LANDS.length) { ui.banner(deep(['world', 'lands', now - 1, 'h']), deep(['world', 'lands', now - 1, 'd'])); audio.play('big'); stage?.celebrate(); }
+  else if (n > 0 && now < LANDS.length) ui.toast(deep(['world', 'title']), deep(['world', 'many'], now));
+  else if (n > 0) queue.push(rainfall);
+  for (const x of open().filter(x => !had.includes(x))) ui.toast(t('deco'), t('decoNew', pick(x.n)));
+  save();
+}
+async function rainfall() {
+  const w = game.state.world; document.body.classList.add('intro'); look(true); audio.play('big'); stage?.celebrate(); const drops = setInterval(() => stage?.rain(), 700);
+  await ui.dialog(`<h2>${deep(['world', 'endT'])}</h2><div class="tale">${deep(['world', 'end']).map(x => `<p>${x}</p>`).join('')}</div><p>${deep(['world', 'endD'], ...[w.total, w.given].map(x => x.toLocaleString(getLang() ? 'en' : 'it')))}</p><div class="actions"><button class="buy" data-v="go">${deep(['world', 'endGo'])}</button></div>`, 'scene');
+  clearInterval(drops); document.body.classList.remove('intro');
+}
+/** Who came home before there was a world hears of it once. */
+function worldHello() { const s = game.state; if (!turned(s) || s.seen.world || !game.world || homePending || document.body.classList.contains('intro')) return; s.seen.world = 1; ui.toast(deep(['world', 'title']), deep(['world', 'hello'])); }
 /** Resolves when the online save is in step. */
 async function settled() { while (!cloud.linked && !['error', 'newer', 'off'].includes(cloud.status) || cloud.busy) await wait(200); await calm(); }
 /** An invitation link: remember the code, clean the address, and ask when the game is ready. */
@@ -316,9 +337,9 @@ function loop(now) {
   stage?.frame(dt, { pace: Math.min(1, Math.log10(1 + d.speed * 3600 / 27) / 2) * (d.buffSpeed > 1 ? 1.3 : 1), resting: s.sea && !awake, rain: started && !fading && d.buffDew > 1, snow: E.snowing(s), wind: started && !fading && d.buffSpeed > 1, sky: turning(s) ? null : SKIES[s.sky]?.id, dark: E.darkness(Date.now()) }); if (document.visibilityState === 'visible' && ms < 500) stage?.adapt(ms);
   ui.count();
   if ((uiClock += dt) > .2) { uiClock = 0; ui.refresh(); }
-  if ((dressClock += dt) > 1) { dressClock = 0; dress(); mates(); if (started && !fading) lookAround(); }
+  if ((dressClock += dt) > 1) { dressClock = 0; dress(); mates(); if (started && !fading) { lookAround(); worldHello(); } }
   if (started && (saveClock += dt) > 10) { saveClock = 0; lonely(); save(); }
-  if (started && !fading) { cloud.tick(dt); copies.tick(dt); band.tick(dt); }
+  if (started && !fading) { cloud.tick(dt); copies.tick(dt); band.tick(dt); commons.tick(dt); }
 }
 
 // ---- the installed app -----------------------------------------------------
@@ -340,7 +361,7 @@ function offerApp() {
   o.hidden = false; o.innerHTML = `<h3>${t('app')}</h3><p class="note">${t('appD')}</p>` + (ask ? `<button class="buy">${t('appDo')}</button>` : ['appIos', 'appIos2', 'appIos3'].map(k => `<p>${t(k)}</p>`).join(''));
   if (ask) o.querySelector('button').onclick = async () => { save(); ask.prompt(); const r = await ask.userChoice; window.installer = null; if (r.outcome === 'accepted') o.hidden = true; else o.querySelector('button').disabled = true; };
 }
-document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (!h && renewed && started && !frozen && !fading && !$('#dialog').open) { save(); return location.reload(); } if (h && started) { save(); if (!frozen) cloud.hide(); } else if (started && !frozen) { cloud.show(game.state.last); band.wake(); } audio.sleep(h); });
+document.addEventListener('visibilitychange', () => { const h = document.visibilityState === 'hidden'; if (!h && renewed && started && !frozen && !fading && !$('#dialog').open) { save(); return location.reload(); } if (h && started) { save(); if (!frozen) cloud.hide(); } else if (started && !frozen) { cloud.show(game.state.last); band.wake(); commons.wake(); } audio.sleep(h); });
 // Another window may be the next place to play: let it find what was done here.
 addEventListener('blur', () => { if (started && !frozen && cloud.touched) { save(); cloud.hide(); } });
 addEventListener('pagehide', () => { if (started) save(); });

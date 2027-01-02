@@ -122,6 +122,15 @@ def garland():
     leafy(m, lambda t: (at(t)[0], (at(t)[1] + Vector((.7 * math.sin(t * 90), 0, 0))).normalized(), at(t)[2]), 76, .19, 5); C = ['#e79ab3', '#fff6e6', '#f2a35a', '#f2c14e']
     for i in range(15): p, o, _ = at(i / 15); k = .05 if i % 2 else -.04; bloom(m, p + Vector((k + .05, 0, 0)) + o * .07, o + Vector((.75, 0, 0)), .24 if i % 2 else .19, C[i % 4], i, 5 + i % 3, heart='#ffd76a' if i % 4 != 3 else '#b0693a')
     return m
+def beads():
+    """Drops of water on a cord."""
+    m = M('beads'); at = around(.93); rim = lambda a, r: (.05 + .05 * math.cos(a), math.cos(a) * r, math.sin(a) * r)
+    m.add(tube([rim(i / 40 * TAU, .95) for i in range(41)], .03, 6, 1), '#d8c9a4')
+    for i in range(17):
+        a = math.pi + (i - 8) / 8 * 2.35; big = 1 - abs(i - 8) / 11; r = .07 + .07 * big; p = rim(a, 1.0)
+        drop = lathe([(0, -r * 1.05), (r * .62, -r * .85), (r, -r * .1), (r * .72, r * .7), (r * .25, r * 1.5), (0, r * 1.95)], 14 if kit.FULL else 9, 2)
+        m.add(drop, '#7fd0f2' if i % 2 else '#4fa6de', top='#d8f4ff', p=(p[0] + .02, p[1] - r * .9, p[2] * 1.03), shine=.95, tint=.02, smooth=85)
+    return m
 def chime():
     m = M('chime'); m.add(place(ring(.92, .085, 56, 10), r=(0, 0, TAU / 4), s=(1.0, 1, 1)), '#7a4632', paint=lambda p, n: '#d9b070' if abs(math.hypot(p[1], p[2]) - .92) < .09 and abs(abs(p[0]) - .066) < .014 and (math.atan2(p[2], p[1]) * 16) % 1 < .55 else None)
     for a in (.5, 1.1, 1.7, 2.3): 
@@ -130,6 +139,23 @@ def chime():
     m.add(lathe([(0, .22), (.09, .21), (.17, .13), (.2, .0), (.235, -.13), (.33, -.24), (.365, -.29), (.345, -.31), (.26, -.25), (.19, -.1), (0, .1)], 36, 3), '#e2ab45', p=(0, -1.3, 0), smooth=75, **GOLD)
     for y, r in ((-1.27, .212), (-1.45, .262)): m.add(ring(r, .014, 32, 5), '#f4cf7c', p=(0, y, 0), **GOLD)
     m.add(tube([(0, -1.2, 0), (0, -1.55, 0)], .018, 6, 1), '#7a4632'); m.add(ball(.085, 2), '#8a5238', p=(0, -1.59, 0), shine=.5); return m
+
+def lily():
+    """A water lily on its leaf."""
+    m = M('lily'); seg = 40 if kit.FULL else 24; R = (.02, .4, .75, 1.0); rows = []
+    for i in range(seg + 1): # a round leaf with a notch, a little cupped
+        a = .16 + i / seg * (TAU - .32); up = [(math.cos(a) * r, .09 * r * r + .03 * r * math.sin(a * 4 + 1), math.sin(a) * r) for r in R]; rows.append(up + [(x, y - .04, z) for x, y, z in reversed(up)])
+    m.add(skin(rows), '#4f8f5f', top='#7fb96e', paint=lambda p, n: '#a8d48a' if abs((math.atan2(p[2], p[0]) * 11 / TAU) % 1 - .5) < .05 and n[1] > 0 else None, smooth=70)
+    bloom(m, (0, .1, 0), (0, 1, 0), .74, '#f3a9c4', 0, 9, glow=.35, core=.2); bloom(m, (0, .18, 0), (0, 1, 0), .55, '#fbd3df', .3, 8, glow=.35, core=.24); bloom(m, (0, .27, 0), (0, 1, 0), .36, '#fff3f2', .1, 7, glow=.4, core=.34)
+    m.add(ball(.05, 2), '#dff6ff', p=(.72, .1, .42), s=(1, .7, 1), shine=1, tint=0); m.add(ball(.035, 2), '#dff6ff', p=(.2, .07, -.86), s=(1, .7, 1), shine=1, tint=0); return m
+def rainbow():
+    """An arch along the head, a little turned, so that it shows from the side and from the front. A small cloud at each foot."""
+    m = M('rainbow'); n = 26 if kit.FULL else 16; C, S = math.cos(.5) * .86, math.sin(.5) * .86; P = lambda u, y, v=0: (u * C - v * S, y, u * S + v * C)
+    for k, c in enumerate(('#e8604f', '#f59a4a', '#f7d558', '#86cc6a', '#5fb6e6', '#9a86e0')):
+        r = 1.06 - k * .075; m.add(tube([P(math.cos(i / n * math.pi) * r, .1 + math.sin(i / n * math.pi) * r) for i in range(n + 1)], .041, 6, 1), c, glow=.35, tint=0, smooth=85)
+    for s in (-1, 1):
+        for x, y, z, r in ((0, .08, .86, .2), (.16, .04, .74, .14), (-.15, .05, .98, .15), (.05, .04, 1.05, .15), (-.1, .03, .7, .13)): m.add(ball(r, 2), '#f7f4ff', low='#c8cdec', p=P(s * z, y, x), tint=.02, smooth=85)
+    return m
 
 
 def holder():
@@ -141,4 +167,4 @@ def holder():
 def pane(): return M('pane').add(lathe([(.155, -.905), (.182, -.84), (.19, -.72), (.182, -.6), (.155, -.535)], 18, 2), '#ffffff', glow=1.1, paint=lambda p, n: '#d6d6d6' if abs(p[1] + .72) > .15 else None, tint=0, smooth=85)
 
 
-GEAR = [pole, rope, flag, bulb, cap, hat, wreath, sprout, crown, scarf, garland, chime, holder, pane]
+GEAR = [pole, rope, flag, bulb, cap, hat, wreath, sprout, crown, scarf, garland, chime, beads, lily, rainbow, holder, pane]

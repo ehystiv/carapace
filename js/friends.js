@@ -52,7 +52,7 @@ export class Band {
     return fetch(`${root}/v1/${this.docs}${path}`, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), cache: 'no-store', headers: { authorization: 'Bearer ' + token, ...(body && { 'content-type': 'application/json' }) } });
   }
   get docs() { return `projects/${config.projectId}/databases/(default)/documents`; }
-  async commit(...writes) { const r = await this.call(':commit', { writes }); if (r.ok) { const t = Date.parse((await r.json()).commitTime); if (t) this.skew = t - Date.now(); } return r; }
+  async commit(...writes) { const r = await this.call(':commit', { writes }); if (r.ok) { const t = Date.parse((await r.clone().json()).commitTime); if (t) this.skew = t - Date.now(); } return r; }
   set(path, data, { mask, when } = {}) { return { update: { name: `${this.docs}/${path}`, fields: toFields(data) }, ...(mask && { updateMask: { fieldPaths: mask } }), ...(when && { currentDocument: when }) }; }
   drop(path, when) { return { delete: `${this.docs}/${path}`, ...(when && { currentDocument: when }) }; }
   static need(r, what) { if (!r.ok) throw Object.assign(new Error(`${what} ${r.status}`), { status: r.status }); return r; }

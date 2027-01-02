@@ -68,5 +68,29 @@ service cloud.firestore {
       allow delete: if request.auth != null && (me() == uid || resource == null || resource.data.from == me());
       allow create, update: if request.auth != null && valid(request.resource.data);
     }
+
+    // ---- a number that all players share ----
+    // `shares/{uid}`: what one player gave in all (`n`), and how much of it on the last day (`day`, `d`). `world/total`: the sum.
+    // Both change in one commit, by the same amount: at most 16 a day for each player.
+    function share() { return /databases/$(database)/documents/shares/$(request.auth.uid); }
+    function total() { return /databases/$(database)/documents/world/total; }
+    match /shares/{uid} {
+      function mine() { return request.auth != null && request.auth.uid == uid; }
+      function today() { return int(request.time.toMillis() / 86400000); }
+      function valid(d) { return d.keys().hasOnly(['n', 'day', 'd']) && d.n is int && d.d is int && d.day == today() && d.d <= 16; }
+      function adds(x) { return x >= 1 && getAfter(total()).data.n == (exists(total()) ? get(total()).data.n : 0) + x; }
+      allow get: if mine();
+      allow create: if mine() && valid(request.resource.data) && request.resource.data.d == request.resource.data.n && adds(request.resource.data.n);
+      allow update: if mine() && valid(request.resource.data) && adds(request.resource.data.n - resource.data.n)
+        && request.resource.data.d == request.resource.data.n - resource.data.n + (resource.data.day == today() ? resource.data.d : 0);
+      allow delete: if mine() && resource.data.day < today(); // not on the same day, or the limit could start again
+    }
+    match /world/total {
+      function adds(x) { return x >= 1 && getAfter(share()).data.n == (exists(share()) ? get(share()).data.n : 0) + x; }
+      function valid(d) { return d.keys().hasOnly(['n']) && d.n is int; }
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && valid(request.resource.data) && adds(request.resource.data.n);
+      allow update: if request.auth != null && valid(request.resource.data) && adds(request.resource.data.n - resource.data.n);
+    }
   }
 }
