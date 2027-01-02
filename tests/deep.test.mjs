@@ -51,3 +51,10 @@ test('hidden part: ends clean, then life goes on', () => {
   const c = E.deserialize(JSON.stringify(s), 1e12); assert.ok(D.turned(c) && c.sea);
   assert.ok(E.hatch(s) > 0); assert.equal(s.pearls, 1); assert.ok(D.turned(s)); E.tap(s); E.tick(s, 100); assert.ok(s.dist > 0 && !s.sea);
 });
+test('hidden part: the numbers shown to the player are true', () => {
+  const s = ready(); D.beginTurn(s, 13); assert.equal(D.boost(s), 1); assert.equal(D.share(s), 12);
+  const wait = q => (1 - q.turn.p) / D.flow(q);
+  for (const act of [[D.plant, 2], [D.plant, 0], [D.settle]]) { const [f, i] = act, told = D.saves(s, i), before = wait(s), q = D.flow(s), b = D.boost(s); assert.ok(f(s, i)); assert.ok(Math.abs(before - wait(s) - told) < 1e-6 && told > 0); assert.ok(Math.abs(D.boost(s) / b - D.flow(s) / q) < 1e-9); }
+  assert.equal(D.share(s), 12); E.tick(s, wait(s) + 1); assert.equal(s.turn.r, 6); assert.equal(D.boost(s), 1); assert.equal(D.share(s), 14);
+  s.turn.lots = s.turn.lots.map(() => 0); assert.equal(D.share(s), 0);
+});

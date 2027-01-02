@@ -30,11 +30,20 @@ function place(s) { // keeps the ordinary state in step, so scene, sound and map
   s.roles = { gardener: Math.ceil(T.crew / 3), guide: Math.floor(T.crew / 3), teller: T.crew - Math.ceil(T.crew / 3) - Math.floor(T.crew / 3) };
 }
 /** Fraction of the current region that comes back each second. */
-export function flow(s) {
-  const T = s.turn; let e = 0;
+export function flow(s, T = s.turn) {
+  let e = 0;
   T.here.forEach((n, i) => { if (n) e += Math.pow(n, D.pow) * (LOVES[T.r].includes(i) ? D.love : 1); });
   return (1 + e * D.lot) * (1 + D.healed * (START - T.r)) * (1 + D.keeper * T.stay) / (D.hours * 3600);
 }
+/** How many times faster this region is, thanks to what was left here. */
+export const boost = s => flow(s) / flow(s, { ...s.turn, here: [], stay: 0 });
+/** Seconds of waiting that one more handful of kind `i` takes off this region; without `i`, one more keeper. */
+export function saves(s, i) {
+  const T = s.turn, more = i == null ? { ...T, stay: T.stay + 1 } : { ...T, here: T.here.map((n, k) => n + (k === i)) };
+  return (1 - T.p) * (1 / flow(s) - 1 / flow(s, more));
+}
+/** Handfuls for this region if all that are left, with those already here, were split evenly over the road. */
+export const share = s => { const T = s.turn, n = [...T.lots, ...T.here].reduce((a, b) => a + b, 0); return n && Math.max(1, Math.floor(n / (T.r + 1))); };
 const each = s => s.turn.debt / (START + 1);
 export const owed = s => (s.turn.done ? 0 : each(s) * (s.turn.r + 1 - s.turn.p));
 export const owedRate = s => each(s) * flow(s);

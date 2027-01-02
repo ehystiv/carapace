@@ -3,7 +3,7 @@ import { BALANCE as B, PRODUCERS, UPGRADES, REGIONS, RELICS, SONGS, LEGACY, BRAN
 import * as E from './engine.js';
 import { t, sub, getLang, pick, fmt, dur, mult, less, deep, DEEP } from './text.js';
 import { unread } from './news.js';
-import { turning, turned, owed, owedRate, flow, plant, settle, LOVES, DEEP_BALANCE } from './deep.js';
+import { turning, turned, owed, owedRate, flow, boost, saves, share as portion, plant, settle, LOVES, DEEP_BALANCE } from './deep.js';
 
 export const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -197,12 +197,15 @@ export class UI {
   page_land(pg) {
     const root = pg.root, r = this.s.turn.r, top = el(`<div class="card"><h4>${deep(['was'])}</h4><p class="tale">${esc(deep(['places', r, 'w']))}</p><div class="meter"><i></i></div></div>`); root.append(el(`<h3>${esc(this.place(r))}</h3>`), top); pg.live.push(s => wide(top.querySelector('i'), s.turn.p * 100));
     root.append(el(`<p class="note">${deep(['note'])}</p>`));
+    const how = el(`<div class="card how"><h4>${deep(['how'])}</h4><div class="counts">${['speed', 'shell', 'lands'].map(k => `<div><b></b><span>${deep([k])}</span></div>`).join('')}</div><p class="share"></p><details${r === REGIONS.length - 2 ? ' open' : ''}><summary data-f="rules">${deep(['rulesT'])}</summary><ul>${deep(['rules']).map(x => `<li>${esc(x.replace('{0}', DEEP_BALANCE.tapSeconds).replace('{1}', DEEP_BALANCE.spiritSeconds / 60))}</li>`).join('')}</ul></details></div>`), nums = how.querySelectorAll('.counts b'), sum = a => a.reduce((x, y) => x + y, 0); root.append(how);
+    pg.live.push(s => { const T = s.turn; put(nums[0], mult(boost(s))); put(nums[1], String(sum(T.lots))); put(nums[2], String(T.r + 1)); put(how.querySelector('.share'), deep(['share'], portion(s), sum(T.here))); });
+    const cut = (s, i) => { const x = saves(s, i); return `−${dur(x < 60 ? x : Math.round(x / 60) * 60)}`; };
     for (const i of PRODUCERS.map((_, k) => k).sort((a, b) => LOVES[r].includes(b) - LOVES[r].includes(a) || a - b)) {
-      const row = el(`<div class="row"><img alt="" src="${this.g.icons[i] ?? ''}"><div><h4>${esc(pick(PRODUCERS[i].n))}</h4><p class="effect">${LOVES[r].includes(i) ? deep(['loves']) : ''}</p><p></p></div></div>`), b = this.btn('', 'g' + i, () => plant(this.s, i) && (this.g.drop(i), 'song')); row.append(b); root.append(row);
-      pg.live.push(s => { const T = s.turn, n = T.lots[i]; put(row.querySelector('p:last-child'), (n ? deep(['left'], n) : deep(['none'])) + (T.here[i] ? `. ${deep(['here'], T.here[i])}` : '')); this.setBtn(b, deep(['plant']), deep(['one']), n > 0); });
+      const row = el(`<div class="row"><img alt="" src="${this.g.icons[i] ?? ''}"><div><h4>${esc(pick(PRODUCERS[i].n))}</h4><p class="effect">${LOVES[r].includes(i) ? deep(['loves'], DEEP_BALANCE.love) : ''}</p><p></p></div></div>`), b = this.btn('', 'g' + i, () => plant(this.s, i) && (this.g.drop(i), 'song')); row.append(b); root.append(row);
+      pg.live.push(s => { const T = s.turn, n = T.lots[i]; put(row.querySelector('p:last-child'), (n ? deep(['left'], n) : deep(['none'])) + (T.here[i] ? `. ${deep(['here'], T.here[i])}` : '')); this.setBtn(b, deep(['plant']), n > 0 ? cut(s, i) : deep(['one']), n > 0); });
     }
     const k = el(`<div class="row text"><div><h4>${deep(['settle'])}</h4><p></p></div></div>`), b = this.btn('story', 'settle', () => settle(this.s) && (this.g.drop(0, 1 + this.s.turn.crew % 3), 'find')); k.append(b); root.append(k);
-    pg.live.push(s => { put(k.querySelector('p'), deep(['settleD'], s.turn.crew)); this.setBtn(b, deep(['stay']), `${s.turn.stay}/${DEEP_BALANCE.perRegion}`, s.turn.crew > 0 && s.turn.stay < DEEP_BALANCE.perRegion); });
+    pg.live.push(s => { const T = s.turn, most = DEEP_BALANCE.perRegion, ok = T.crew > 0 && T.stay < most; put(k.querySelector('p'), deep(['settleD'], T.crew, T.stay, most)); this.setBtn(b, deep(['stay']), ok ? cut(s) : `${T.stay}/${most}`, ok); });
   }
   /** A card that lists every factor above 1, and their product. */
   sums(pg, title, parts) {
