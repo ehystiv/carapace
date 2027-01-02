@@ -29,6 +29,9 @@ export const activeCount = (list, now) => list.filter(f => f.at && now - f.at < 
 /** Friends within a quarter of a region from here, the nearest first. `gap`: -1 is as far behind as we can see, 1 as far ahead. */
 export const nearby = (friends, dist) => friends.filter(f => !f.waiting).map(f => ({ f, gap: (stagesAt(f.dist) - stagesAt(dist)) / NEAR })).filter(x => Math.abs(x.gap) <= 1).sort((a, b) => Math.abs(a.gap) - Math.abs(b.gap));
 
+/** Where friends are, for this player. `way` (look.js) counts only for a player who knows (`s.turn`); for the others that friend is still at `dist`. */
+export const placed = (friends, s) => friends.map(f => (s.turn && f.look?.way != null ? { ...f, dist: f.look.way, home: true } : f));
+
 const enc = v => (typeof v === 'number' ? { integerValue: String(Math.floor(v)) } : Array.isArray(v) ? { arrayValue: { values: v.map(enc) } } : { stringValue: v });
 const dec = v => (v.integerValue != null ? +v.integerValue : v.doubleValue != null ? v.doubleValue : v.arrayValue ? (v.arrayValue.values ?? []).map(dec) : v.stringValue ?? '');
 export const toFields = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enc(v)]));
