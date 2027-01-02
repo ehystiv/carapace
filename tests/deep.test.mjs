@@ -63,3 +63,11 @@ test('hidden part: the sentence for each place agrees with its article', () => {
   const end = { Il: 'è tornato vivo', La: 'è tornata viva', I: 'sono tornati vivi', Le: 'sono tornate vive' };
   for (const p of DEEP.places) { assert.equal(p.h[0], `${p.n[0]} ${end[p.n[0].split(' ')[0]]}`); assert.match(p.h[1], /Meadows|Fields|Lagoons/.test(p.n[1]) ? / are alive again$/ : / is alive again$/); assert.ok(p.h[1].startsWith(p.n[1])); }
 });
+test('hidden part: saves from before the limit get back what went over it', () => {
+  const sum = a => a.reduce((x, y) => x + y, 0), load = s => E.deserialize(E.serialize(s));
+  const s = ready(); D.beginTurn(s, 13); s.turn.r = 5; s.turn.lots = s.turn.lots.map(() => 0); const a = load(s);
+  assert.equal(sum(a.turn.lots), 70); assert.ok(a.turn.lots.every(n => n === 7)); assert.ok(a.own.every(n => n > 0)); assert.deepEqual(load(a).turn, a.turn);
+  const h = ready(); D.beginTurn(h, 13); h.turn.here = h.turn.here.map((_, i) => (i < 4 ? 10 : 0)); h.turn.lots = h.turn.lots.map((_, i) => (i < 4 ? 0 : 10)); assert.deepEqual(load(h).turn, h.turn); // the region at hand keeps all it has
+  const few = ready(); few.own = few.own.map((n, i) => (i < 6 ? n : 0)); D.beginTurn(few, 13); few.turn.r = 5; few.turn.lots = few.turn.lots.map(() => 0); const f = load(few); assert.equal(sum(f.turn.lots), 30); assert.ok(f.turn.lots.slice(6).every(n => n === 0));
+  const fair = ready(); D.beginTurn(fair, 13); while (fair.turn.r > 4) { for (let i = 0; i < 10; i++) while (D.plant(fair, i)); E.tick(fair, (1 - fair.turn.p) / D.flow(fair) + 1); } assert.deepEqual(load(fair).turn.lots, fair.turn.lots);
+});

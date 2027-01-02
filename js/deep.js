@@ -71,10 +71,19 @@ function finish(s, on) {
 /** Pour by hand, or with a spirit. Returns the amount shown. */
 export function pour(s, seconds = D.tapSeconds, on) { const before = owed(s); const t = s.time, u = s.stats.time; turnTick(s, seconds, on); s.time = t; s.stats.time = u; return before - owed(s); }
 
+/**
+ * Saves from before the limit `perLand`: what went over it in the healed regions comes back to the shell, one kind at a time.
+ * With the limit nothing can go over, so this does nothing when it runs again.
+ */
+function refund(T) {
+  const room = i => (T.own[i] > 0 ? LOTS - T.lots[i] - T.here[i] : 0), kinds = PRODUCERS.map((_, i) => i);
+  let n = kinds.reduce((a, i) => a + Math.max(0, room(i)), 0) - D.perLand * (START - T.r);
+  for (; n > 0; n--) T.lots[kinds.reduce((a, i) => (room(i) > 0 && (room(a) <= 0 || T.lots[i] < T.lots[a]) ? i : a))]++;
+}
 const n01 = v => (typeof v === 'number' && v >= 0 && v < 1 ? v : 0), int = (v, m) => (Number.isInteger(v) && v >= 0 && v <= m ? v : 0);
 export function readTurn(raw, s) {
   if (!raw || typeof raw !== 'object') return;
   const arr = (a, m) => PRODUCERS.map((_, i) => int(a?.[i], m));
   s.turn = { done: !!raw.done, r: int(raw.r, START), p: n01(raw.p), debt: Number.isFinite(raw.debt) && raw.debt > 0 ? raw.debt : 1, own: arr(raw.own, 1e6), lots: arr(raw.lots, LOTS), here: arr(raw.here, LOTS), land: Array.isArray(raw.land) ? raw.land.slice(0, START + 1).map(x => arr(x, 1)) : [], crew: int(raw.crew, 14), stay: int(raw.stay, D.perRegion) };
-  if (!s.turn.done) { s.sea = false; place(s); }
+  if (!s.turn.done) { refund(s.turn); s.sea = false; place(s); }
 }
