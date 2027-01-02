@@ -13,9 +13,9 @@ from concurrent.futures import ProcessPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import kit, pack
-import body, garden, gear, lands, pets
-SETS = {'garden': (garden.GARDEN, 'The things of the garden.'), 'lands': (lands.LANDS, 'The things on the land, region by region.'), 'body': (body.BODY, 'The tortoise and the keepers.'), 'gear': (gear.GEAR, 'What the tortoise can wear.'), 'pets': (pets.PETS, 'The animals on the shell.')}
-LIGHT = lambda kind: (True, False) if kind != 'pets' else (True,)  # only one animal at a time is on the shell: it needs no light version
+import body, extras, garden, gear, lands, pets
+SETS = {'garden': (garden.GARDEN, 'The things of the garden.'), 'lands': (lands.LANDS, 'The things on the land, region by region.'), 'body': (body.BODY, 'The tortoise and the keepers.'), 'gear': (gear.GEAR, 'What the tortoise can wear.'), 'pets': (pets.PETS, 'The animals on the shell.'), 'extras': (extras.EXTRAS, 'Things that come and go.')}
+LIGHT = lambda kind: (True, False) if kind not in ('pets', 'extras') else (True,)  # only one of these at a time is in sight: they need no light version
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'js', 'scene')
 arg = lambda k: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else None
 
@@ -26,7 +26,7 @@ def build(job):
         if bpy.data.filepath != os.path.abspath(blend): bpy.ops.wm.open_mainfile(filepath=os.path.abspath(blend))
         ob = bpy.data.objects[name]; ob.location = (0, 0, 0); bpy.context.view_layer.update()
     else: ob = f().to_blender(name); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.update()
-    return kind, name, pack.pack(*kit.read(ob), bits=10 if kind in ('lands', 'pets', 'gear') else 11)
+    return kind, name, pack.pack(*kit.read(ob), bits=10 if kind not in ('garden', 'body') else 11)
 
 
 if __name__ == '__main__':

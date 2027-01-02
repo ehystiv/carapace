@@ -72,11 +72,11 @@ La carovana (`js/friends.js`, `js/caravan.js`) usa lo stesso accesso. Gli amici 
 | `js/audio.js` | Musica e suoni sintetizzati |
 | `js/store.js` | Salvataggi in localStorage |
 | `js/scene/` | Modelli 3D, mondo, tartaruga, animazioni, camera |
-| `tools/blender/` | Script di Blender che creano `garden-mesh.js`, `lands-mesh.js` e `body-mesh.js` in `js/scene/` |
+| `tools/blender/` | Script di Blender che creano i file `*-mesh.js` in `js/scene/` |
 | `js/deep*.js` | Sorprese: gioca prima di leggere |
 | `tools/`, `tests/` | Server locale, simulatore, test |
 
-Librerie, incluse in `vendor/`: three.js r188 (MIT) e Firebase 13.5.1 (Apache 2.0). Firebase si carica solo per il salvataggio online. Caratteri: Alegreya e Alegreya Sans (OFL). La tartaruga, i custodi e gli oggetti del giardino e delle zone sono fatti con Blender (`tools/blender/`). I pet e le decorazioni sono generati dal codice.
+Librerie, incluse in `vendor/`: three.js r188 (MIT) e Firebase 13.5.1 (Apache 2.0). Firebase si carica solo per il salvataggio online. Caratteri: Alegreya e Alegreya Sans (OFL). I modelli sono fatti con Blender (`tools/blender/`). Il terreno, il cielo e gli effetti sono generati dal codice.
 
 ## Licenza
 

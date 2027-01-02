@@ -100,21 +100,33 @@ export const COVER = [
 export function growth(R, L) { const k = R(), s = .7 + R() * .8; return k < .34 ? use(any(R, 'tree1', 'tree2'), L, s) : k < .78 ? use(any(R, 'meadow1', 'meadow2', 'meadow3'), L) : tuft(R, L, '#8bbd5c', '#acd56e', 1.9); }
 
 // ---- chunks ------------------------------------------------------------
-const CW = 26, ZN = -96, ZF = 34, REST = [126, 112, 98, 86, 75, 65, 56, 48, 41]; // rows of land behind the camera
+const CW = 26, ZN = -96, ZF = 34; // width of a strip, its far end, and where the finer rows begin
+/** Rows of the land, from behind the camera to the far end: close together where she walks. */
+const ROWS = [126, 119, 112, 105, 98, 92, 86, 80, 75, 70, 65, 60, 56, 52, 48, 44, 41, 37.5, ...Array.from({ length: 79 }, (_, k) => { const t = k / 78; return ZF + (ZN - ZF) * (t * .55 + t * t * .45); })];
 const SPOT = [['spot', 4]];
+/** Smooth ground for one strip. Neighbours share the heights and the slopes of their common edge, so no seam shows. */
+export function landGeometry(b, x0, pal, bloom, light) {
+  const nx = light ? 13 : 26, N = ROWS.length, W = nx + 3, high = new Float32Array(W * (N + 2)), step = CW / nx, zAt = j => ROWS[j] ?? (j < 0 ? 2 * ROWS[0] - ROWS[1] : 2 * ROWS[N - 1] - ROWS[N - 2]);
+  for (let j = -1; j <= N; j++) for (let i = -1; i <= nx + 1; i++) high[(j + 1) * W + i + 1] = ground(b, x0 + i * step, zAt(j), bloom);
+  const count = (nx + 1) * N, pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3), ix = new Uint16Array(nx * (N - 1) * 6);
+  const g1 = new T.Color(pal.g1), g2 = new T.Color(pal.g2), path = new T.Color(pal.path), c = new T.Color(), v = new T.Vector3();
+  /** Small bumps that only the light sees. */
+  const bump = (x, z) => noise(x * .55, z * .55) * .5 + noise(x * 1.3 + 7, z * 1.3) * .16;
+  for (let j = 0, o = 0; j < N; j++) for (let i = 0; i <= nx; i++, o += 3) {
+    const at = (j + 1) * W + i + 1, x = x0 + i * step, z = ROWS[j], near = smooth(60, 20, Math.abs(z)), e = .5, h = bump(x, z);
+    pos[o] = i * step; pos[o + 1] = high[at]; pos[o + 2] = z;
+    const sx = (high[at + 1] - high[at - 1]) / (2 * step), sz = (high[at + W] - high[at - W]) / (zAt(j + 1) - zAt(j - 1));
+    v.set(-sx - (bump(x + e, z) - h) / e * .5 * near, 1, -sz - (bump(x, z + e) - h) / e * .5 * near).normalize().toArray(nor, o);
+    const patch = noise(x * .13, z * .13) * .7 + noise(x * .41 + 20, z * .41) * .35 + (noise(x * 1.1, z * 1.1 + 30) - .5) * .3 * near, edge = Math.abs(z) + (noise(x * .35 + 3, z * .2) - .5) * 2.4;
+    c.copy(g1).lerp(g2, Math.min(1, patch)).lerp(path, (1 - smooth(3.5, 7.5, edge)) * .75).multiplyScalar(1 - Math.min(.16, Math.hypot(sx, sz) * .16)).toArray(col, o); // steep places are darker
+  }
+  for (let j = 0, o = 0; j < N - 1; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, d = a + nx + 1; ix.set([a, a + 1, d, a + 1, d + 1, d], o); o += 6; }
+  const g = new T.BufferGeometry(); for (const [name, a, size] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['glow', new Float32Array(count), 1], ['leaf', new Float32Array(count), 1]]) g.setAttribute(name, new T.BufferAttribute(a, size));
+  g.setIndex(new T.BufferAttribute(ix, 1)); g.computeBoundingSphere(); return g;
+}
 /** `light`: only models with few triangles. Otherwise things far from the road use them. */
 function buildChunk(index, b, bloom = 0, planted = null, light = false) {
-  const pal = paletteOf(b, bloom), kinds = planted ? planted.map((n, i) => (n ? i : -1)).filter(i => i >= 0) : [], nx = 13, nz = 44, nb = REST.length, pos = [], col = [], R = rng(index * 71 + b * 13 + 5);
-  const g1 = new T.Color(pal.g1), g2 = new T.Color(pal.g2), pa = new T.Color(pal.path), c = new T.Color(), x0 = index * CW;
-  const zs = Array.from({ length: nz + 1 + nb }, (_, k) => { if (k < nb) return REST[k]; const t = (k - nb) / nz; return ZF + (ZN - ZF) * (t * .55 + t * t * .45); });
-  const jx = (i, j) => (i === 0 || i === nx ? 0 : (hash(x0 + i, j) - .5) * .9);
-  const P = (i, j) => { const x = i / nx * CW + jx(i, j), z = zs[j + nb] + (j > -nb && j < nz ? (hash(j, x0 + i % nx + (i === nx ? CW : 0)) - .5) * .5 : 0); const wx = x0 + i / nx * CW; return [x, ground(b, wx + jx(i, j), z, bloom), z]; };
-  const tri = (p, q, r) => { pos.push(...p, ...q, ...r); const mx = (p[0] + q[0] + r[0]) / 3 + x0, mz = (p[2] + q[2] + r[2]) / 3, h = hash(mx * 3, mz * 3);
-    c.copy(g1).lerp(g2, noise(mx * .13, mz * .13) * .75 + h * .25); const onPath = 1 - smooth(3.5, 7.5, Math.abs(mz)); c.lerp(pa, onPath * .75);
-    for (let i = 0; i < 3; i++) col.push(c.r, c.g, c.b); };
-  for (let i = 0; i < nx; i++) for (let j = -nb; j < nz; j++) { const a = P(i, j), d = P(i + 1, j), e = P(i, j + 1), f = P(i + 1, j + 1); tri(a, d, e); tri(d, f, e); }
-  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-  geo.setAttribute('glow', new T.Float32BufferAttribute(new Float32Array(pos.length / 3), 1)); geo.computeVertexNormals(); geo.computeBoundingSphere();
+  const pal = paletteOf(b, bloom), kinds = planted ? planted.map((n, i) => (n ? i : -1)).filter(i => i >= 0) : [], R = rng(index * 71 + b * 13 + 5), x0 = index * CW, geo = landGeometry(b, x0, pal, bloom, light);
   const group = new T.Group(), land = new T.Mesh(geo, MAT); land.receiveShadow = true; group.add(land);
   const parts = [], m = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
   /** Put a model on the ground, turned at random. */
@@ -166,9 +178,9 @@ export class World {
     const sc = this.sun.shadow; sc.mapSize.set(shadowSize, shadowSize); Object.assign(sc.camera, { left: -19, right: 19, top: 19, bottom: -15, near: 2, far: 75 }); sc.bias = -.0006; sc.normalBias = .06;
     this.back = new T.DirectionalLight('#fff', 1); this.back.position.set(-10, 9, -26);
     this.hemi = new T.HemisphereLight('#fff', '#555', 1); scene.add(this.sun, this.back, this.hemi);
-    this.water = new T.Mesh(new T.PlaneGeometry(400, 330, 60, 48), new T.MeshStandardMaterial({ transparent: true, opacity: .82, roughness: .25, metalness: .1, flatShading: true, depthWrite: false }));
+    this.water = new T.Mesh(new T.PlaneGeometry(400, 330, 60, 48), new T.MeshStandardMaterial({ transparent: true, opacity: .82, roughness: .25, metalness: .1, depthWrite: false }));
     this.foam = { value: 0 }; this.foamT = { value: 0 }; this.water.material.onBeforeCompile = sh => { sh.uniforms.uFoam = this.foam; sh.uniforms.uT = this.foamT; sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(position, 1.)).xyz;');
-      sh.fragmentShader = 'varying vec3 vW; uniform float uFoam, uT;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>\n float w = sin(vW.x * .35 + uT * .4) * .5 + sin(vW.x * .9 - uT * .7) * .25; float s = -vW.z - 9.6 + w; float band = 0.; for (int i = 0; i < 3; i++) { float at = mod(float(i) * 2.6 - uT * .75, 7.8); band += smoothstep(.34, .0, abs(s - at)) * smoothstep(7.8, 3., at) * smoothstep(-.2, .6, at); }
+      sh.fragmentShader = 'varying vec3 vW; uniform float uFoam, uT;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n vec2 rip = vec2(cos(vW.x * .5 + uT * 1.1) * .05 + cos(vW.x * 1.7 + vW.z * .9 + uT * 1.5) * .06 + cos(vW.x * 3.1 - vW.z * 2.3 - uT * 1.9) * .05, sin(vW.z * .7 - uT * .8) * .05 + cos(vW.z * 2.1 - vW.x * .8 + uT * 1.2) * .06 + cos(vW.z * 3.7 + vW.x * 1.9 + uT * 2.1) * .05); float off = distance(vW, cameraPosition); rip /= 1. + off * off / 1200.; normal = normalize(normal + (viewMatrix * vec4(rip.x, 0., rip.y, 0.)).xyz);`).replace('#include <opaque_fragment>', `#include <opaque_fragment>\n float w = sin(vW.x * .35 + uT * .4) * .5 + sin(vW.x * .9 - uT * .7) * .25; float s = -vW.z - 9.6 + w; float band = 0.; for (int i = 0; i < 3; i++) { float at = mod(float(i) * 2.6 - uT * .75, 7.8); band += smoothstep(.34, .0, abs(s - at)) * smoothstep(7.8, 3., at) * smoothstep(-.2, .6, at); }
  band += smoothstep(1.1, .1, s) * .7; float glint = smoothstep(.985, 1., sin(vW.x * 2.3 + uT * 1.3) * sin(vW.z * 3.1 - uT * 1.7)); gl_FragColor.rgb += (band * uFoam * .75 + glint * .55); gl_FragColor.a = min(1., gl_FragColor.a + band * uFoam * .3);`); };
     this.water.rotation.x = -Math.PI / 2; this.water.position.set(0, -.5, -35); scene.add(this.water);
     const N = 260, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { p[i * 3] = (Math.random() - .5) * 70; p[i * 3 + 1] = Math.random() * 24; p[i * 3 + 2] = (Math.random() - .5) * 50 - 4; }
@@ -198,7 +210,10 @@ export class World {
   /** Height of the drawn land, triangle by triangle: feet need it exact. */
   landAt(x, z) {
     const c = this.chunks.find(k => k.userData.index === Math.floor((x + this.x) / CW)); if (!c) return this.heightAt(x, z);
-    c.updateMatrixWorld(); World.ray.set(World.from.set(x, 60, z), World.down); return World.ray.intersectObject(c.children[0], false)[0]?.point.y ?? this.heightAt(x, z);
+    const p = c.children[0].geometry.attributes.position, nx = p.count / ROWS.length - 1, at = Math.min(nx - 1e-6, Math.max(0, (x - c.position.x) / CW * nx)), i = Math.floor(at), u = at - i;
+    if (z > ROWS[0] || z <= ZN) return this.heightAt(x, z); let j = 0; while (ROWS[j + 1] >= z) j++;
+    const w = (ROWS[j] - z) / (ROWS[j] - ROWS[j + 1]), h = (a, b) => p.getY((j + b) * (nx + 1) + i + a), right = h(1, 0), back = h(0, 1);
+    return u + w <= 1 ? h(0, 0) * (1 - u - w) + right * u + back * w : h(1, 1) * (u + w - 1) + right * (1 - w) + back * (1 - u);
   }
   /** Region of the land under the tortoise right now. */
   under() { return this.chunks.find(c => c.userData.index === Math.floor((this.x + 8 * (this.dir ?? 1)) / CW))?.userData.b ?? this.target; }
@@ -234,4 +249,4 @@ export class World {
     a.needsUpdate = true;
   }
 }
-World.tmp = new T.Color(); World.white = new T.Color('#ffffff'); World.ray = new T.Raycaster(); World.from = new T.Vector3(); World.down = new T.Vector3(0, -1, 0);
+World.tmp = new T.Color(); World.white = new T.Color('#ffffff');

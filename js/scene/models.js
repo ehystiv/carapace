@@ -4,6 +4,7 @@ import { merge } from './kit.js';
 import { unpack } from './mesh.js';
 import MESH from './garden-mesh.js';
 import BODY from './body-mesh.js';
+import EXTRAS from './extras-mesh.js';
 
 const cache = {};
 /** A model and its light version: fewer triangles, for things far away, for slow devices and for measures on the shell. */
@@ -16,6 +17,8 @@ export const millBlades = model('blades'), bellBody = model('clapper');
 /** Pieces of the tortoise and of the keepers, by name. */
 export const body = Object.fromEntries(Object.keys(BODY).filter(name => !name.endsWith('~')).map(name => [name, model(name, BODY)]));
 
+/** Things that come and go: spirit, egg, food. They have no light version. */
+export const extra = Object.fromEntries(Object.keys(EXTRAS).map(name => [name, model(name, EXTRAS)]));
 /** The same model in a colour: white parts take it in full, grey ones a darker tone. */
 export const tinted = (g, color) => { g = g.clone(); const a = g.attributes.color.array, c = new T.Color(color); for (let i = 0; i < a.length; i += 3) { a[i] *= c.r; a[i + 1] *= c.g; a[i + 2] *= c.b; } return g; };
 /** Keepers: little cloaked figures. Cloak colour tells the job, and so does what they carry. */

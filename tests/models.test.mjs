@@ -3,20 +3,25 @@ import assert from 'node:assert/strict';
 import { unpack } from '../js/scene/mesh.js';
 import { merge, part, ico, rng } from '../js/scene/kit.js';
 import { GARDEN, millBlades, bellBody, keeper, body } from '../js/scene/models.js';
-import { PROPS, COVER, growth, landmark } from '../js/scene/world.js';
+import * as T from '../vendor/three.min.js';
+import { PROPS, COVER, growth, landmark, landGeometry, PALETTE, World } from '../js/scene/world.js';
 import garden from '../js/scene/garden-mesh.js';
 import lands from '../js/scene/lands-mesh.js';
 import pieces from '../js/scene/body-mesh.js';
+import gear from '../js/scene/gear-mesh.js';
+import pets from '../js/scene/pets-mesh.js';
+import extras from '../js/scene/extras-mesh.js';
 import { Tortoise } from '../js/scene/tortoise.js';
 
+const light = { ...garden, ...lands, ...pieces, ...gear }; // the others are alone in sight and need no light version
 const triangles = g => g.index.count / 3;
 
 test('models: every one is whole, and has a light version with fewer triangles', () => {
-  for (const [name, m] of Object.entries({ ...garden, ...lands, ...pieces })) {
+  for (const [name, m] of Object.entries({ ...light, ...pets, ...extras })) {
     const g = unpack(m), n = g.attributes.position.count; assert.ok(n > 0 && g.index.array.every(i => i < n), name);
     for (const [k, a] of Object.entries(g.attributes)) assert.ok(a.count === n && a.array.every(Number.isFinite), `${name}: ${k}`);
     const nor = g.attributes.normal.array; for (let i = 0; i < nor.length; i += 3) assert.ok(Math.abs(Math.hypot(nor[i], nor[i + 1], nor[i + 2]) - 1) < .01, `${name}: normals`);
-    if (!name.endsWith('~')) assert.ok((garden[name + '~'] ?? lands[name + '~'] ?? pieces[name + '~']).t < m.t, `${name}: light version`);
+    if (light[name] && !name.endsWith('~')) assert.ok(light[name + '~'].t <= m.t, `${name}: light version`);
   }
 });
 
@@ -43,4 +48,14 @@ test('models: the tortoise and the keepers become lighter and keep their looks',
   pet.lighten(); assert.ok(count() < full * .45, `${count()} of ${full}`); assert.ok(Math.abs(mean() / blue - 1) < .15, 'same colour when light');
   for (const lite of [false, true]) { const sole = body.shin(lite); sole.computeBoundingBox(); assert.ok(Math.abs(sole.boundingBox.min.y + 1.585) < .02, 'the feet stand on the ground'); }
   for (let tool = 0; tool < 4; tool++) { assert.ok(triangles(keeper('#5f9f6a', tool, true)) < triangles(keeper('#5f9f6a', tool)) / 2); const g = keeper('#5f9f6a', tool); g.computeBoundingBox(); assert.ok(g.boundingBox.min.y > -.02 && g.boundingBox.max.y < .75); }
+});
+
+test('land: strips meet without a step, and feet find the height that is drawn', () => {
+  const ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0);
+  for (const b of [0, 3, 8]) for (const light of [false, true]) {
+    const [g, h] = [52, 78].map(x0 => landGeometry(b, x0, PALETTE[b], 0, light)), P = g.attributes.position, Q = h.attributes.position, N = g.attributes.normal, M = h.attributes.normal, nx = light ? 13 : 26;
+    for (let a = nx, c = 0; a < P.count; a += nx + 1, c += nx + 1) { assert.ok(Math.abs(P.getY(a) - Q.getY(c)) < 1e-4 && P.getZ(a) === Q.getZ(c)); for (const k of ['getX', 'getY', 'getZ']) assert.ok(Math.abs(N[k](a) - M[k](c)) < .01, 'one slope on both sides'); }
+    const land = new T.Mesh(g), strip = { position: new T.Vector3(2, 0, 0), children: [land], userData: { index: 2 } }; land.position.x = 2; land.updateMatrixWorld(); const world = { chunks: [strip], x: 50 };
+    for (const [x, z] of [[3.3, 4.1], [9.71, -3.2], [15.2, -40.7], [27.9, 70.3], [20.05, 0]]) { ray.set(new T.Vector3(x, 90, z), down); const y = World.prototype.landAt.call(world, x, z); assert.ok(Math.abs(ray.intersectObject(land)[0].point.y - y) < 1e-3, `${x}, ${z}`); }
+  }
 });

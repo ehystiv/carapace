@@ -1,9 +1,9 @@
 // What changed in the game, for the players. The newest entry comes first: add yours at the top.
 // `id` never changes and is never used twice: browsers remember the last one read. Texts are [italian, english].
 export const NEWS = [
-  { id: 'new-models', date: '2027-01-02', n: ['Tartaruga, giardino e paesaggi rifatti', 'Tortoise, garden and lands, made anew'], d: [
-    ['Tutti gli oggetti del giardino e delle zone hanno forme nuove, più lisce e più ricche di dettagli.', 'Everything in the garden and in the lands has a new shape, smoother and richer in detail.'],
-    ['Anche la tartaruga e i custodi sono nuovi. Ora i custodi hanno un volto.', 'The tortoise and the keepers are new too. The keepers now have a face.'],
+  { id: 'new-models', date: '2027-01-02', n: ['Tutto il mondo ha forme nuove', 'The whole world has new shapes'], d: [
+    ['Tartaruga, custodi, pet, decorazioni, giardino e paesaggi sono più lisci e più ricchi di dettagli.', 'Tortoise, keepers, pets, decorations, garden and lands are smoother and richer in detail.'],
+    ['Ora i custodi hanno un volto, e il terreno e l\'acqua non hanno più spigoli.', 'The keepers now have a face, and land and water have lost their edges.'],
     ['Se il dispositivo rallenta, il gioco passa da solo a modelli più leggeri.', 'If your device slows down, the game switches to lighter models by itself.'],
   ] },
   { id: 'place-names', date: '2027-01-02', n: ['I luoghi hanno il loro articolo', 'Tidier names of places'], d: [

@@ -1,4 +1,4 @@
-// Models made in Blender (tools/blender), read from the text in garden-mesh.js, lands-mesh.js and body-mesh.js.
+// Models made in Blender (tools/blender), read from the text in the files *-mesh.js.
 import * as T from '../../vendor/three.min.js';
 
 /** One model as a geometry with the same attributes as the parts of kit.js, plus an index. See tools/blender/pack.py for the other half. */
@@ -18,4 +18,6 @@ export function unpack({ v, t, at, step, glow, d }) {
   const g = new T.BufferGeometry(); for (const [name, a, size] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['glow', gl, 1], ['leaf', leaf, 1]]) g.setAttribute(name, new T.BufferAttribute(a, size));
   g.setIndex(new T.BufferAttribute(ix, 1)); g.computeBoundingSphere(); return g;
 }
+/** Turn a model into its mirror image along an axis (0 for x, 2 for z), with the triangles turned round. */
+export function mirror(g, axis) { for (const a of [g.attributes.position, g.attributes.normal]) for (let i = axis; i < a.array.length; i += 3) a.array[i] *= -1; const x = g.index.array; for (let i = 0; i < x.length; i += 3) [x[i], x[i + 1]] = [x[i + 1], x[i]]; return g; }
 const LIGHT = Float32Array.from({ length: 32 }, (_, i) => { const c = i / 31; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
