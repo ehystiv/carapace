@@ -64,7 +64,7 @@ python3 -m venv /tmp/blender && /tmp/blender/bin/pip install bpy==5.3.1   # need
 /tmp/blender/bin/python tools/blender/make.py --from /tmp/carapace.blend  # export a file changed by hand; the next run of the scripts overwrites it
 ```
 
-Each model has a full version and a light one (`name~`). The light one is for things far away, for measures on the shell and for slow devices: `Stage.adapt` switches to it before it lowers the resolution. The pieces of the tortoise have their origin at the joint where they turn, and `tortoise.js` joins and moves them. `height` in `body.py` must match `shellHeight` in `tortoise.js`. The colours of `shell` and `robe` are weights: the game gives them the chosen colour.
+Each model has a full version and a light one (`name~`). The light one is for things far away, for measures on the shell and for slow devices: `Stage.adapt` switches to it before it lowers the resolution. The pieces of the tortoise have their origin at the joint where they turn, and `tortoise.js` joins and moves them. `height` in `body.py` must match `shellHeight` in `tortoise.js`. The colours of `scutes` are weights, and white or grey pieces (`robe`, `flag`, `bulb`, `pane`) get their colour in the game (`tinted`). Names must be unique across all the files.
 
 Colour, glow (below 0: gloss), wind and shade between parts are stored in the points of the model, so there are no textures.
 

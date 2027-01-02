@@ -13,8 +13,9 @@ from concurrent.futures import ProcessPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import kit, pack
-import body, garden, lands
-SETS = {'garden': (garden.GARDEN, 'The things of the garden.'), 'lands': (lands.LANDS, 'The things on the land, region by region.'), 'body': (body.BODY, 'The tortoise and the keepers.')}
+import body, garden, gear, lands, pets
+SETS = {'garden': (garden.GARDEN, 'The things of the garden.'), 'lands': (lands.LANDS, 'The things on the land, region by region.'), 'body': (body.BODY, 'The tortoise and the keepers.'), 'gear': (gear.GEAR, 'What the tortoise can wear.'), 'pets': (pets.PETS, 'The animals on the shell.')}
+LIGHT = lambda kind: (True, False) if kind != 'pets' else (True,)  # only one animal at a time is on the shell: it needs no light version
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'js', 'scene')
 arg = lambda k: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else None
 
@@ -25,11 +26,12 @@ def build(job):
         if bpy.data.filepath != os.path.abspath(blend): bpy.ops.wm.open_mainfile(filepath=os.path.abspath(blend))
         ob = bpy.data.objects[name]; ob.location = (0, 0, 0); bpy.context.view_layer.update()
     else: ob = f().to_blender(name); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.update()
-    return kind, name, pack.pack(*kit.read(ob), bits=10 if kind == 'lands' else 11)
+    return kind, name, pack.pack(*kit.read(ob), bits=10 if kind in ('lands', 'pets', 'gear') else 11)
 
 
 if __name__ == '__main__':
-    only = arg('--only'); only = only and only.split(','); jobs = [(k, i, full, arg('--from')) for k, (l, _) in SETS.items() for i, f in enumerate(l) for full in (True, False) if not only or f.__name__ in only]
+    names = [f.__name__ for l, _ in SETS.values() for f in l]; assert len(names) == len(set(names)), [n for n in names if names.count(n) > 1]
+    only = arg('--only'); only = only and only.split(','); jobs = [(k, i, full, arg('--from')) for k, (l, _) in SETS.items() for i, f in enumerate(l) for full in LIGHT(k) if not only or f.__name__ in only]
     with ProcessPoolExecutor() as pool: done = list(pool.map(build, jobs))
     for kind, (l, what) in SETS.items():
         path = os.path.join(OUT, f'{kind}-mesh.js'); new = {n: m for k, n, m in done if k == kind}
@@ -42,7 +44,7 @@ if __name__ == '__main__':
         for kind, (l, _) in SETS.items():
             box = bpy.data.collections.new(kind); bpy.context.scene.collection.children.link(box); far = bpy.data.collections.new(kind + ' (light)'); bpy.context.scene.collection.children.link(far); x = 0
             for f in l:
-                for full in (True, False):
+                for full in LIGHT(kind):
                     kit.FULL = full; ob = f().to_blender(f.__name__ + ('' if full else '~')); (box if full else far).objects.link(ob)
                     if full: wide = max(ob.dimensions.x, 1.5); x += wide * .6
                     ob.location = (x, row if full else row - 4, 0)

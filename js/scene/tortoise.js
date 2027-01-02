@@ -26,10 +26,10 @@ export const PEBBLES = Array.from({ length: 26 }, (_, i) => ({ r: [.34, .66, .94
 
 /** How a character shows: height of the neck, closed eyes, looking around, tail. */
 const MOOD = { stubborn: [-.13, .12, .3, 0], brave: [.1, 0, .6, 0], generous: [0, .1, 1, .3], shy: [-.12, .2, 1.3, 0], dreamer: [.04, .5, .5, 0], curious: [.06, 0, 4.2, .3], lively: [.05, 0, 2, 1], wise: [0, .32, .5, 0], nostalgic: [-.05, .25, 2.4, 0] };
-/** The whole shell in one colour. The model `shell` holds how much there is of the dark, middle and light tone at each point. */
+/** The whole shell in one colour. The model `scutes` holds how much there is of the dark, middle and light tone at each point. */
 function shellGeometry([hue, sat = .3, lum = .36], lite) {
   const tone = [new T.Color().setHSL(Math.max(0, hue - .02), sat - .02, lum - .12), new T.Color().setHSL(hue, sat, lum), new T.Color().setHSL(hue + .03, sat + .08, Math.min(.86, lum + .16))];
-  const scutes = body.shell(lite).clone(), c = scutes.attributes.color.array;
+  const scutes = body.scutes(lite).clone(), c = scutes.attributes.color.array;
   for (let i = 0; i < c.length; i += 3) { const [d, m, l] = [c[i], c[i + 1], c[i + 2]]; c[i] = tone[0].r * d + tone[1].r * m + tone[2].r * l; c[i + 1] = tone[0].g * d + tone[1].g * m + tone[2].g * l; c[i + 2] = tone[0].b * d + tone[1].b * m + tone[2].b * l; }
   const stones = PEBBLES.map(({ r, a, size }) => { const p = shellPoint(r, a); return body.stepstone(lite).clone().applyMatrix4(new T.Matrix4().compose(p, new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), a * 7), new T.Vector3(size, size, size))); });
   return merge([body.ground(lite), scutes, ...stones, body.ivy(lite)]);
@@ -56,23 +56,23 @@ export class Tortoise {
     this.jaw = piece('jaw', this.head); this.jaw.position.set(.6, -.38, 0); this.chew = 0; this.look = 0; this.lookY = 0; this.gaze = null;
     this.lids = [-1, 1].map(z => { const m = piece('lid', this.head); m.position.set(1.12, .38, z * .8); m.rotation.set(0, z * .32, 0, 'YXZ'); m.userData.side = z; return m; });
     this.lantern = new T.Group(); // hangs from the chin on a strap
-    this.lantern.add(new T.Mesh(lamp('#ff9d3c'), MAT));
+    this.lantern.add(new T.Mesh(lamp('#ff9d3c', lite), MAT));
     this.lantern.position.set(2.05, -.7, 0); this.head.add(this.lantern);
     this.tail = piece('tail', this.body); this.tail.position.set(-6.6, 2.9, 0);
     this.nextBlink = 3; this.happy = 0;
   }
   /** From now on draw her with fewer triangles. */
-  lighten() { if (this.lite) return; this.lite = true; for (const [m, get] of this.pieces) m.geometry = get(true); this.paint(); }
+  lighten() { if (this.lite) return; this.lite = true; for (const [m, get] of this.pieces) m.geometry = get(true); this.paint(); const w = this.worn; if (w) { this.worn = { ...w, rim: -1, head: -1, neck: -1, light: '' }; this.wear({ color: this.color ?? [.08], rim: w.rim, head: w.head, neck: w.neck, lamp: w.light }); } }
   paint() { this.shell.geometry.dispose(); this.shell.geometry = shellGeometry(this.color ?? [.08], this.lite); }
   /** Shell colour and decorations. Only what changed is made again. Returns true when something did. */
   wear({ color, rim = 0, head = 0, neck = 0, lamp: light = '#ff9d3c' }) {
     const w = this.worn ??= { color: '0.08', rim: 0, head: 0, neck: 0, light: '#ff9d3c' }, had = { ...w }, c = color.join();
     const put = (k, v, make) => { if (w[k] === v) return; w[k] = v; const old = this['on_' + k]; if (old) { old.parent.remove(old); old.geometry.dispose(); this['on_' + k] = null; } if (v) { const m = this['on_' + k] = make(v); m.castShadow = true; } };
     if (w.color !== c) { w.color = c; this.color = color; this.paint(); }
-    put('rim', rim, i => { const m = new T.Mesh(GEAR.rim(i, shellPoint), MAT); this.body.add(m); return m; });
-    put('head', head, i => { const [g, p, tilt] = GEAR.head(i), m = new T.Mesh(g, MAT); m.position.set(...p); m.rotation.z = tilt; this.head.add(m); return m; });
-    put('neck', neck, i => { const m = new T.Mesh(GEAR.neck(i), MAT); m.position.x = .35; this.neck[1].add(m); return m; });
-    if (w.light !== light) { w.light = light; const l = this.lantern.children[0]; l.geometry.dispose(); l.geometry = lamp(light); }
+    put('rim', rim, i => { const m = new T.Mesh(GEAR.rim(i, shellPoint, this.lite), MAT); this.body.add(m); return m; });
+    put('head', head, i => { const [g, p, tilt] = GEAR.head(i, this.lite), m = new T.Mesh(g, MAT); m.position.set(...p); m.rotation.z = tilt; this.head.add(m); return m; });
+    put('neck', neck, i => { const m = new T.Mesh(GEAR.neck(i, this.lite), MAT); m.position.x = .35; this.neck[1].add(m); return m; });
+    if (w.light !== light) { w.light = light; const l = this.lantern.children[0]; l.geometry.dispose(); l.geometry = lamp(light, this.lite); }
     return Object.keys(w).some(k => w[k] !== had[k]);
   }
   /**

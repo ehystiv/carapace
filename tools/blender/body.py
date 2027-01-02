@@ -1,6 +1,6 @@
 """The tortoise and the keepers. Each moving piece has its origin where it turns; js/scene/tortoise.js puts them together.
 
-The colours of `shell` are weights, not colours: red for the dark tone, green for the middle one, blue for the light one.
+The colours of `scutes` are weights, not colours: red for the dark tone, green for the middle one, blue for the light one.
 `robe` is in shades of grey. The game gives both their real colours.
 """
 import math, random
@@ -65,9 +65,9 @@ def ground():
     m.add(join(*tufts), '#9cc067', puff=(0, -3, 0), leaf=0, tint=.16); return m
 
 
-def shell():
+def scutes():
     """Outer shell. Colours are weights: see above."""
-    m = Model('shell', ground=False, dark=.8, reach=.7); D, B, L = (1., 0, 0), (0, 1., 0), (0, 0, 1.); n = q(84, 42)
+    m = Model('scutes', ground=False, dark=.8, reach=.7); D, B, L = (1., 0, 0), (0, 1., 0), (0, 0, 1.); n = q(84, 42)
     def put(bm, paint): # weights stay out of the sRGB curve
         m.add(bm, D, tint=.05, smooth=50, paint=paint)
     skirt = [(.985, 4.86), (1.0, 4.66), (1.012, 4.3), (1.012, 3.9), (1.0, 3.6), (.985, 3.3), (.93, 3.05), (.8, 2.95)]
@@ -227,4 +227,4 @@ def book():
     m.add(lathe([(0, -.1), (.025, -.08), (.055, -.02), (.06, .02), (.03, .03), (0, .03)], 14, 2), '#f3eee6', p=(0, .435, .08), r=(-.15, 0, 0), s=(1, 1, .6), tint=.06); return m  # white beard
 
 
-BODY = [ground, shell, ivy, belly, thigh, shin, named('neck0', neck, 0), named('neck1', neck, 1), named('neck2', neck, 2), tail, head, jaw, lid, named('stepstone', stone, 1, 4, '#9a8f8a', '#a9c474', 9, (1, .9, 1), .0), robe, figure, hoe, staff, book]
+BODY = [ground, scutes, ivy, belly, thigh, shin, named('neck0', neck, 0), named('neck1', neck, 1), named('neck2', neck, 2), tail, head, jaw, lid, named('stepstone', stone, 1, 4, '#9a8f8a', '#a9c474', 9, (1, .9, 1), .0), robe, figure, hoe, staff, book]
