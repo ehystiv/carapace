@@ -5,6 +5,8 @@ import * as E from '../js/engine.js';
 import * as D from '../js/deep.js';
 import { DEEP } from '../js/deep-text.js';
 import { REGIONS, RELICS } from '../js/data.js';
+import { lookOf, readLook } from '../js/look.js';
+import { placed } from '../js/friends.js';
 
 const ready = () => { const s = E.newGame(0); s.dist = 80000; s.record = 80000; E.tick(s, 1); s.own = [210, 180, 160, 140, 120, 90, 60, 45, 20, 6]; s.stats.dew = 4e19; return s; };
 const H = 3600;
@@ -70,4 +72,12 @@ test('hidden part: saves from before the limit get back what went over it', () =
   const h = ready(); D.beginTurn(h, 13); h.turn.here = h.turn.here.map((_, i) => (i < 4 ? 10 : 0)); h.turn.lots = h.turn.lots.map((_, i) => (i < 4 ? 0 : 10)); assert.deepEqual(load(h).turn, h.turn); // the region at hand keeps all it has
   const few = ready(); few.own = few.own.map((n, i) => (i < 6 ? n : 0)); D.beginTurn(few, 13); few.turn.r = 5; few.turn.lots = few.turn.lots.map(() => 0); const f = load(few); assert.equal(sum(f.turn.lots), 30); assert.ok(f.turn.lots.slice(6).every(n => n === 0));
   const fair = ready(); D.beginTurn(fair, 13); while (fair.turn.r > 4) { for (let i = 0; i < 10; i++) while (D.plant(fair, i)); E.tick(fair, (1 - fair.turn.p) / D.flow(fair) + 1); } assert.deepEqual(load(fair).turn.lots, fair.turn.lots);
+});
+test('hidden part: friends on the way back show only to who knows it', () => {
+  const s = ready(), before = lookOf(s), rule = /^[0-9a-z]{4,8}_[0-9a-z]{10,16}_[0-9a-z]{10,16}$/; // the form in firestore.rules
+  D.beginTurn(s, 13); D.plant(s, 0); E.advance(s, 30 * H, () => {}, 60);
+  const text = lookOf(s), look = readLook(text), was = readLook(before); assert.match(text, rule); assert.equal(look.way, Math.floor(s.dist)); assert.deepEqual({ ...look, way: null }, was, 'nothing else gives it away');
+  const f = { id: 'a', dist: 80000, look }, other = { id: 'b', dist: 50, look: was }, wait = { id: 'c', waiting: true }, list = [f, other, wait];
+  assert.deepEqual(placed(list, E.newGame(0)), list); assert.deepEqual(placed(list, s), [{ ...f, dist: look.way, home: true }, other, wait]);
+  s.turn.r = 0; s.turn.p = .9999; E.advance(s, 1, () => {}, 60); if (D.turning(s)) assert.match(lookOf(s), rule); E.advance(s, 30 * H, () => {}, 60); assert.ok(D.turned(s)); assert.equal(readLook(lookOf(s)).way, null); assert.equal(placed([f], s)[0].home, true);
 });

@@ -100,7 +100,7 @@ button[aria-disabled=true] { cursor: var(--cur-dry); }
 .road u:last-of-type { width: 15px; height: 15px; top: 4px; margin-left: -8px; }
 .road svg { position: absolute; top: -5px; width: 34px; height: 24px; margin-left: -20px; filter: drop-shadow(0 1px 3px #0008); }
 
-.road .pal { position: absolute; top: -8px; width: 22px; margin-left: -12px; opacity: .85; } .road .pal svg { position: static; width: 22px; height: 16px; margin: 0; fill: currentColor; animation-delay: -.7s; }
+.road .pal { position: absolute; top: -8px; width: 22px; margin-left: -12px; opacity: .85; } .road .pal svg { position: static; width: 22px; height: 16px; margin: 0; fill: currentColor; animation-delay: -.7s; } .road .pal.home { transform: scaleX(-1); }
 .round.band, .round.set { position: relative; } .round.dot::after { content: ''; position: absolute; top: 2px; right: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--dew); }
 .round[hidden] { display: none; }
 .road.back > em svg { transform: scaleX(-1); margin-left: -14px; }
