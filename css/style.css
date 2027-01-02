@@ -262,6 +262,7 @@ dialog a { color: var(--accent); }
 #caption b { display: block; font: 700 clamp(54px, 9vw, 92px)/1.1 Alegreya, serif; }
 #caption .buy { min-height: 50px; padding: 8px 26px; animation: rise 1s .9s both; }
 .card .tale { font: italic 400 18px/1.35 Alegreya, serif; margin-bottom: 10px; }
+.how summary { margin-top: 8px; padding: 6px 0; font-weight: 700; cursor: pointer; } .how ul { margin: 8px 0 0; padding-left: 20px; } .how li { margin-top: 5px; }
 
 /* title screen: only the scene and the words */
 .intro #hud, .intro #toasts, .intro #banner, .intro #deck, .intro #panel { visibility: hidden; }

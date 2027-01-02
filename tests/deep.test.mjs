@@ -36,6 +36,7 @@ test('hidden part: the amount only goes down, and long steps equal short ones', 
 });
 test('hidden part: limits', () => {
   const s = ready(); D.beginTurn(s, 13); for (let i = 0; i < 10; i++) assert.ok(D.plant(s, 0)); assert.equal(D.plant(s, 0), false); assert.equal(s.own[0], 0);
+  for (let i = 0; i < 5; i++) assert.ok(D.plant(s, 1)); assert.ok(D.full(s)); assert.equal(D.plant(s, 1), false); assert.equal(s.turn.lots[1], 5);
   assert.ok(D.settle(s) && D.settle(s)); assert.equal(D.settle(s), false);
   const t = JSON.stringify(s), c = E.deserialize(t, 1e9); assert.deepEqual(c.turn, s.turn); assert.deepEqual(c.own, s.own); assert.deepEqual(c.roles, s.roles); assert.equal(c.sea, false);
 });
@@ -50,4 +51,11 @@ test('hidden part: ends clean, then life goes on', () => {
   assert.equal(D.owed(s), 0); assert.ok(s.sea && D.turned(s)); assert.ok(s.own.every(n => n === 0));
   const c = E.deserialize(JSON.stringify(s), 1e12); assert.ok(D.turned(c) && c.sea);
   assert.ok(E.hatch(s) > 0); assert.equal(s.pearls, 1); assert.ok(D.turned(s)); E.tap(s); E.tick(s, 100); assert.ok(s.dist > 0 && !s.sea);
+});
+test('hidden part: the numbers shown to the player are true', () => {
+  const s = ready(); D.beginTurn(s, 13); assert.equal(D.boost(s), 1); assert.equal(D.share(s), 12);
+  const wait = q => (1 - q.turn.p) / D.flow(q);
+  for (const act of [[D.plant, 2], [D.plant, 0], [D.settle]]) { const [f, i] = act, told = D.saves(s, i), before = wait(s), q = D.flow(s), b = D.boost(s); assert.ok(f(s, i)); assert.ok(Math.abs(before - wait(s) - told) < 1e-6 && told > 0); assert.ok(Math.abs(D.boost(s) / b - D.flow(s) / q) < 1e-9); }
+  assert.equal(D.share(s), 12); E.tick(s, wait(s) + 1); assert.equal(s.turn.r, 6); assert.equal(D.boost(s), 1); assert.equal(D.share(s), 14);
+  s.turn.lots = s.turn.lots.map(() => 0); assert.equal(D.share(s), 0);
 });
